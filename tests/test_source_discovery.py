@@ -258,6 +258,51 @@ class OracleConfigurationTests(unittest.TestCase):
                 dt_source.local_link_local(FakeSocket())
 
 
+class HardwareThreeFallbackTests(unittest.TestCase):
+    """Issue #72: hardware 3 over IPv4 without IPv6 on the adapter."""
+
+    class Sock:
+        def __init__(self, family, local):
+            self.family, self.local = family, local
+
+        def getsockname(self):
+            return (self.local, 1004)
+
+    def test_other_hardware_uses_the_ipv4_data_address(self):
+        sock = self.Sock(socket.AF_INET, "192.168.1.20")
+        self.assertEqual(dt_source.power_data_address(sock, 2, None), (dt_source.DATA_ADDRESS, False))
+
+    def test_ipv6_available_keeps_the_extended_info(self):
+        prepared = []
+        sock = self.Sock(socket.AF_INET, "192.168.1.20")
+        address = dt_source.packed_address("fe80::1234")
+        with patch.object(dt_source, "local_link_local", return_value=address):
+            self.assertEqual(dt_source.power_data_address(sock, 3, lambda: prepared.append(1)), (address, True))
+        self.assertEqual(prepared, [1])
+
+    def test_ipv4_without_ipv6_falls_back_to_legacy_info(self):
+        for local in ("192.168.1.20", "::ffff:192.168.1.20"):
+            family = socket.AF_INET if "." in local and ":" not in local else socket.AF_INET6
+            with self.subTest(local=local), \
+                 patch.object(dt_source, "local_link_local", side_effect=ValueError("no IPv6")):
+                self.assertEqual(dt_source.power_data_address(self.Sock(family, local), 3, lambda: None),
+                                 (dt_source.DATA_ADDRESS, False))
+
+    def test_ipv4_listener_failure_falls_back(self):
+        def fail():
+            raise OSError("bind failed")
+        sock = self.Sock(socket.AF_INET, "192.168.1.20")
+        with patch.object(dt_source, "local_link_local", return_value=dt_source.packed_address("fe80::1")):
+            self.assertEqual(dt_source.power_data_address(sock, 3, fail), (dt_source.DATA_ADDRESS, False))
+            self.assertEqual(dt_source.power_data_address(sock, 3, None), (dt_source.DATA_ADDRESS, False))
+
+    def test_ipv6_command_socket_keeps_the_error(self):
+        sock = self.Sock(socket.AF_INET6, "fe80::20")
+        with patch.object(dt_source, "local_link_local", side_effect=ValueError("no IPv6")):
+            with self.assertRaises(ValueError):
+                dt_source.power_data_address(sock, 3, lambda: None)
+
+
 class PowerExchangeTests(unittest.TestCase):
     def test_power_response_matches_each_console(self):
         from poc.dt_backend import build_power_request_body, power_request_prefix
