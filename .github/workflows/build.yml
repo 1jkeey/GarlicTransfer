@@ -4,8 +4,6 @@ on:
   push:
     branches:
       - windows-batching
-      - windows-stable-builder
-      - integration-pr92-pr94
     tags:
       - 'v*'
   workflow_dispatch:
@@ -196,7 +194,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "Firewall helper /help failed with exit code $LASTEXITCODE" }
 
   build-ios:
-    if: ${{ github.server_url == 'https://github.com' && (startsWith(github.ref, 'refs/tags/v') || github.ref == 'refs/heads/windows-batching') }}
+    if: ${{ github.server_url == 'https://github.com' && startsWith(github.ref, 'refs/tags/v') }}
     permissions:
       contents: read
     uses: ./.github/workflows/ios.yml
