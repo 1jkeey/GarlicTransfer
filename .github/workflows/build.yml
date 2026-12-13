@@ -165,7 +165,7 @@ jobs:
       - name: Install and test packaged app
         shell: pwsh
         run: |
-          $installer = (Get-ChildItem installer/*.exe).FullName
+          $installer = (Get-ChildItem installer/*.exe | Where-Object { $_.Name -notmatch 'Portable' }).FullName
           Start-Process -FilePath $installer -ArgumentList @('/S', "/D=$env:TEMP\smoke-install") -Wait
           $python = "$env:TEMP\smoke-install\resources\python\python.exe"
           $deadline = [DateTime]::UtcNow.AddSeconds(30)

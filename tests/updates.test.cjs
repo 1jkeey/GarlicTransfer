@@ -200,3 +200,18 @@ test('update URLs accept only official release pages and asset paths with no red
     ' https://github.com/earthonion/GarlicTransfer/releases/tag/v0.4.15']) assert.equal(isUpdateUrl(value), false, String(value));
   await assert.rejects(systemUpdate('win32', 'x64', [], { html_url: 'https://github.com/earthonion/GarlicTransfer/releases/tag/v0.4.14' }), /invalid release/);
 });
+
+test('portable updates select only portable assets and never stage an installer', async () => {
+  const response = release('v0.4.15'), data = await response.json();
+  const setup = asset('GarlicTransfer.Setup.0.4.15.exe');
+  const portable = asset('GarlicTransfer Portable 0.4.15.exe');
+  const check = (isPortable, assets) => checkForUpdates('0.4.14', { platform: 'win32', arch: 'x64', portable: isPortable, fetchImpl: async () => ({ ...response, json: async () => ({ ...data, assets }) }) });
+  const installed = await check(false, [setup, portable]);
+  assert.equal(installed.assetName, setup.name);
+  assert.equal(installed.backgroundInstall, true);
+  const standalone = await check(true, [setup, portable]);
+  assert.equal(standalone.assetName, portable.name);
+  assert.equal(standalone.backgroundInstall, false);
+  assert.equal((await check(true, [setup])).downloadMatched, false);
+  assert.equal((await check(false, [portable])).downloadMatched, false);
+});

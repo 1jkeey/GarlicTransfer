@@ -1176,7 +1176,7 @@ ipcMain.handle('help:open-issues', () => shell.openExternal('https://github.com/
 ipcMain.handle('updates:check', () => checkForUpdates(app.getVersion(), { proxyUrl: loadSettings().proxyUrl }));
 ipcMain.handle('updates:open', async (event, downloadUrl) => {
   if (!isUpdateUrl(downloadUrl)) throw new Error('Invalid update download URL');
-  if (process.platform !== 'win32' || !app.isPackaged) return shell.openExternal(downloadUrl);
+  if (process.platform !== 'win32' || !app.isPackaged || process.env.PORTABLE_EXECUTABLE_FILE) return shell.openExternal(downloadUrl);
   requireNetworkWindow(event);
   if (updatePending) throw new Error('An update is already in progress.');
   const busy = () => active || hasActiveSaveJob() || storageOperations || networkChangePending

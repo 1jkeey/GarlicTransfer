@@ -79,6 +79,12 @@
           "arch": [
             "x64"
           ]
+        },
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
         }
       ],
       "extraFiles": [
@@ -138,6 +144,9 @@
         "polkitd | policykit-1"
       ],
       "afterInstall": "build/linux/postinst.sh"
+    },
+    "portable": {
+      "artifactName": "${productName} Portable ${version}.${ext}"
     }
   },
   "allowScripts": {

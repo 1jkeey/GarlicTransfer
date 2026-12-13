@@ -55,7 +55,7 @@ function systemArch(platform) {
 }
 
 // Function = Release Download
-function releaseAsset(release, platform, arch, latestVersion) {
+function releaseAsset(release, platform, arch, latestVersion, portable) {
   const extensions = {
     win32: [/\.exe$/i, /\.msi$/i, /\.zip$/i],
     darwin: [/\.dmg$/i, /\.pkg$/i, /\.zip$/i],
@@ -68,7 +68,9 @@ function releaseAsset(release, platform, arch, latestVersion) {
     if (!asset || typeof asset.name !== 'string' || !/^garlic[-._ ]?transfer(?:[-._ ]|$)/i.test(asset.name)) continue;
     const location = updateLocation(asset.browser_download_url);
     if (!location || location.kind !== 'download' || location.tag !== release.tag_name || location.asset !== asset.name) continue;
-    const name = asset.name, format = extensions.findIndex(extension => extension.test(name));
+    const name = asset.name;
+    if (platform === 'win32' && token(name, 'portable') !== portable) continue;
+    const format = extensions.findIndex(extension => extension.test(name));
     if (format < 0 || token(name, 'source|sources|src|symbols|debug|resources|patch|update|updates')) continue;
     const versions = [...name.matchAll(/(?:^|[-_. ])v?(\d+\.\d+\.\d+)(?=$|[-_. ])/g)];
     if (versions.some(version => version[1] !== latestVersion.split('-')[0])) continue;
@@ -89,7 +91,7 @@ function releaseAsset(release, platform, arch, latestVersion) {
       // Upstream's unlabelled Setup/AppImage builds are x64.
       const legacy = platform === 'win32' ? `GarlicTransfer.Setup.${latestVersion}.exe`
         : platform === 'linux' ? `GarlicTransfer-${latestVersion}.AppImage` : '';
-      if (arch !== 'x64' || name.toLowerCase() !== legacy.toLowerCase()) continue;
+      if (arch !== 'x64' || name.toLowerCase() !== legacy.toLowerCase() && !(platform === 'win32' && portable && name.toLowerCase() === `garlictransfer portable ${latestVersion}.exe`) && !(platform === 'win32' && !portable && name.toLowerCase() === `garlictransfer setup ${latestVersion}.exe`)) continue;
     }
     candidates.push({ asset, rank, format });
   }
@@ -98,7 +100,7 @@ function releaseAsset(release, platform, arch, latestVersion) {
 }
 
 // Function = Check Updates
-async function checkForUpdates(currentVersion, { proxyUrl = '', fetchImpl = (url, options) => fetchRemote(url, options, proxyUrl), platform = process.platform, arch = systemArch(platform) } = {}) {
+async function checkForUpdates(currentVersion, { proxyUrl = '', fetchImpl = (url, options) => fetchRemote(url, options, proxyUrl), platform = process.platform, arch = systemArch(platform), portable = platform === 'win32' && Boolean(process.env?.PORTABLE_EXECUTABLE_FILE) } = {}) {
   const response = await fetchImpl(RELEASE_API, {
     headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'GarlicTransfer-Update-Check' },
     signal: AbortSignal.timeout(10000),
@@ -112,7 +114,7 @@ async function checkForUpdates(currentVersion, { proxyUrl = '', fetchImpl = (url
     throw new Error('GitHub returned an invalid release');
   }
   const latestVersion = release.tag_name.replace(/^v/, '');
-  const architecture = normalizeArch(arch), asset = releaseAsset(release, platform, architecture, latestVersion);
+  const architecture = normalizeArch(arch), asset = releaseAsset(release, platform, architecture, latestVersion, portable);
   const systemLabel = `${{ win32: 'Windows', darwin: 'macOS', linux: 'Linux' }[platform] || platform} ${{ arm64: 'ARM64', ia32: 'x86' }[architecture] || architecture}`;
   return {
     currentVersion: String(currentVersion).replace(/^v/, ''),
@@ -124,7 +126,7 @@ async function checkForUpdates(currentVersion, { proxyUrl = '', fetchImpl = (url
     assetName: asset?.name || '',
     assetDigest: asset?.digest || '',
     assetSize: asset?.size || 0,
-    backgroundInstall: platform === 'win32' && Boolean(asset && /\.exe$/i.test(asset.name)),
+    backgroundInstall: platform === 'win32' && !portable && Boolean(asset && /\.exe$/i.test(asset.name)),
     systemLabel,
     downloadMatched: Boolean(asset),
   };
