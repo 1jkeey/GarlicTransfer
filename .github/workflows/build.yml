@@ -5,6 +5,7 @@ on:
     branches:
       - windows-batching
       - windows-stable-builder
+      - integration-pr92-pr94
     tags:
       - 'v*'
   workflow_dispatch:

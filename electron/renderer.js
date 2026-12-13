@@ -541,8 +541,15 @@ function makeConsoleOption(console) {
   option.dataset.hostId = console.hostId || '';
   option.dataset.profileId = console.profileId || console.hostId || '';
   option.dataset.firmware = console.firmware || '';
+  option.dataset.consoleName = console.name || 'PS5';
   option.textContent = `${console.name || 'PS5'} — ${console.host} (${formatFirmware(console.firmware)})`;
   return option;
+}
+
+// Function = History Console Name
+// The PS5 name shown in History (never its address or ID).
+function historyConsoleName() {
+  return controls.consoleSelect.selectedOptions[0]?.dataset.consoleName || '';
 }
 
 // Function = Transfer Console
@@ -562,6 +569,7 @@ function selectTransferConsole(console) {
     option.dataset.profileId = changed ? replacement.dataset.profileId
       : previous.dataset.profileId || previous.dataset.hostId || replacement.dataset.profileId;
     option.dataset.firmware = replacement.dataset.firmware;
+    option.dataset.consoleName = replacement.dataset.consoleName;
     option.textContent = replacement.textContent;
   }
   controls.consoleSelect.value = console.host;
@@ -1118,6 +1126,7 @@ async function browseSaves(forUpload = false) {
       metadataOnly: forUpload,
       waitForSelection: !forUpload,
       entryIds: [],
+      historyConsole: historyConsoleName(),
     });
   } catch (error) {
     status(uiText`Could not browse saves: ${error.message}`);
@@ -1243,6 +1252,10 @@ async function startUploadSource() {
     uploadKind: externalSelected ? 'external' : uploadKinds.values().next().value,
     externalImage: externalSelected ? externalUploadImage : undefined,
     titleId: externalSelected ? titleId : undefined,
+    // History (transfer_watch.cjs): the PS5 name and the title IDs sent.
+    historyConsole: historyConsoleName(),
+    historyTitles: externalSelected ? [titleId]
+      : entryIds.map(id => availableUploadEntries.find(entry => entry.id === id)?.title).filter(Boolean).slice(0, 50),
   };
   await endBrowseSessionForUpload();
   if (transferStartLocked() || activeTransfer) return;

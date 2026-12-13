@@ -121,3 +121,30 @@ test('Report a problem sends what happened and the failing log lines, hidden, an
     dom.window.close();
   }
 });
+
+test('A code on the PS5 screen: NW-102264 in detail, any other code in general, as typed', () => {
+  const html = fs.readFileSync(path.join(__dirname, '../electron/index.html'), 'utf8');
+  const card = html.match(/<div id="ps5CodeCard"[\s\S]*?<p id="ps5CodeStatus"[^>]*><\/p>\s*<\/div>/)[0];
+  const dom = new JSDOM(card);
+  const help = require('../electron/help.js');
+  const errors = require('../electron/ps5_errors.js');
+  const shown = [];
+  assert.equal(help.wirePs5Code({ ...errors, show: error => { shown.push([error.code, error.title]); return Promise.resolve(true); } }, dom.window.document), true);
+  const input = dom.window.document.getElementById('ps5CodeInput');
+  const explain = value => { input.value = value; dom.window.document.getElementById('ps5CodeBtn').click(); };
+  explain(' nw-102264-3 ');
+  explain('CE-30001-4');
+  explain('hello');
+  assert.deepEqual(shown.map(item => item[0]), ['NW-102264-3', 'CE-30001-4']);
+  assert.match(shown[0][1], /after the power button step/);
+  assert.equal(errors.lookupUrl(shown[1][0]), 'https://garlicsaves.com/tools/error-lookup?q=CE-30001-4&platform=all');
+  assert.match(dom.window.document.getElementById('ps5CodeStatus').textContent, /Type the code as the PS5 shows it/);
+  dom.window.close();
+});
+
+test('Help keeps "The PS5 is not found?" and "A code on the PS5 screen?" above the questions', () => {
+  const html = fs.readFileSync(path.join(__dirname, '../electron/index.html'), 'utf8');
+  const help = html.slice(html.indexOf('<section id="helpPage"'));
+  assert.ok(help.indexOf('id="networkCheckCard"') < help.indexOf('id="ps5CodeCard"'));
+  assert.ok(help.indexOf('id="ps5CodeCard"') < help.indexOf('class="help-group"'));
+});

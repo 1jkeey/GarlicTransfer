@@ -1,5 +1,7 @@
-// Help page: search the questions, and Report a problem (a ZIP without
-// personal details, a short summary to paste, a new GitHub issue).
+// Help page: search the questions, "The PS5 is not found?" (network check,
+// and a repair on Windows), "A code on the PS5 screen?" (ps5_errors.js, with
+// the GarlicSaves error lookup), and Report a problem (a ZIP without personal
+// details, a short summary to paste, a new GitHub issue).
 (function (root) {
   const uiText = root.GarlicI18n?.t || ((source, ...values) =>
     (Array.isArray(source) ? source.reduce((text, part, index) => text + part + (index < values.length ? values[index] : ''), '') : source));
@@ -102,10 +104,122 @@
     return true;
   }
 
-  root.GarlicHelp = { wireReport, wireSearch, reportDetails, readableSize };
+  // Function = Network Check
+  // Checks this PC's network cards, the PS5 at its address and the firewall.
+  // On Windows, Repair the network asks once for administrator approval.
+  function wireNetworkCheck(api = root.saveTransfer, document = root.document, clipboard = root.navigator?.clipboard) {
+    const button = document.getElementById('networkCheckBtn');
+    const list = document.getElementById('networkCheckResults');
+    if (!api?.networkCheck || !button || !list || button.dataset.wired) return false;
+    button.dataset.wired = '1';
+    const input = document.getElementById('networkCheckPs5');
+    const repair = document.getElementById('networkRepairBtn');
+    const copy = document.getElementById('networkCopyBtn');
+    const status = document.getElementById('networkCheckStatus');
+    const marks = { ok: '✓', warn: '!', fail: '✕', info: 'i' };
+    let lastText = '';
+    // The chosen PS5's address fills the field when it is empty.
+    const fillAddress = () => {
+      const option = document.getElementById('consoleSelect')?.selectedOptions?.[0];
+      const host = option?.value || '';
+      if (input && !input.value && /^\d{1,3}(\.\d{1,3}){3}$/.test(host)) input.value = host;
+    };
+    const shown = (text, raw) => (raw?.parts ? uiText(raw.parts, ...raw.values) : uiText(text));
+    const show = report => {
+      list.replaceChildren();
+      const lines = [];
+      for (const item of report.results || []) {
+        const row = document.createElement('li');
+        row.className = `network-check-item is-${item.state}`;
+        const mark = document.createElement('span');
+        mark.className = 'network-check-mark';
+        mark.textContent = marks[item.state] || '·';
+        mark.setAttribute('aria-hidden', 'true');
+        const text = document.createElement('div');
+        const title = document.createElement('strong');
+        title.textContent = shown(item.title, item.titleText);
+        text.append(title);
+        if (item.detail) {
+          const detail = document.createElement('p');
+          detail.textContent = shown(item.detail, item.detailText);
+          text.append(detail);
+        }
+        row.append(mark, text);
+        list.append(row);
+        lines.push(`[${item.state}] ${item.title}${item.detail ? ` — ${item.detail}` : ''}`);
+      }
+      lastText = lines.join('\n');
+      if (repair) repair.hidden = !(report.platform === 'win32' && (report.results || []).some(item => item.fix === 'repair'));
+      if (copy) copy.hidden = !lines.length;
+    };
+    const run = async () => {
+      fillAddress();
+      button.disabled = true;
+      status.textContent = uiText('Checking the network…');
+      try {
+        show(await api.networkCheck(input?.value.trim() || ''));
+        status.textContent = '';
+      } catch (error) {
+        status.textContent = uiText`The check failed: ${error.message}`;
+      } finally {
+        button.disabled = false;
+      }
+    };
+    button.addEventListener('click', () => { void run(); });
+    repair?.addEventListener('click', async () => {
+      repair.disabled = true;
+      status.textContent = uiText('Windows asks for administrator approval…');
+      try {
+        await api.networkRepair();
+        status.textContent = uiText('Network repaired. Checking again…');
+        await run();
+        status.textContent = uiText('Network repaired. Click “Find PlayStations” on the Console page.');
+      } catch (error) {
+        status.textContent = uiText`The repair did not finish: ${error.message}`;
+      } finally {
+        repair.disabled = false;
+      }
+    });
+    copy?.addEventListener('click', async () => {
+      try {
+        await clipboard.writeText(hide(lastText));
+        status.textContent = uiText('Result copied.');
+      } catch {
+        status.textContent = uiText('Could not copy the result.');
+      }
+    });
+    return true;
+  }
+
+  // Function = PS5 Code
+  // A code the PS5 showed (NW-102264-3, CE-…): what it means for a transfer,
+  // in a window with a link to the GarlicSaves error lookup.
+  function wirePs5Code(errors = root.GarlicPs5Errors, document = root.document) {
+    const button = document.getElementById('ps5CodeBtn');
+    const input = document.getElementById('ps5CodeInput');
+    const status = document.getElementById('ps5CodeStatus');
+    if (!errors || !button || !input || button.dataset.wired) return false;
+    button.dataset.wired = '1';
+    const explain = () => {
+      const typed = input.value.trim().toUpperCase().replace(/\s+/g, '');
+      const code = /^([A-Z][A-Z0-9]-\d{5,6})(?:-\d)?$/.exec(typed);
+      if (!code) {
+        status.textContent = uiText('Type the code as the PS5 shows it, for example NW-102264-3.');
+        return;
+      }
+      status.textContent = '';
+      const known = code[1] === 'NW-102264' ? { ...errors.closedAfterPower(), code: typed } : errors.screenCode(typed);
+      void errors.show(known);
+    };
+    button.addEventListener('click', explain);
+    input.addEventListener('keydown', event => { if (event.key === 'Enter') explain(); });
+    return true;
+  }
+
+  root.GarlicHelp = { wireReport, wireSearch, wireNetworkCheck, wirePs5Code, reportDetails, readableSize };
   if (typeof module !== 'undefined' && module.exports) module.exports = root.GarlicHelp;
   if (root.document && root.saveTransfer) {
-    const start = () => { wireSearch(); wireReport(); };
+    const start = () => { wireSearch(); wireReport(); wireNetworkCheck(); wirePs5Code(); };
     if (root.document.readyState === 'loading') root.document.addEventListener('DOMContentLoaded', start, { once: true });
     else start();
   }
