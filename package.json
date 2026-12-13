@@ -22,56 +22,13 @@
     "dist:linux": "electron-builder --linux"
   },
   "devDependencies": {
-    "electron": "28.3.3",
-    "electron-builder": "24.13.3",
-    "jsdom": "^24.1.3"
+    "electron": "45.7.0",
+    "electron-builder": "27.0.0-alpha.17",
+    "jsdom": "31.2.0"
   },
   "build": {
     "appId": "com.earthonion.garlictransfer",
     "productName": "GarlicTransfer",
-    "files": [
-      "electron/**/*"
-    ],
-    "extraResources": [
-      {
-        "from": "poc",
-        "to": "poc",
-        "filter": [
-          "dt_*.py",
-          "templates/single-save.db",
-          "local_worker/garlic-local-worker.elf",
-          "local_worker/BUILD-METADATA.json",
-          "local_worker/LICENSE",
-          "local_worker/UPSTREAM.md",
-          "local_worker/README.md"
-        ]
-      },
-      {
-        "from": "data",
-        "to": "data",
-        "filter": [
-          "**/*"
-        ]
-      },
-      {
-        "from": "requirements.txt",
-        "to": "requirements.txt"
-      },
-      {
-        "from": "build/windows-python",
-        "to": "python",
-        "filter": [
-          "**/*"
-        ]
-      },
-      {
-        "from": "build/linux",
-        "to": "build/linux",
-        "filter": [
-          "*.policy"
-        ]
-      }
-    ],
     "win": {
       "target": [
         {
@@ -87,13 +44,15 @@
           ]
         }
       ],
-      "extraFiles": [
-        {
-          "from": "Garlic-Firewall-Helper.bat",
-          "to": "Garlic-Firewall-Helper.bat"
-        }
-      ],
-      "icon": "electron/icon.png"
+      "icon": "electron/icon.png",
+      "fileOptions": {
+        "extraFiles": [
+          {
+            "from": "Garlic-Firewall-Helper.bat",
+            "to": "Garlic-Firewall-Helper.bat"
+          }
+        ]
+      }
     },
     "nsis": {
       "oneClick": false,
@@ -131,9 +90,11 @@
       "category": "Utility",
       "icon": "build/icons",
       "desktop": {
-        "Name": "GarlicTransfer",
-        "Comment": "PS5 save download and upload tool",
-        "Terminal": "false"
+        "entry": {
+          "Name": "GarlicTransfer",
+          "Comment": "PS5 save download and upload tool",
+          "Terminal": "false"
+        }
       }
     },
     "deb": {
@@ -145,11 +106,59 @@
       ],
       "afterInstall": "build/linux/postinst.sh"
     },
+    "fileOptions": {
+      "files": [
+        "electron/**/*"
+      ],
+      "extraResources": [
+        {
+          "from": "poc",
+          "to": "poc",
+          "filter": [
+            "dt_*.py",
+            "templates/single-save.db",
+            "local_worker/garlic-local-worker.elf",
+            "local_worker/BUILD-METADATA.json",
+            "local_worker/LICENSE",
+            "local_worker/UPSTREAM.md",
+            "local_worker/README.md"
+          ]
+        },
+        {
+          "from": "data",
+          "to": "data",
+          "filter": [
+            "**/*"
+          ]
+        },
+        {
+          "from": "requirements.txt",
+          "to": "requirements.txt"
+        },
+        {
+          "from": "build/windows-python",
+          "to": "python",
+          "filter": [
+            "**/*"
+          ]
+        },
+        {
+          "from": "build/linux",
+          "to": "build/linux",
+          "filter": [
+            "*.policy"
+          ]
+        }
+      ]
+    },
+    "publish": null,
     "portable": {
       "artifactName": "${productName} Portable ${version}.${ext}"
     }
   },
-  "allowScripts": {
-    "electron@28.3.3": true
+  "overrides": {
+    "tar": "8.0.5",
+    "minimatch": "11.0.12",
+    "glob": "14.0.9"
   }
 }
