@@ -2,18 +2,22 @@ const { loadSkins, getSkinMascot, getSkinTheme, resolveSkinAsset, externalSkinsF
 const { registerSkinScheme, registerSkinHandler } = require('./skin_protocol.cjs');
 const { resolveMetadata, readManifestEntry, localSaveFile, consoleManifest } = require('./download_layout.cjs');
 const { metadataPath, otherDataPath, consoleProfilePath } = require('./folder_paths.js');
-const { app, BrowserWindow, ipcMain, dialog, shell, protocol, session } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, shell, protocol, session, Notification } = require('electron');
 const { spawn } = require('node:child_process');
 const fs = require('node:fs');
 const net = require('node:net');
+const childProcess = require('node:child_process');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
-const { getNetworkStatus, openAdapterProperties, setNetworkProfile } = require('./windows_network.cjs');
+const { getNetworkStatus, openAdapterProperties, setNetworkProfile, runPowerShell, elevate } = require('./windows_network.cjs');
 const { allowFirewallAccess } = require('./windows_firewall.cjs');
 const { startRemoteOracle, stopRemoteOracle } = require('./remote_oracle.cjs');
 const { loadSettings, saveSettings } = require('./config.cjs');
 const { authorizeDevice } = require('./device_auth.cjs');
 const { checkForUpdates, isUpdateUrl } = require('./updates.cjs');
+const { stageUpdate, launchUpdate, cleanUpdates } = require('./background_update.cjs');
+let updatePending = false, stagedUpdate = null;
+const updateRoot = path.join(app.getPath('userData'), 'pending-updates');
 const { normalizeProxyUrl, testProxy, fetchRemote } = require('./proxy.cjs');
 const { publicSupportLinks, supportLink } = require('./support_links.cjs');
 const { createAccountReader, createPriorityWindow } = require('./priority_queue.cjs');
@@ -32,6 +36,9 @@ const { createStartup } = require('./window_startup.cjs');
 const { LocalHelper } = require('./local_helper.cjs');
 const { recordConsoleNames } = require('./console_names.cjs');
 const { classifyDroppedItem } = require('./dropped_item.cjs');
+const { createHistoryStore, createTransferWatch } = require('./transfer_watch.cjs');
+const networkCheck = require('./network_check.cjs');
+const ps5Errors = require('./ps5_errors.js');
 const { resourceRoot, localWorkerElf, workDir, pythonBin } = require('./paths.cjs');
 registerSkinScheme(protocol);
 let window;
@@ -168,10 +175,26 @@ function send(type, detail = {}) {
       entries: detail.entries.map((entry) => ({ ...entry, name: titleName(entry.title) })),
     };
   }
+  transferWatch.event(type, detail);
   if (window && !window.isDestroyed() && !window.webContents.isDestroyed()) {
     window.webContents.send('transfer:event', { type, ...detail });
   }
 }
+
+// Transfer history, taskbar progress and the notification at the end of a
+// transfer (transfer_watch.cjs).
+const transferHistory = createHistoryStore(path.join(app.getPath('userData'), 'transfer-history.json'));
+const transferWatch = createTransferWatch({
+  history: transferHistory,
+  window: () => window,
+  t: value => i18n.t(value),
+  notify: ({ title, body }) => {
+    if (Notification.isSupported()) new Notification({ title, body, silent: false }).show();
+  },
+  onError: error => console.warn(`[history] ${error.message}`),
+  // One closing line per transfer in the log: saves, size, time and speed.
+  onSummary: (_entry, line) => setImmediate(() => send('log', { message: line })),
+});
 
 function stopOracle() {
   stopRemoteOracle(oracleRelay);
@@ -298,6 +321,7 @@ function startDownload(options) {
   delete pairingOptions.approvalPrefixPath;
   const session = { kind: 'download', completed: false, awaitingSelection: false, process: null,
     backendError: '', refusedPairing: null };
+  transferWatch.begin('download', { consoleName: options.historyConsole });
   active = session;
   (async () => {
     await ensureOracle(options, session);
@@ -700,6 +724,10 @@ function startUpload(options) {
   requireTransferAvailable();
   const session = { kind: 'upload', completed: false, process: null, preparing: true };
   active = session;
+  const saveNames = (Array.isArray(options.historyTitles) ? options.historyTitles : []).slice(0, 50)
+    .map(id => String(id)).map(id => (/^[A-Z]{4}\d{5}$/i.test(id) ? `${titleName(id)} (${id.toUpperCase()})` : id));
+  transferWatch.begin('upload', { names: saveNames, count: Array.isArray(options.entryIds) ? options.entryIds.length || 1 : 1,
+    consoleName: options.historyConsole, userName: options.userName });
   (async () => {
     await createMetadata(options, session);
     if (active !== session) return;
@@ -858,6 +886,7 @@ async function loadInterface(language, page) {
 }
 
 app.whenReady().then(() => {
+  if (process.platform === 'win32' && app.isPackaged) void cleanUpdates(updateRoot, app.getVersion()).catch(console.warn);
   let startup;
   try {
     registerSkinHandler(protocol, url => resolveSkinAsset(path.join(__dirname, 'skins'), skinsFolder(), url));
@@ -887,6 +916,7 @@ app.whenReady().then(() => {
     });
     registerAccountClose({ app, window, ipcMain, dialog,
       beforeClose: closeLocalServices,
+      onCloseCancelled: () => { stagedUpdate = null; updatePending = false; },
       onError: error => send('log', { message: `Account close: ${error.message}` }) });
     let language = 'en';
     try { language = resolvedInterfaceLanguage(loadSettings().uiLanguage); }
@@ -905,6 +935,11 @@ app.whenReady().then(() => {
   }
 });
 
+app.on('will-quit', () => {
+  if (!stagedUpdate) return;
+  try { launchUpdate(stagedUpdate); } catch (error) { console.error('Update installation failed:', error.message); }
+  stagedUpdate = null;
+});
 app.on('will-quit', stopActive);
 app.on('will-quit', () => {
   if (!pairingSessionDirectory) return;
@@ -1163,12 +1198,38 @@ ipcMain.handle('help:bug-report', async (event, log, problem) => {
   return { name: path.basename(result.filePath), bytes: data.length };
 });
 ipcMain.handle('help:open-issues', () => shell.openExternal('https://github.com/earthonion/GarlicTransfer/issues/new'));
+// A code the PS5 showed (CE-…, NW-…) on the GarlicSaves error lookup.
+ipcMain.handle('help:error-lookup', (_event, code) => {
+  const url = ps5Errors.lookupUrl(code);
+  if (!url) throw new Error('Not a PS5 error code');
+  return shell.openExternal(url);
+});
 ipcMain.handle('updates:check', () => checkForUpdates(app.getVersion(), { proxyUrl: loadSettings().proxyUrl }));
-ipcMain.handle('updates:open', (_event, downloadUrl) => {
-  if (!isUpdateUrl(downloadUrl)) {
-    throw new Error('Invalid update download URL');
+ipcMain.handle('updates:open', async (event, downloadUrl) => {
+  if (!isUpdateUrl(downloadUrl)) throw new Error('Invalid update download URL');
+  if (process.platform !== 'win32' || !app.isPackaged || process.env.PORTABLE_EXECUTABLE_FILE) return shell.openExternal(downloadUrl);
+  requireNetworkWindow(event);
+  if (updatePending) throw new Error('An update is already in progress.');
+  const busy = () => active || hasActiveSaveJob() || storageOperations || networkChangePending
+    || confirmationPending || deviceAuthorizationPending || downloadSessions.size;
+  if (busy()) throw new Error('Finish the active save or transfer operation before updating.');
+  updatePending = true;
+  try {
+    const proxyUrl = loadSettings().proxyUrl;
+    const update = await checkForUpdates(app.getVersion(), { proxyUrl });
+    if (update.downloadUrl !== downloadUrl) throw new Error('The available update changed. Check again.');
+    const staged = await stageUpdate(update, updateRoot, { proxyUrl });
+    if (busy()) {
+      await fs.promises.rm(staged.directory, { recursive: true, force: true });
+      throw new Error('Finish the active save or transfer operation before updating.');
+    }
+    stagedUpdate = staged;
+    setImmediate(() => app.quit());
+    return { staged: true };
+  } catch (error) {
+    updatePending = false;
+    throw error;
   }
-  return shell.openExternal(downloadUrl);
 });
 // Function = Network Actions
 function requireNetworkWindow(event) {
@@ -1206,12 +1267,65 @@ ipcMain.handle('windows:adapter-properties', (event, host, interfaceIndex) =>
 ipcMain.handle('windows:set-network-profile', (event, host, interfaceIndex, profile) =>
   changeNetwork(event, () => setNetworkProfile(host, interfaceIndex, profile)));
 ipcMain.handle('transfer:discover', (_event, options) => getConsoles(options));
+// Help → "The PS5 is not found?" (network_check.cjs): read-only checks, and on
+// Windows one repair with an administrator approval.
+function answersSearch(host, port) {
+  return new Promise(resolve => {
+    const child = spawn(pythonBin(), ['-m', 'poc.dt_discovery', '--routes', JSON.stringify([{ bind: '', target: host }]), '--port', port],
+      { cwd: workDir, env: { ...process.env, PYTHONPATH: resourceRoot } });
+    let buffer = '';
+    child.stdout.on('data', data => { buffer += data; });
+    child.on('error', () => resolve(false));
+    child.on('close', code => {
+      try { resolve(code === 0 && (JSON.parse(buffer).consoles || []).some(console => console.host === host)); }
+      catch { resolve(false); }
+    });
+  });
+}
+ipcMain.handle('network:check', async (_event, ps5) => {
+  const host = typeof ps5 === 'string' && net.isIPv4(ps5.trim()) ? ps5.trim() : '';
+  const results = networkCheck.cardChecks(networkCheck.cards(), { ps5: host });
+  if (host) {
+    const port = String(Number(loadSettings().discoveryPort) || 1006);
+    const [pinged, answered] = await Promise.all([networkCheck.ping(host), answersSearch(host, port)]);
+    results.push(...networkCheck.reachChecks({ ps5: host, pinged, answered }));
+  }
+  try {
+    if (process.platform === 'win32') {
+      results.push(...networkCheck.windowsChecks(JSON.parse(await runPowerShell(networkCheck.WINDOWS_READ, 30000))));
+    } else if (process.platform === 'darwin') {
+      const globalState = await new Promise(resolve => childProcess.execFile('/usr/libexec/ApplicationFirewall/socketfilterfw',
+        ['--getglobalstate'], { timeout: 5000 }, (_error, stdout) => resolve(String(stdout || ''))));
+      results.push(...networkCheck.macChecks({ globalState }));
+    } else {
+      const [ufw, firewalld] = await Promise.all([networkCheck.serviceActive('ufw'), networkCheck.serviceActive('firewalld')]);
+      results.push(...networkCheck.linuxChecks({ ufw, firewalld }));
+    }
+  } catch (error) {
+    results.push({ id: 'system', state: 'info', title: 'The firewall could not be read', detail: String(error.message || error) });
+  }
+  return { platform: process.platform, results };
+});
+ipcMain.handle('network:repair', async () => {
+  if (process.platform !== 'win32') throw new Error('Repair is available on Windows. Follow the steps for your system.');
+  await elevate(networkCheck.windowsRepairScript(loadSettings()));
+  send('log', { message: '[network] Network repaired: Private network, firewall rule for the PS5, old or blocking rules removed.' });
+  return true;
+});
 ipcMain.handle('transfer:power', () => {
   if (active && active.kind === 'upload' && active.process && active.process.exitCode === null) {
     active.process.stdin.write('power\n');
   }
 });
-ipcMain.handle('transfer:cancel', stopActive);
+ipcMain.handle('transfer:cancel', () => {
+  stopActive();
+  transferWatch.end('stopped', 'Transfer stopped.');
+});
+ipcMain.handle('history:list', () => transferHistory.list());
+ipcMain.handle('history:clear', () => {
+  transferHistory.clear();
+  return true;
+});
 ipcMain.handle('device:authorize', async (_event, options) => {
   if (deviceAuthorizationPending) throw new Error('Installation authorization is already in progress');
   const settings = loadSettings();

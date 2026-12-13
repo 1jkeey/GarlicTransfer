@@ -155,17 +155,17 @@ class UploadServer(
             val bind = config.bindAddress?.let { InetAddress.getByName(it) }
             try {
                 val udp = DatagramSocket(null)
+                discoverySocket = udp
                 udp.reuseAddress = true
                 udp.bind(if (bind != null) InetSocketAddress(bind, config.discoveryPort) else InetSocketAddress(config.discoveryPort))
                 val command = ServerSocket()
+                commandListener = command
                 command.reuseAddress = true
                 command.bind(if (bind != null) InetSocketAddress(bind, config.commandPort) else InetSocketAddress(config.commandPort), 1)
                 val data = ServerSocket()
+                dataListener = data
                 data.reuseAddress = true
                 data.bind(if (bind != null) InetSocketAddress(bind, config.dataPort) else InetSocketAddress(config.dataPort), 1)
-                discoverySocket = udp
-                commandListener = command
-                dataListener = data
                 running = true
                 spawn("gt-ddp") { discoveryLoop(udp) }
                 spawn("gt-cmd-accept") { acceptLoop(command, "cmd") { socket -> serveCommand(socket) } }
@@ -204,7 +204,7 @@ class UploadServer(
             powerLatch.countDown()
             for (session in sessions) runCatching { session.close() }
             sessions.clear()
-            toJoin = threads.toList()
+            toJoin = threads.toTypedArray().asList()
             threads.clear()
             for (thread in toJoin) thread.interrupt()
         }

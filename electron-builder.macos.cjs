@@ -9,8 +9,7 @@ module.exports = {
   ],
   mac: {
     ...pkg.build.mac,
-    // Both per-architecture Python trees are intentionally identical in the
-    // two Electron inputs. Preserve them instead of trying to lipo them again.
+    // Preserve both identical Python trees in the universal merge.
     x64ArchFiles: 'Contents/Resources/python/**',
   },
 };

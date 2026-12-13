@@ -32,6 +32,15 @@
 
   const hex = value => `0x${Number(value).toString(16)}`;
 
+  // Function = Lookup Link
+  // GarlicSaves keeps a lookup of the codes the PS5 shows (CE-…, NW-…), with
+  // what each one means. Only for those codes, not for Data Transfer results.
+  const LOOKUP = /^[A-Z][A-Z0-9]-\d{5,6}(?:-\d)?$/;
+  function lookupUrl(code) {
+    const value = String(code || '').trim().toUpperCase();
+    return LOOKUP.test(value) ? `https://garlicsaves.com/tools/error-lookup?q=${encodeURIComponent(value)}&platform=all` : '';
+  }
+
   // Function = Result Error
   function resultError(value) {
     const known = RESULTS[value];
@@ -70,7 +79,7 @@
       title: 'Error code from the PS5',
       onPs5: code,
       description: `${code} is the code the PS5 showed. GarlicTransfer cannot read more from the PS5 about it.`,
-      steps: ['Look the code up on the PlayStation support site.', 'Report it with the activity log if it comes back.'],
+      steps: ['Look the code up on GarlicSaves (button below): it explains most PS5 codes.', 'Report it with the activity log if it comes back.'],
     };
   }
 
@@ -121,11 +130,13 @@
   // Function = Text
   // The error as plain text (log line, Copy button).
   function text(error) {
+    const url = lookupUrl(error.code);
     return [
       `PS5 error ${error.code}: ${error.title}`,
       error.onPs5 ? `On the PS5: ${error.onPs5}` : '',
       error.description,
       ...error.steps.map(step => `- ${step}`),
+      url ? `Lookup: ${url}` : '',
     ].filter(Boolean).join('\n');
   }
 
@@ -163,6 +174,17 @@
       copy.type = 'button';
       const ok = el('button', 'btn-primary', 'OK');
       ok.type = 'button';
+      const url = lookupUrl(error.code);
+      if (url) {
+        const lookup = el('button', 'ps5-error-lookup', 'Look up on GarlicSaves');
+        lookup.type = 'button';
+        lookup.title = url;
+        lookup.addEventListener('click', () => {
+          const open = options.openLink || (() => root?.saveTransfer?.openErrorLookup?.(error.code));
+          Promise.resolve(open(url)).catch(() => {});
+        });
+        actions.append(lookup);
+      }
       actions.append(copy, ok);
       dialog.append(actions);
       let done = false;
@@ -189,5 +211,5 @@
     });
   }
 
-  return { tracker, show, text, resultError, closedAfterPower, screenCode, RESULTS };
+  return { tracker, show, text, resultError, closedAfterPower, screenCode, lookupUrl, RESULTS };
 });

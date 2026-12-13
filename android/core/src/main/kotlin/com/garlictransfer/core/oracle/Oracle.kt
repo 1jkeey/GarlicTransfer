@@ -158,7 +158,12 @@ class HtosDeriver(
     val workerKey: String,
     val transport: HttpTransport = HttpUrlConnectionTransport(),
     val pollIntervalMs: Long = 1000,
-    val deadlineMs: Long = 600000,
+    // A busy free queue needs more than 10
+    // minutes; the whole wait (closed queue, queue, worker) is 30 minutes.
+    val deadlineMs: Long = 1800000,
+    /** Pause between submissions while GarlicSaves keeps its free queue closed. */
+    val closedQueuePauseMs: Long = 30000,
+    val clock: () -> Long = System::currentTimeMillis,
     val onLog: (String) -> Unit = {},
     val sleeper: (Long) -> Unit = { Thread.sleep(it) },
     /** Technical lines (English) for the session log's details. */
@@ -172,12 +177,18 @@ class HtosDeriver(
         val base = serverUrl.trimEnd('/')
         val keyHeader = mapOf("X-Worker-Key" to workerKey)
         onLog("Getting the transfer keys from GarlicSaves")
-        val submit = parseObject(
+        val deadline = clock() + deadlineMs
+        // The same key on every submission lets GarlicSaves drop a copy made
+        // by a timed-out request (servers without support ignore it).
+        val submitHeaders = keyHeader + ("Idempotency-Key" to java.util.UUID.randomUUID().toString())
+        var submitBody: String
+        while (true) {
             try {
-                withRetries("job submission", attempts = 3, statuses = GATEWAY_STATUS, retryIo = ::neverSent) {
+                submitBody = withRetries("job submission", attempts = 3, statuses = GATEWAY_STATUS,
+                    retryIo = { neverSent(it) || it is java.net.SocketTimeoutException }) {
                     transport.postMultipart(
                         "$base/api/v1/jobs",
-                        keyHeader,
+                        submitHeaders,
                         linkedMapOf(
                             "operation" to "ppr_derive",
                             "client_value" to clientValue.toHex(),
@@ -185,11 +196,29 @@ class HtosDeriver(
                         ),
                     )
                 }
+                break
             } catch (failure: Exception) {
-                if (httpStatus(failure) in setOf(401, 403)) throw DtException(REFUSED_KEY, failure)
-                throw failure
-            },
-        )
+                val status = httpStatus(failure)
+                if (status in setOf(401, 403)) throw DtException(REFUSED_KEY, failure)
+                // GarlicSaves busy (429/503, closed free queue) or too slow to answer:
+                // keep the PS5 session and send the job again later.
+                if (status !in setOf(429, 503) && failure !is java.net.SocketTimeoutException) throw failure
+                val left = deadline - clock()
+                if (left <= closedQueuePauseMs) {
+                    throw DtException(
+                        "GarlicSaves did not take the job within ${deadlineMs / 60000} minutes " +
+                            "(${failure.message}). Try again later.",
+                        failure,
+                    )
+                }
+                onLog(
+                    "[oracle] GarlicSaves is not taking free jobs right now (${status?.let { "HTTP $it" } ?: "timeout"}). " +
+                        "Trying again in ${closedQueuePauseMs / 1000} s; about ${(left + 59999) / 60000} min left to wait.",
+                )
+                sleeper(closedQueuePauseMs)
+            }
+        }
+        val submit = parseObject(submitBody)
         raiseOnError(submit)
         val jobId = submit["job_id"]?.jsonPrimitive?.contentOrNull
             ?: throw DtException("HTOS did not return a job ID")
@@ -202,8 +231,7 @@ class HtosDeriver(
         var completed = false
         var logCount = 0
         var queuePosition = 0L
-        val deadline = System.currentTimeMillis() + deadlineMs
-        while (System.currentTimeMillis() < deadline) {
+        while (clock() < deadline) {
             val job = parseObject(
                 withRetries("job status", attempts = 5, statuses = TRANSIENT_STATUS, retryIo = { true }) {
                     transport.get("$base/api/v1/jobs/$jobId", headers)
@@ -327,8 +355,8 @@ class HtosDeriver(
             failure is java.net.ConnectException || failure is java.net.UnknownHostException ||
                 failure is java.net.NoRouteToHostException
 
-        const val MISSING_KEY = "No GarlicSaves key yet. Enter your GarlicSaves worker key in Settings, then try again."
-        const val REFUSED_KEY = "GarlicSaves refused the saved worker key. Check it in Settings, then try again."
+        const val MISSING_KEY = "No GarlicSaves key yet. Open Settings and tap Connect GarlicSaves, then try again."
+        const val REFUSED_KEY = "GarlicSaves refused the saved key. Open Settings and tap Connect GarlicSaves again."
         private val hexFieldPattern = Regex("[0-9a-fA-F]+")
     }
 }

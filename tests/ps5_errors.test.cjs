@@ -64,14 +64,17 @@ test('the window shows the code, the PS5 text, the meaning and the steps, and co
   const document = dom.window.document;
   dom.window.HTMLDialogElement.prototype.showModal = function () { this.open = true; };
   dom.window.HTMLDialogElement.prototype.close = function () { this.open = false; };
-  const copied = [];
-  const closed = errors.show(errors.closedAfterPower(), { document, copy: async value => { copied.push(value); } });
+  const copied = [], opened = [];
+  const closed = errors.show(errors.closedAfterPower(), { document, copy: async value => { copied.push(value); }, openLink: async url => { opened.push(url); } });
   const dialog = document.querySelector('.ps5-error-dialog');
   assert.equal(dialog.querySelector('h2').textContent, 'PS5 error');
   assert.equal(dialog.querySelector('.ps5-error-code').textContent, 'NW-102264');
   assert.match(dialog.querySelector('.ps5-error-screen').textContent, /On the PS5: Can't transfer data/);
   assert.equal(dialog.querySelectorAll('.ps5-error-steps li').length, 3);
-  const [copy, ok] = dialog.querySelectorAll('.modal-actions button');
+  const [lookup, copy, ok] = dialog.querySelectorAll('.modal-actions button');
+  assert.equal(lookup.textContent, 'Look up on GarlicSaves');
+  lookup.click();
+  assert.deepEqual(opened, ['https://garlicsaves.com/tools/error-lookup?q=NW-102264&platform=all']);
   copy.click();
   await new Promise(resolve => setTimeout(resolve, 0));
   assert.match(copied[0], /^PS5 error NW-102264: The PS5 stopped Data Transfer/);
@@ -83,5 +86,34 @@ test('the window shows the code, the PS5 text, the meaning and the steps, and co
   const user = errors.resultError(0x11);
   errors.show(user, { document });
   assert.equal(document.querySelector('.ps5-error-screen'), null, 'no "On the PS5" line when the PS5 shows nothing known');
+  assert.equal(document.querySelector('.ps5-error-lookup'), null, 'no lookup for a Data Transfer result');
+  dom.window.close();
+});
+
+test('the GarlicSaves lookup link is only for codes the PS5 shows', () => {
+  assert.equal(errors.lookupUrl('ce-30001-4'), 'https://garlicsaves.com/tools/error-lookup?q=CE-30001-4&platform=all');
+  assert.equal(errors.lookupUrl('NW-102264'), 'https://garlicsaves.com/tools/error-lookup?q=NW-102264&platform=all');
+  assert.equal(errors.lookupUrl('Data Transfer result 0x11'), '');
+  assert.equal(errors.lookupUrl(''), '');
+  assert.match(errors.text(errors.screenCode('CE-30001-4')), /Lookup: https:\/\/garlicsaves\.com\/tools\/error-lookup\?q=CE-30001-4&platform=all$/);
+});
+
+test('the lookup button opens the code through the main process when no opener is given', () => {
+  const dom = new JSDOM('<!doctype html><body></body>');
+  dom.window.HTMLDialogElement.prototype.showModal = function () { this.open = true; };
+  dom.window.HTMLDialogElement.prototype.close = function () { this.open = false; };
+  const asked = [];
+  global.window = dom.window;
+  dom.window.saveTransfer = { openErrorLookup: async code => { asked.push(code); } };
+  try {
+    delete require.cache[require.resolve('../electron/ps5_errors.js')];
+    const fresh = require('../electron/ps5_errors.js');
+    fresh.show(fresh.screenCode('CE-30001-4'), { document: dom.window.document });
+    dom.window.document.querySelector('.ps5-error-lookup').click();
+    assert.deepEqual(asked, ['CE-30001-4']);
+  } finally {
+    delete global.window;
+    delete require.cache[require.resolve('../electron/ps5_errors.js')];
+  }
   dom.window.close();
 });

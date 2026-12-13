@@ -402,6 +402,80 @@ def pack_local_inputs(archive, inputs, expand_archives=True):
         return write_local_archive(entries, archive)
 
 
+# Hosted PS5 batch archives use one directory per encrypted save name.
+def hosted_batch(command, manifest, archive, result=None):
+    document = json.loads(Path(manifest).read_text(encoding="utf-8"))
+    archive = Path(archive)
+    cap = 1024 ** 3
+    temporary = archive.with_name(archive.name + ".tmp")
+    try:
+        with ExitStack() as stack:
+            output = stack.enter_context(ZipFile(temporary, "w", compression=ZIP_STORED))
+            if command == "hosted-pack":
+                saves = document["saves"]
+                if not 1 <= len(saves) <= 20:
+                    raise ValueError("invalid hosted batch size")
+                total = 0
+                names = set()
+                for save in saves:
+                    name = save["encryptedName"]
+                    if local_archive_name(name) != name or "/" in name or name.casefold() in names:
+                        raise ValueError("invalid hosted save name")
+                    names.add(name.casefold())
+                    root = Path(save["root"])
+                    for current, directories, files in os.walk(root):
+                        if any((Path(current) / d).is_symlink() for d in directories):
+                            raise ValueError("workspace links are not supported")
+                        for filename in sorted(files):
+                            source = Path(current) / filename
+                            entry = (name + "/" if len(saves) > 1 else "") + source.relative_to(root).as_posix()
+                            info = source.lstat()
+                            if not stat.S_ISREG(info.st_mode):
+                                raise ValueError("workspace links are not supported")
+                            total += info.st_size + 128 + 2 * len(entry.encode("utf-8"))
+                            if total > cap or len(output.filelist) >= 9999:
+                                raise ValueError("hosted archive exceeds limit")
+                            with open_local_file(source, info.st_size) as stream, output.open(entry, "w") as dest:
+                                while chunk := stream.read(2 ** 20):
+                                    dest.write(chunk)
+            else:
+                expected = {save["encryptedName"]: save for save in document.get("saves", [])}
+                names = set()
+                total = 0
+                for filename in ([result] if command == "hosted-result" else document["archives"]):
+                    source = stack.enter_context(ZipFile(filename))
+                    found = set()
+                    for item in source.infolist():
+                        if item.is_dir():
+                            continue
+                        if stat.S_IFMT(item.external_attr >> 16) not in (0, stat.S_IFREG):
+                            raise ValueError("unexpected result file type")
+                        name = item.filename
+                        if command == "hosted-result":
+                            save = expected.get(name)
+                            if not save or item.file_size != save["imageBytes"]:
+                                raise ValueError("unexpected hosted result member or size")
+                            found.add(name)
+                            name = save["titleId"] + "/" + name
+                        if local_archive_name(name) != name or name.casefold() in names or item.file_size <= 0:
+                            raise ValueError("invalid or duplicate hosted result")
+                        names.add(name.casefold())
+                        total += item.file_size
+                        if command == "hosted-result" and total > cap:
+                            raise ValueError("hosted result exceeds limit")
+                        with source.open(item) as stream, output.open(name, "w", force_zip64=True) as dest:
+                            while chunk := stream.read(2 ** 20):
+                                dest.write(chunk)
+                    if command == "hosted-result" and found != set(expected):
+                        raise ValueError("missing hosted result members")
+        if command == "hosted-pack" and temporary.stat().st_size > cap:
+            raise ValueError("hosted archive exceeds limit")
+        os.replace(temporary, archive)
+    finally:
+        temporary.unlink(missing_ok=True)
+    return archive
+
+
 # Function Batch Results
 def bundle_results(manifest, archive):
     manifest = Path(manifest).expanduser()
@@ -519,6 +593,12 @@ def main():
     original_inputs = subparsers.add_parser("original-inputs")
     original_inputs.add_argument("archive")
     original_inputs.add_argument("inputs", nargs="+")
+    for command in ("hosted-pack", "hosted-result", "hosted-merge"):
+        hosted = subparsers.add_parser(command)
+        hosted.add_argument("manifest")
+        if command == "hosted-result":
+            hosted.add_argument("result")
+        hosted.add_argument("archive")
     bundle = subparsers.add_parser("bundle-results")
     bundle.add_argument("manifest")
     bundle.add_argument("archive")
@@ -548,6 +628,9 @@ def main():
             output = {"workspace": str(result)}
         elif args.command == "pack":
             result = pack_workspace(args.workspace, args.archive)
+            output = {"archive": str(result), "bytes": result.stat().st_size}
+        elif args.command in ("hosted-pack", "hosted-result", "hosted-merge"):
+            result = hosted_batch(args.command, args.manifest, args.archive, getattr(args, "result", None))
             output = {"archive": str(result), "bytes": result.stat().st_size}
         elif args.command == "bundle-results":
             result = bundle_results(args.manifest, args.archive)

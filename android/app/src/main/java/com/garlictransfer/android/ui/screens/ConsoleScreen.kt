@@ -62,6 +62,7 @@ import com.garlictransfer.android.session.AccountIds
 import com.garlictransfer.android.session.ConsoleSession
 import com.garlictransfer.android.session.IdentityChoice
 import com.garlictransfer.android.session.Profiles
+import com.garlictransfer.android.session.TransferKeepAlive
 import com.garlictransfer.android.settings.AppSettings
 import com.garlictransfer.android.ui.components.KindChip
 import com.garlictransfer.android.ui.components.LogView
@@ -236,6 +237,7 @@ class ConsoleViewModel(application: Application) : AndroidViewModel(application)
         val activeSession = ConsoleSession(console, settings, profileDir, AndroidSqlDbFactory, listener)
         session = activeSession
         update { it.copy(phase = ConsolePhase.Connecting, error = null, entries = emptyList(), selected = emptySet()) }
+        TransferKeepAlive.start(getApplication(), getApplication<Application>().getString(R.string.keepalive_browse))
         viewModelScope.launch(Dispatchers.IO) {
             try {
                 activeSession.browse(identity, decimal.orEmpty(), prefix)
@@ -246,6 +248,9 @@ class ConsoleViewModel(application: Application) : AndroidViewModel(application)
                 appendFailureDetails(failure)
                 update { it.copy(phase = ConsolePhase.Failed, error = message) }
             }
+            finally {
+                TransferKeepAlive.stop(getApplication())
+            }
         }
     }
 
@@ -254,6 +259,7 @@ class ConsoleViewModel(application: Application) : AndroidViewModel(application)
         val ids = ui.selected.sorted()
         if (ids.isEmpty()) return
         update { it.copy(phase = ConsolePhase.Downloading, error = null) }
+        TransferKeepAlive.start(getApplication(), getApplication<Application>().getString(R.string.keepalive_download))
         viewModelScope.launch(Dispatchers.IO) {
             try {
                 activeSession.downloadEntries(ids)
@@ -263,12 +269,16 @@ class ConsoleViewModel(application: Application) : AndroidViewModel(application)
                 appendFailureDetails(failure)
                 update { it.copy(phase = ConsolePhase.Failed, error = message) }
             }
+            finally {
+                TransferKeepAlive.stop(getApplication())
+            }
         }
     }
 
     fun finishAndReboot() {
         val activeSession = session ?: return
         update { it.copy(phase = ConsolePhase.Finishing, error = null) }
+        TransferKeepAlive.start(getApplication(), getApplication<Application>().getString(R.string.keepalive_finish))
         viewModelScope.launch(Dispatchers.IO) {
             try {
                 activeSession.finishAndReboot()
@@ -277,6 +287,9 @@ class ConsoleViewModel(application: Application) : AndroidViewModel(application)
                 appendLog("Error: $message")
                 appendFailureDetails(failure)
                 update { it.copy(phase = ConsolePhase.Failed, error = message) }
+            }
+            finally {
+                TransferKeepAlive.stop(getApplication())
             }
         }
     }

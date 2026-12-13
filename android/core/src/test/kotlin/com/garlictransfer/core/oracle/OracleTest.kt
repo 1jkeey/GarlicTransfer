@@ -223,6 +223,46 @@ class OracleTest {
     }
 
     @Test
+    fun `htos derive waits while the GarlicSaves free queue is closed`() {
+        val key = "01".repeat(16)
+        val nonce = "a1b2c3d4"
+        var now = 0L
+        var closed = 5
+        val idempotency = mutableSetOf<String?>()
+        val transport = object : HttpTransport {
+            override fun postMultipart(url: String, headers: Map<String, String>, fields: Map<String, String>): String {
+                idempotency.add(headers["Idempotency-Key"])
+                if (closed-- > 0) throw DtException("HTOS POST $url failed with HTTP 429: {\"error\":\"Free submissions are closed\"}")
+                return """{"job_id":"7","job_token":"t"}"""
+            }
+            override fun get(url: String, headers: Map<String, String>): String =
+                if (url.endsWith("/result")) """{"key1":"$key","key2":"$key","nonce1":"$nonce","nonce2":"$nonce"}"""
+                else """{"status":"done"}"""
+        }
+        val logs = mutableListOf<String>()
+        HtosDeriver("https://htos.example", "worker-123", transport, pollIntervalMs = 1, deadlineMs = 1800000,
+            onLog = { logs.add(it) }, sleeper = { now += it }, clock = { now }).derive(ByteArray(16), ByteArray(16))
+        assertEquals(1, idempotency.size, "one Idempotency-Key for every submission of the derivation")
+        assertTrue(logs.any { it.startsWith("[oracle] GarlicSaves is not taking free jobs right now (HTTP 429). Trying again in 30 s") }, logs.joinToString("\n"))
+        assertEquals("Transfer keys received from GarlicSaves", logs.last())
+    }
+
+    @Test
+    fun `htos derive names a closed queue when the wait runs out`() {
+        var now = 0L
+        val transport = object : HttpTransport {
+            override fun postMultipart(url: String, headers: Map<String, String>, fields: Map<String, String>): String =
+                throw DtException("HTOS POST $url failed with HTTP 429: closed")
+            override fun get(url: String, headers: Map<String, String>): String = error("no job")
+        }
+        val error = assertThrows<DtException> {
+            HtosDeriver("https://htos.example", "worker-123", transport, deadlineMs = 120000,
+                sleeper = { now += it }, clock = { now }).derive(ByteArray(16), ByteArray(16))
+        }
+        assertTrue(error.message!!.startsWith("GarlicSaves did not take the job within 2 minutes"), error.message)
+    }
+
+    @Test
     fun `htos derive does not repeat a refused request`() {
         var calls = 0
         val transport = object : HttpTransport {

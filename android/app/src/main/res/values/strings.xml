@@ -118,6 +118,11 @@
     <string name="notification_channel">Transfers</string>
     <string name="notification_hosting">Hosting transfer…</string>
     <string name="notification_text">The console can now pull the selected saves.</string>
+    <string name="keepalive_title">PS5 transfer running</string>
+    <string name="keepalive_text">Keep the PS5 on. The transfer goes on with the screen off.</string>
+    <string name="keepalive_browse">Connecting to the PS5…</string>
+    <string name="keepalive_download">Downloading saves from the PS5…</string>
+    <string name="keepalive_finish">Closing the PS5 session…</string>
 
     <string name="log_title">Session log</string>
     <string name="log_details">Technical details</string>

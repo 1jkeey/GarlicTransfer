@@ -56,7 +56,7 @@ test('unreadable contrast falls back and mascot paths cannot escape', (t) => {
 test('symlinked skin folders and oversized metadata are ignored', (t) => {
   const root = fixture(t, { version: 1, name: 'Large' });
   fs.writeFileSync(path.join(root, 'my-onion/skin.json'), ' '.repeat(65537));
-  fs.symlinkSync(path.join(bundled, 'cmp'), path.join(root, 'linked'));
+  fs.symlinkSync(path.join(bundled, 'cmp'), path.join(root, 'linked'), process.platform === 'win32' ? 'junction' : 'dir');
   const result = loadSkins(bundled, root);
   assert.equal(result.skins.length, 5);
   assert.equal(result.warnings.length, 1);

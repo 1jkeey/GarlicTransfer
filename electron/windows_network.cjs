@@ -187,4 +187,4 @@ async function setNetworkProfile(host, expectedInterfaceIndex, profile) {
   return publicStatus(after);
 }
 
-module.exports = { getNetworkStatus, openAdapterProperties, setNetworkProfile };
+module.exports = { getNetworkStatus, openAdapterProperties, setNetworkProfile, runPowerShell, elevate };

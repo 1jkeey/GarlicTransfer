@@ -18,6 +18,7 @@
       <button class="nav-item" data-page="download" type="button">Download</button>
       <button class="nav-item" data-page="upload" type="button">Upload</button>
       <button class="nav-item" data-page="library" type="button">Library</button>
+      <button class="nav-item" data-page="history" type="button">History</button>
       <button id="themeCryptoNav" class="nav-item" data-page="crypto" data-layout-theme-only type="button" hidden>Encrypt / Decrypt</button>
       <button id="cmpCryptoNav" class="cmp-nav-btn cmp-only" type="button">Encrypt / Decrypt</button>
       <div class="nav-divider"></div>
@@ -534,6 +535,40 @@
         </div>
       </section>
 
+      <section id="historyPage" class="page" hidden>
+        <div class="page-header">
+          <h2>History</h2>
+          <p class="page-desc">Your last downloads and uploads, newest first. The history stays on this PC.</p>
+        </div>
+        <div class="card history-card">
+          <div class="history-toolbar">
+            <p id="historySummary" class="card-hint" aria-live="polite"></p>
+            <button id="historyClearBtn" type="button">Clear history</button>
+          </div>
+          <div id="historyStats" class="history-stats" hidden>
+            <div class="history-stat"><span id="historyStatTransfers" class="history-stat-value">0</span><span class="history-stat-label">Transfers</span></div>
+            <div class="history-stat"><span id="historyStatSize" class="history-stat-value"></span><span class="history-stat-label">Moved</span></div>
+            <div class="history-stat"><span id="historyStatSuccess" class="history-stat-value">0 %</span><span class="history-stat-label">Succeeded</span></div>
+            <div class="history-stat"><span id="historyStatSaves" class="history-stat-value">0</span><span class="history-stat-label">Saves moved</span></div>
+            <div id="historyStatErrors" class="history-stat-errors" hidden>
+              <span class="history-stat-label">Most frequent errors</span>
+              <ul id="historyStatErrorList"></ul>
+            </div>
+          </div>
+          <div class="history-filters">
+            <input id="historySearch" type="search" placeholder="Filter by game, PS5 or user" aria-label="Filter by game, PS5 or user" spellcheck="false">
+            <select id="historyKind" aria-label="Transfers to show">
+              <option value="all">Downloads and uploads</option>
+              <option value="download">Downloads</option>
+              <option value="upload">Uploads</option>
+            </select>
+          </div>
+          <ol id="historyList" class="history-list"></ol>
+          <p id="historyNoMatch" class="card-hint history-empty" hidden>No transfer matches this filter.</p>
+          <p id="historyEmpty" class="card-hint history-empty">No transfer yet. Downloads and uploads appear here when they end.</p>
+        </div>
+      </section>
+
       <section id="helpPage" class="page help-page" hidden>
         <div class="page-header">
           <h2>Help</h2>
@@ -543,6 +578,43 @@
         <div class="help-search">
           <input id="helpSearch" type="search" placeholder="Search the help" aria-label="Search the help" spellcheck="false" autocomplete="off">
           <p id="helpNoResult" class="hint" role="status" hidden>No answer matches your search. Try other words, or report the problem below.</p>
+        </div>
+
+        <div id="networkCheckCard" class="card network-check">
+          <h3>The PS5 is not found?</h3>
+          <p class="card-hint">This checks the network of this PC and, if you give its address, the PS5. Nothing is changed until you click Repair.</p>
+          <div class="network-check-row">
+            <label>PS5 IP address (optional)<input id="networkCheckPs5" inputmode="decimal" placeholder="192.168.1.20" spellcheck="false" autocomplete="off"></label>
+            <button id="networkCheckBtn" class="btn-primary" type="button">Check my network</button>
+          </div>
+          <ul id="networkCheckResults" class="network-check-results" aria-live="polite"></ul>
+          <div class="settings-actions">
+            <button id="networkRepairBtn" type="button" hidden>Repair the network (administrator)</button>
+            <button id="networkCopyBtn" type="button" hidden>Copy the result</button>
+          </div>
+          <p id="networkCheckStatus" class="card-hint" role="status" aria-live="polite"></p>
+          <details class="network-steps">
+            <summary>Steps to do by hand</summary>
+            <ol>
+              <li>Connect the PC and the PS5 to the same home router: no guest Wi-Fi, no VPN, no phone hotspot. A cable for the PS5 is best.</li>
+              <li>Find the PS5's IP: PS5 Settings → Network → View Connection Status. Type it above and check again.</li>
+              <li>Windows: when Windows asks about python.exe or GarlicTransfer, click Allow. If you clicked Cancel once, use Repair the network.</li>
+              <li>Windows: Settings → Network &amp; internet → your network → Private network.</li>
+              <li>macOS: System Settings → Privacy &amp; Security → Local Network → turn GarlicTransfer on.</li>
+              <li>Linux: open TCP 1004-1005 and UDP 1006 in ufw or firewalld.</li>
+              <li>Still nothing: restart the router and the PS5, then click “Find PlayStations” again.</li>
+            </ol>
+          </details>
+        </div>
+
+        <div id="ps5CodeCard" class="card">
+          <h3>A code on the PS5 screen?</h3>
+          <p class="card-hint">Type the code the PS5 showed (for example NW-102264-3) to see what it means for a transfer. The window also links to the GarlicSaves error lookup, which explains most PS5 codes.</p>
+          <div class="network-check-row">
+            <label>PS5 error code<input id="ps5CodeInput" data-i18n-skip placeholder="NW-102264-3" spellcheck="false" autocomplete="off"></label>
+            <button id="ps5CodeBtn" type="button">Explain</button>
+          </div>
+          <p id="ps5CodeStatus" class="card-hint" role="status" aria-live="polite"></p>
         </div>
 
         <h3 class="help-group">Getting started</h3>
@@ -637,7 +709,7 @@
             <dt>The PS5 closed the connection</dt>
             <dd>Return the PS5 to its home screen, check that both devices are on the same network, then try again.</dd>
             <dt>Waiting for metadata download does not finish</dt>
-            <dd>Press the PS5 power button briefly when the app asks. On Windows, allow GarlicTransfer through the firewall.</dd>
+            <dd>Press the PS5 power button briefly when the app asks. On Windows, use “The PS5 is not found?” at the top of this page to let GarlicTransfer through the firewall.</dd>
             <dt>GarlicSaves is busy</dt>
             <dd>All volunteer consoles are working. The app tries again by itself; if it keeps failing, try later.</dd>
             <dt>Unsupported encrypted save filename</dt>
@@ -932,5 +1004,6 @@
   <script src="garlic_status_ui.js"></script>
   <script src="private_text.js"></script>
   <script src="help.js"></script>
+  <script src="history.js"></script>
 </body>
 </html>

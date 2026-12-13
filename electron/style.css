@@ -1149,3 +1149,256 @@ body[data-layout="cmp"] .classic-library-tree.cmp-tree { display: none; }
   overflow-wrap: break-word;
   hyphens: auto;
 }
+
+/* History page (history.js). */
+.history-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+
+.history-toolbar p {
+  margin: 0;
+}
+
+.history-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+
+.history-item {
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--success);
+  border-radius: 8px;
+  padding: 8px 12px;
+  background: var(--bg-card, transparent);
+}
+
+.history-item[data-outcome="error"] {
+  border-left-color: var(--danger, #e5484d);
+}
+
+.history-item[data-outcome="stopped"] {
+  border-left-color: var(--gold);
+}
+
+.history-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.history-head time {
+  color: var(--text-3);
+  font-size: 12px;
+}
+
+.history-item p {
+  margin: 4px 0 0;
+  color: var(--text-2);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.history-item .history-reason {
+  color: var(--text);
+}
+
+.history-empty[hidden] {
+  display: none;
+}
+
+.history-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.history-filters input {
+  flex: 1 1 240px;
+  min-width: 0;
+}
+.history-filters select {
+  flex: 0 1 220px;
+  min-width: 0;
+}
+.history-item[hidden] {
+  display: none;
+}
+.history-item .history-place {
+  color: var(--text-3);
+  font-size: 12px;
+}
+.history-stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  margin: 8px 0 12px;
+}
+.history-stats[hidden] {
+  display: none;
+}
+.history-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--line, rgba(127, 127, 127, 0.25));
+  border-radius: 8px;
+}
+.history-stat-value {
+  font-size: 1.15em;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.history-stat-label {
+  font-size: 0.85em;
+  opacity: 0.75;
+  overflow-wrap: anywhere;
+}
+.history-stat-errors {
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+.history-stat-errors ul {
+  margin: 4px 0 0;
+  padding-left: 18px;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 720px) {
+  .history-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* Help → The PS5 is not found? (network_check.cjs). */
+.network-check-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 10px;
+}
+.network-check-row label {
+  flex: 1 1 220px;
+}
+.network-check-results {
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+.network-check-item {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--border, rgba(255, 255, 255, .1));
+}
+.network-check-item p {
+  margin: 4px 0 0;
+  font-size: 12px;
+  color: var(--text-2);
+  overflow-wrap: anywhere;
+}
+.network-check-mark {
+  flex: 0 0 22px;
+  height: 22px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+  font-size: 12px;
+  color: #fff;
+  background: var(--text-3, #777);
+}
+.network-check-item.is-ok .network-check-mark {
+  background: #2f9e6a;
+}
+.network-check-item.is-warn .network-check-mark {
+  background: #c98a1b;
+}
+.network-check-item.is-fail .network-check-mark {
+  background: #d64545;
+}
+.network-steps {
+  margin-top: 12px;
+}
+.network-steps ol {
+  margin: 8px 0 0;
+  padding-left: 20px;
+  font-size: 13px;
+}
+
+/* PS5 errors window (ps5_errors.js). English only, like the PS5's codes. */
+.ps5-error-dialog {
+  max-width: 560px;
+}
+
+.ps5-error-dialog .ps5-error-code {
+  margin: 4px 0 2px;
+  font-family: ui-monospace, Consolas, monospace;
+  font-size: 22px;
+  font-weight: 700;
+  color: #e5484d;
+  overflow-wrap: anywhere;
+}
+
+.ps5-error-dialog .ps5-error-title {
+  margin: 0 0 10px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.ps5-error-dialog .ps5-error-screen {
+  margin: 0 0 10px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg-input);
+  font-size: 13px;
+  color: var(--text-2);
+}
+
+.ps5-error-dialog .ps5-error-screen strong {
+  color: var(--text);
+}
+
+.ps5-error-dialog .ps5-error-description {
+  margin: 0 0 10px;
+  font-size: 13px;
+  color: var(--text-2);
+}
+
+.ps5-error-dialog .ps5-error-subtitle {
+  margin: 0 0 4px;
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-2);
+}
+
+.ps5-error-dialog .ps5-error-steps {
+  margin: 0 0 12px;
+  padding-left: 20px;
+  font-size: 13px;
+  color: var(--text);
+}
+
+.ps5-error-dialog .ps5-error-steps li + li {
+  margin-top: 4px;
+}
+
+.network-check-item strong {
+  font-size: 13px;
+}

@@ -49,3 +49,9 @@ test('the macOS build configuration uses the signing hook', () => {
   const pkg = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'package.json'), 'utf8'));
   assert.equal(path.resolve(path.join(__dirname, '..'), pkg.build.mac.sign), hookPath);
 });
+
+test('the locked signing library exposes the promise-based signAsync API', () => {
+  const builderDir = path.dirname(require.resolve('app-builder-lib'));
+  const signer = require(require.resolve('@electron/osx-sign', { paths: [builderDir] }));
+  assert.equal(typeof signer.signAsync, 'function');
+});

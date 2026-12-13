@@ -2,7 +2,7 @@ const { randomUUID } = require('node:crypto');
 const { t } = require('./i18n.js');
 
 // Function Account Close
-function registerAccountClose({ app, window, ipcMain, dialog, timeoutMs = 15000, onError = () => {}, beforeClose }) {
+function registerAccountClose({ app, window, ipcMain, dialog, timeoutMs = 15000, onError = () => {}, beforeClose, onCloseCancelled = () => {} }) {
   const contents = window.webContents;
   let ready = false, approved = false, quitting = false, disposed = false;
   let reloadPending = false, navigating = false, epoch = 0;
@@ -31,6 +31,7 @@ function registerAccountClose({ app, window, ipcMain, dialog, timeoutMs = 15000,
     catch (error) {
       approved = false; quitting = false;
       report(error);
+      onCloseCancelled();
       send('accounts:close-cancelled', current.token);
     }
   }
@@ -77,7 +78,8 @@ function registerAccountClose({ app, window, ipcMain, dialog, timeoutMs = 15000,
     if (!active(current, version) || current.phase !== 'decision') return;
     if (discard) { approve(current, version); return; }
     request = null; quitting = false;
-    send('accounts:close-cancelled', current.token);
+    onCloseCancelled();
+      send('accounts:close-cancelled', current.token);
   }
 
   // Function Close Result

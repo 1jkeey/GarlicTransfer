@@ -16,14 +16,23 @@ import java.net.InetSocketAddress
 import java.net.Socket
 import java.net.SocketTimeoutException
 import java.util.concurrent.CopyOnWriteArrayList
-import java.util.concurrent.atomic.AtomicInteger
 
+/**
+ * Free ports for the test servers. A fixed range (39200…) sat inside Linux's
+ * ephemeral range: once upload sessions stopped timing out (upstream #85),
+ * a client socket of an earlier test could still own the next port and the
+ * server failed to bind. The system picks a port free for both TCP and UDP,
+ * never twice in a run.
+ */
 object TestPorts {
-    private val next = AtomicInteger(39200)
+    private val used = java.util.Collections.synchronizedSet(HashSet<Int>())
     fun take(): Int {
-        val port = next.getAndIncrement()
-        check(port <= 39900) { "test port range exhausted" }
-        return port
+        repeat(200) {
+            val port = java.net.ServerSocket(0).use { it.localPort }
+            val udpFree = runCatching { DatagramSocket(port).close() }.isSuccess
+            if (udpFree && used.add(port)) return port
+        }
+        error("no free test port")
     }
 }
 
