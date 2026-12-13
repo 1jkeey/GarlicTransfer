@@ -1,22 +1,14 @@
-// electron-builder config for "build.bat embed".
-//
-// package.json's own "build" section plus one extra resource: the private Python
-// runtime placed at resources/python, which electron/paths.cjs pythonBin() prefers
-// over a system "python".  Kept as a file rather than a -c.extraResources[4] CLI
-// override because electron-builder 24 rejects the array-index form.
+// Embedded Windows Python runtime, preserving the other application resources.
 const pkg = require('./package.json');
 
 module.exports = {
   ...pkg.build,
-  fileOptions: {
-    ...pkg.build.fileOptions,
-    extraResources: [
-    ...(pkg.build.fileOptions.extraResources || []).filter(resource => resource.to !== 'python'),
+  extraResources: [
+    ...(pkg.build.extraResources || []).filter(resource => resource.to !== 'python'),
     {
       from: 'build/python',
       to: 'python',
       filter: ['**/*', '!**/__pycache__/**', '!*.pyc', '!**/*.pdb'],
     },
-    ],
-  },
+  ],
 };

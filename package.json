@@ -23,7 +23,7 @@
   },
   "devDependencies": {
     "electron": "45.7.0",
-    "electron-builder": "27.0.0-alpha.17",
+    "electron-builder": "26.18.0",
     "jsdom": "31.2.0"
   },
   "build": {
@@ -45,14 +45,12 @@
         }
       ],
       "icon": "electron/icon.png",
-      "fileOptions": {
-        "extraFiles": [
-          {
-            "from": "Garlic-Firewall-Helper.bat",
-            "to": "Garlic-Firewall-Helper.bat"
-          }
-        ]
-      }
+      "extraFiles": [
+        {
+          "from": "Garlic-Firewall-Helper.bat",
+          "to": "Garlic-Firewall-Helper.bat"
+        }
+      ]
     },
     "nsis": {
       "oneClick": false,
@@ -106,55 +104,53 @@
       ],
       "afterInstall": "build/linux/postinst.sh"
     },
-    "fileOptions": {
-      "files": [
-        "electron/**/*"
-      ],
-      "extraResources": [
-        {
-          "from": "poc",
-          "to": "poc",
-          "filter": [
-            "dt_*.py",
-            "templates/single-save.db",
-            "local_worker/garlic-local-worker.elf",
-            "local_worker/BUILD-METADATA.json",
-            "local_worker/LICENSE",
-            "local_worker/UPSTREAM.md",
-            "local_worker/README.md"
-          ]
-        },
-        {
-          "from": "data",
-          "to": "data",
-          "filter": [
-            "**/*"
-          ]
-        },
-        {
-          "from": "requirements.txt",
-          "to": "requirements.txt"
-        },
-        {
-          "from": "build/windows-python",
-          "to": "python",
-          "filter": [
-            "**/*"
-          ]
-        },
-        {
-          "from": "build/linux",
-          "to": "build/linux",
-          "filter": [
-            "*.policy"
-          ]
-        }
-      ]
-    },
     "publish": null,
     "portable": {
       "artifactName": "${productName} Portable ${version}.${ext}"
-    }
+    },
+    "files": [
+      "electron/**/*"
+    ],
+    "extraResources": [
+      {
+        "from": "poc",
+        "to": "poc",
+        "filter": [
+          "dt_*.py",
+          "templates/single-save.db",
+          "local_worker/garlic-local-worker.elf",
+          "local_worker/BUILD-METADATA.json",
+          "local_worker/LICENSE",
+          "local_worker/UPSTREAM.md",
+          "local_worker/README.md"
+        ]
+      },
+      {
+        "from": "data",
+        "to": "data",
+        "filter": [
+          "**/*"
+        ]
+      },
+      {
+        "from": "requirements.txt",
+        "to": "requirements.txt"
+      },
+      {
+        "from": "build/windows-python",
+        "to": "python",
+        "filter": [
+          "**/*"
+        ]
+      },
+      {
+        "from": "build/linux",
+        "to": "build/linux",
+        "filter": [
+          "*.policy"
+        ]
+      }
+    ]
   },
   "overrides": {
     "tar": "8.0.5",

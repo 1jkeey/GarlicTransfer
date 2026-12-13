@@ -10,7 +10,7 @@ function loadHook(calls) {
   const originalLoad = Module._load;
   Module._load = function (request, parent, isMain) {
     if (parent?.filename === hookPath && /@electron[\\/]osx-sign/.test(request)) {
-      return { sign: async (options) => { calls.push(options); } };
+      return { signAsync: async (options) => { calls.push(options); } };
     }
     return originalLoad.call(this, request, parent, isMain);
   };
@@ -50,8 +50,8 @@ test('the macOS build configuration uses the signing hook', () => {
   assert.equal(path.resolve(path.join(__dirname, '..'), pkg.build.mac.sign), hookPath);
 });
 
-test('the locked signing library exposes the promise-based sign API', () => {
+test('the locked signing library exposes the promise-based signAsync API', () => {
   const builderDir = path.dirname(require.resolve('app-builder-lib'));
   const signer = require(require.resolve('@electron/osx-sign', { paths: [builderDir] }));
-  assert.equal(typeof signer.sign, 'function');
+  assert.equal(typeof signer.signAsync, 'function');
 });
