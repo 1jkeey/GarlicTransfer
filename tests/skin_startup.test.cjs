@@ -2,7 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { JSDOM, ResourceLoader, VirtualConsole } = require('jsdom');
+const { JSDOM, requestInterceptor, VirtualConsole } = require('jsdom');
 
 const root = path.join(__dirname, '..');
 const tick = () => new Promise(resolve => setImmediate(resolve));
@@ -10,13 +10,13 @@ const tick = () => new Promise(resolve => setImmediate(resolve));
 // Function = Startup Fixture
 async function fixture(t, overrides = {}, setupWindow = () => {}) {
   const calls = [], errors = [];
-  class Resources extends ResourceLoader {
-    fetch(url, options) { return url.startsWith('garlic-skin:') ? null : super.fetch(url, options); }
-  }
   const virtualConsole = new VirtualConsole();
   virtualConsole.on('jsdomError', error => errors.push(error.message));
   const dom = new JSDOM(fs.readFileSync(path.join(root, 'electron/index.html'), 'utf8'), {
-    url: `file://${path.join(root, 'electron/index.html')}`, runScripts: 'dangerously', resources: new Resources(), virtualConsole,
+    url: `file://${path.join(root, 'electron/index.html')}`, runScripts: 'dangerously', resources: { interceptors: [requestInterceptor(request => {
+      // Keep the theme request pending until the test explicitly signals stylesheet readiness.
+      if (request.url.startsWith('garlic-skin:')) return new Promise(() => {});
+    })] }, virtualConsole,
     beforeParse(window) {
       window.eval(fs.readFileSync(path.join(__dirname, 'fixtures/cmp_bridge.js'), 'utf8'));
       const bridge = window.saveTransfer;

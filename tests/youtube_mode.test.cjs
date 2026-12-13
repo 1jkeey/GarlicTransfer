@@ -388,9 +388,9 @@ test('personal fields, dialogs, paths and raw activity stay blurred across layou
     f.privacy.setEnabled(true);
     f.document.getElementById('resignAccountId').focus();
     for (const target of targets) assert.equal(f.window.getComputedStyle(f.document.querySelector(target)).filter, 'blur(7px)', `${layout}: ${target}`);
-    for (const target of visible) assert.equal(f.window.getComputedStyle(f.document.querySelector(target)).filter, '', `${layout}: ${target}`);
+    for (const target of visible) assert.equal(f.window.getComputedStyle(f.document.querySelector(target)).filter || 'none', 'none', `${layout}: ${target}`);
     f.privacy.setEnabled(false);
-    for (const target of targets) assert.equal(f.window.getComputedStyle(f.document.querySelector(target)).filter, '', `${layout}: ${target}`);
+    for (const target of targets) assert.equal(f.window.getComputedStyle(f.document.querySelector(target)).filter || 'none', 'none', `${layout}: ${target}`);
   }
   assert.equal(f.document.getElementById('oracleHost').value, '192.0.2.10');
   assert.equal(f.document.getElementById('fileEditor').value, 'Demo private file contents');
@@ -403,14 +403,14 @@ test('absolute file paths stay private when filenames and relative editor paths 
   const heading = f.document.createElement('strong'); heading.id = 'editorFileName';
   heading.textContent = 'sdimg_SaveSlot/sce_sys/param.sfo'; f.document.body.appendChild(heading);
   await pause();
-  assert.equal(f.window.getComputedStyle(heading).filter, '');
+  assert.equal(f.window.getComputedStyle(heading).filter || 'none', 'none');
   heading.textContent = 'C:\\Demo\\private-folder\\sdimg_SaveSlot';
   await pause();
   assert.equal(f.window.getComputedStyle(heading).filter, 'blur(7px)');
   assert.equal(heading.textContent, 'C:\\Demo\\private-folder\\sdimg_SaveSlot');
   heading.textContent = 'sdimg_SaveSlot/game.dat';
   await pause();
-  assert.equal(f.window.getComputedStyle(heading).filter, '');
+  assert.equal(f.window.getComputedStyle(heading).filter || 'none', 'none');
   const table = f.document.createElement('table');
   table.innerHTML = '<tbody id="workspaceFiles"><tr><td>C:\\Demo\\private-folder\\save.dat</td><td>12 B</td></tr></tbody>';
   f.document.body.appendChild(table);
