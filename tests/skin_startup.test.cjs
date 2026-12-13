@@ -10,12 +10,13 @@ const tick = () => new Promise(resolve => setImmediate(resolve));
 // Function = Startup Fixture
 async function fixture(t, overrides = {}, setupWindow = () => {}) {
   const calls = [], errors = [];
+  let finishStylesheet;
   const virtualConsole = new VirtualConsole();
   virtualConsole.on('jsdomError', error => errors.push(error.message));
   const dom = new JSDOM(fs.readFileSync(path.join(root, 'electron/index.html'), 'utf8'), {
     url: `file://${path.join(root, 'electron/index.html')}`, runScripts: 'dangerously', resources: { interceptors: [requestInterceptor(request => {
       // Keep the theme request pending until the test explicitly signals stylesheet readiness.
-      if (request.url.startsWith('garlic-skin:')) return new Promise(() => {});
+      if (request.url.startsWith('garlic-skin:')) return new Promise(resolve => { finishStylesheet = () => resolve(new Response('/* test theme */', { headers: { 'Content-Type': 'text/css' } })); });
     })] }, virtualConsole,
     beforeParse(window) {
       window.eval(fs.readFileSync(path.join(__dirname, 'fixtures/cmp_bridge.js'), 'utf8'));
@@ -36,9 +37,9 @@ async function fixture(t, overrides = {}, setupWindow = () => {}) {
       setupWindow(window);
     },
   });
-  t.after(() => dom.window.close());
+  t.after(() => { finishStylesheet?.(); dom.window.close(); });
   await new Promise(resolve => dom.window.addEventListener('load', resolve, { once: true }));
-  return { dom, window: dom.window, document: dom.window.document, calls, errors };
+  return { dom, window: dom.window, document: dom.window.document, calls, errors, stylesheetPending: () => Boolean(finishStylesheet), finishStylesheet: () => finishStylesheet() };
 }
 
 // Function = Startup Waiting
@@ -69,15 +70,18 @@ test('the saved skin is applied before startup readiness and update checks, with
 });
 
 test('a saved MOD waits for its stylesheet before startup readiness', async t => {
+  let finishSettings;
   const f = await fixture(t, {
-    getSettings: async () => ({ uiLayout: 'ext-test', output: '/profiles', assets: '/profiles' }),
+    getSettings: () => new Promise(resolve => { finishSettings = resolve; }),
     getSkins: async () => ({ skins: [{ id: 'ext-test', name: 'Test MOD', version: 2, mode: 'dark', colors: {}, baseLayout: 'classic' }], warnings: [] }),
     getSkinTheme: async () => ({ stylesheet: 'garlic-skin://ext-test/theme.css', baseLayout: 'classic', warnings: [] }),
   });
-  await until(() => f.document.getElementById('skinThemeStylesheet'));
+  // Let the initial document load finish before starting the dynamic theme request.
+  finishSettings({ uiLayout: 'ext-test', output: '/profiles', assets: '/profiles' });
+  await until(() => f.document.getElementById('skinThemeStylesheet') && f.stylesheetPending());
   await tick();
   assert.deepEqual(f.calls, []);
-  f.document.getElementById('skinThemeStylesheet').dispatchEvent(new f.window.Event('load'));
+  f.finishStylesheet();
   await until(() => f.calls.length === 2);
   assert.equal(f.calls[0].theme, 'ext-test');
   assert.deepEqual(f.calls.map(call => call.type), ['ready', 'update']);
