@@ -1,5 +1,5 @@
 const { fetchRemote } = require('./proxy.cjs');
-const RELEASE_API = 'https://api.github.com/repos/earthonion/GarlicTransfer/releases/latest';
+const RELEASE_API = 'https://api.github.com/repos/jxz4y/GarlicTransfer/releases/latest';
 const os = require('node:os');
 
 // Function = Read Version
@@ -28,7 +28,7 @@ function updateLocation(value) {
   try {
     const url = new URL(value);
     if (url.protocol !== 'https:' || url.hostname !== 'github.com' || url.port || url.username || url.password) return null;
-    const match = url.pathname.match(/^\/earthonion\/GarlicTransfer\/releases\/(tag|download)\/([^/]+)(?:\/([^/]+))?$/);
+    const match = url.pathname.match(/^\/jxz4y\/GarlicTransfer\/releases\/(tag|download)\/([^/]+)(?:\/([^/]+))?$/);
     if (!match || (match[1] === 'tag' ? match[3] !== undefined : !match[3])) return null;
     const tag = decodeURIComponent(match[2]), asset = match[3] && decodeURIComponent(match[3]);
     if ([tag, asset].some(part => part && /[\/\\\x00-\x1f\x7f]/.test(part))) return null;
@@ -122,6 +122,9 @@ async function checkForUpdates(currentVersion, { proxyUrl = '', fetchImpl = (url
     releaseUrl: release.html_url,
     releaseNotes: typeof release.body === 'string' ? release.body : '',
     assetName: asset?.name || '',
+    assetDigest: asset?.digest || '',
+    assetSize: asset?.size || 0,
+    backgroundInstall: platform === 'win32' && Boolean(asset && /\.exe$/i.test(asset.name)),
     systemLabel,
     downloadMatched: Boolean(asset),
   };

@@ -1841,7 +1841,8 @@ controls.updateOpenBtn.addEventListener('click', async () => {
   if (!updateDownloadUrl) return;
   controls.updateOpenBtn.disabled = true;
   try {
-    await window.saveTransfer.openUpdate(updateDownloadUrl);
+    const result = await window.saveTransfer.openUpdate(updateDownloadUrl);
+    if (result?.staged) controls.updateStatus.textContent = uiText('Update verified. Restarting…');
   } catch (error) {
     controls.updateStatus.textContent = uiText`Could not open the download link: ${error.message}`;
   } finally {

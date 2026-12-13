@@ -69,10 +69,10 @@
       if (!pending || downloading || disposed) return;
       const offered = pending;
       downloading = true; download.disabled = true;
-      message.textContent = text('Opening the official download link…');
+      message.textContent = text(offered.backgroundInstall ? 'Downloading and verifying the update…' : 'Opening the official download link…');
       try {
-        await onDownload(offered.downloadUrl);
-        if (!disposed && pending === offered) message.textContent = text('The download link is open. Install the update and restart when ready.');
+        const result = await onDownload(offered.downloadUrl);
+        if (!disposed && pending === offered) message.textContent = text(result?.staged ? 'Update verified. Restarting…' : 'The download link is open. Install the update and restart when ready.');
       } catch (error) {
         if (!disposed && pending === offered) message.textContent = `${text('Could not open the download link')}: ${error.message}`;
       } finally {

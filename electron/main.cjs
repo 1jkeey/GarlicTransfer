@@ -14,6 +14,9 @@ const { startRemoteOracle, stopRemoteOracle } = require('./remote_oracle.cjs');
 const { loadSettings, saveSettings } = require('./config.cjs');
 const { authorizeDevice } = require('./device_auth.cjs');
 const { checkForUpdates, isUpdateUrl } = require('./updates.cjs');
+const { stageUpdate, launchUpdate, cleanUpdates } = require('./background_update.cjs');
+let updatePending = false, stagedUpdate = null;
+const updateRoot = path.join(app.getPath('userData'), 'pending-updates');
 const { normalizeProxyUrl, testProxy, fetchRemote } = require('./proxy.cjs');
 const { publicSupportLinks, supportLink } = require('./support_links.cjs');
 const { createAccountReader, createPriorityWindow } = require('./priority_queue.cjs');
@@ -858,6 +861,7 @@ async function loadInterface(language, page) {
 }
 
 app.whenReady().then(() => {
+  if (process.platform === 'win32' && app.isPackaged) void cleanUpdates(updateRoot, app.getVersion()).catch(console.warn);
   let startup;
   try {
     registerSkinHandler(protocol, url => resolveSkinAsset(path.join(__dirname, 'skins'), skinsFolder(), url));
@@ -887,6 +891,7 @@ app.whenReady().then(() => {
     });
     registerAccountClose({ app, window, ipcMain, dialog,
       beforeClose: closeLocalServices,
+      onCloseCancelled: () => { stagedUpdate = null; updatePending = false; },
       onError: error => send('log', { message: `Account close: ${error.message}` }) });
     let language = 'en';
     try { language = resolvedInterfaceLanguage(loadSettings().uiLanguage); }
@@ -905,6 +910,11 @@ app.whenReady().then(() => {
   }
 });
 
+app.on('will-quit', () => {
+  if (!stagedUpdate) return;
+  try { launchUpdate(stagedUpdate); } catch (error) { console.error('Update installation failed:', error.message); }
+  stagedUpdate = null;
+});
 app.on('will-quit', stopActive);
 app.on('will-quit', () => {
   if (!pairingSessionDirectory) return;
@@ -1164,11 +1174,31 @@ ipcMain.handle('help:bug-report', async (event, log, problem) => {
 });
 ipcMain.handle('help:open-issues', () => shell.openExternal('https://github.com/earthonion/GarlicTransfer/issues/new'));
 ipcMain.handle('updates:check', () => checkForUpdates(app.getVersion(), { proxyUrl: loadSettings().proxyUrl }));
-ipcMain.handle('updates:open', (_event, downloadUrl) => {
-  if (!isUpdateUrl(downloadUrl)) {
-    throw new Error('Invalid update download URL');
+ipcMain.handle('updates:open', async (event, downloadUrl) => {
+  if (!isUpdateUrl(downloadUrl)) throw new Error('Invalid update download URL');
+  if (process.platform !== 'win32' || !app.isPackaged) return shell.openExternal(downloadUrl);
+  requireNetworkWindow(event);
+  if (updatePending) throw new Error('An update is already in progress.');
+  const busy = () => active || hasActiveSaveJob() || storageOperations || networkChangePending
+    || confirmationPending || deviceAuthorizationPending || downloadSessions.size;
+  if (busy()) throw new Error('Finish the active save or transfer operation before updating.');
+  updatePending = true;
+  try {
+    const proxyUrl = loadSettings().proxyUrl;
+    const update = await checkForUpdates(app.getVersion(), { proxyUrl });
+    if (update.downloadUrl !== downloadUrl) throw new Error('The available update changed. Check again.');
+    const staged = await stageUpdate(update, updateRoot, { proxyUrl });
+    if (busy()) {
+      await fs.promises.rm(staged.directory, { recursive: true, force: true });
+      throw new Error('Finish the active save or transfer operation before updating.');
+    }
+    stagedUpdate = staged;
+    setImmediate(() => app.quit());
+    return { staged: true };
+  } catch (error) {
+    updatePending = false;
+    throw error;
   }
-  return shell.openExternal(downloadUrl);
 });
 // Function = Network Actions
 function requireNetworkWindow(event) {

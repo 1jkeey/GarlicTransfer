@@ -13,7 +13,7 @@ function release(tag = 'v0.4.8') {
     status: 200,
     json: async () => ({
       tag_name: tag,
-      html_url: `https://github.com/earthonion/GarlicTransfer/releases/tag/${tag}`,
+      html_url: `https://github.com/jxz4y/GarlicTransfer/releases/tag/${tag}`,
       draft: false,
       prerelease: false,
     }),
@@ -32,7 +32,7 @@ test('update check reports a newer stable release', async () => {
   const result = await checkForUpdates('0.4.7', { fetchImpl: async () => release() });
   assert.equal(result.updateAvailable, true);
   assert.equal(result.latestVersion, '0.4.8');
-  assert.equal(result.downloadUrl, 'https://github.com/earthonion/GarlicTransfer/releases/tag/v0.4.8');
+  assert.equal(result.downloadUrl, 'https://github.com/jxz4y/GarlicTransfer/releases/tag/v0.4.8');
 });
 
 test('update check reports when the app is current', async () => {
@@ -60,7 +60,7 @@ test('default update transport passes the configured proxy and preserves release
   const options = { proxyUrl: 'socks5://[::1]:1080', platform: 'win32', arch: 'arm64' };
   const result = await loaded.exports.checkForUpdates('0.4.14', options);
   assert.equal(calls.length, 1);
-  assert.equal(calls[0][0], 'https://api.github.com/repos/earthonion/GarlicTransfer/releases/latest');
+  assert.equal(calls[0][0], 'https://api.github.com/repos/jxz4y/GarlicTransfer/releases/latest');
   assert.equal(calls[0][2], options.proxyUrl);
   assert.equal(calls[0][1].headers.Accept, 'application/vnd.github+json');
   assert.ok(calls[0][1].signal instanceof AbortSignal);
@@ -98,7 +98,7 @@ test('update check rejects HTTP and release payload errors', async () => {
 
 // Function = Download Fixture
 function asset(name, url) {
-  return { name, browser_download_url: url || `https://github.com/earthonion/GarlicTransfer/releases/download/v0.4.15/${encodeURIComponent(name)}` };
+  return { name, browser_download_url: url || `https://github.com/jxz4y/GarlicTransfer/releases/download/v0.4.15/${encodeURIComponent(name)}` };
 }
 
 async function systemUpdate(platform, arch, assets, extra = {}) {
@@ -119,7 +119,7 @@ test('official release assets select the matching Windows, Linux and universal m
     const result = await systemUpdate(platform, arch, assets);
     assert.equal(result.assetName, expected);
     assert.equal(result.downloadUrl, asset(expected).browser_download_url);
-    assert.equal(result.releaseUrl, 'https://github.com/earthonion/GarlicTransfer/releases/tag/v0.4.15');
+    assert.equal(result.releaseUrl, 'https://github.com/jxz4y/GarlicTransfer/releases/tag/v0.4.15');
     assert.equal(result.systemLabel, label);
     assert.equal(result.downloadMatched, true);
   }
@@ -157,9 +157,9 @@ test('update asset selection ignores metadata, source archives, other tags and u
   const assets = [asset('GarlicTransfer-win-x64-source.zip'), asset('GarlicTransfer-win-x64.exe.sha256'),
     asset('GarlicTransfer-win-x64.exe.blockmap'), asset('GarlicTransfer-win-x64.exe', 'https://evil.example/setup.exe'),
     asset('GarlicTransfer-win-x64.exe', 'https://github.com/other/repo/releases/download/v0.4.15/GarlicTransfer-win-x64.exe'),
-    asset('GarlicTransfer-win-x64.exe', 'https://github.com/earthonion/GarlicTransfer/releases/download/v0.4.14/GarlicTransfer-win-x64.exe'),
-    asset('GarlicTransfer-win-x64.exe', 'https://github.com/earthonion/GarlicTransfer/releases/download/v0.4.15/other.exe'),
-    asset('GarlicTransfer-win-x64.exe', 'https://github.com/earthonion/GarlicTransfer/releases/download/v0.4.15/GarlicTransfer-win-x64.exe?redirect=evil'),
+    asset('GarlicTransfer-win-x64.exe', 'https://github.com/jxz4y/GarlicTransfer/releases/download/v0.4.14/GarlicTransfer-win-x64.exe'),
+    asset('GarlicTransfer-win-x64.exe', 'https://github.com/jxz4y/GarlicTransfer/releases/download/v0.4.15/other.exe'),
+    asset('GarlicTransfer-win-x64.exe', 'https://github.com/jxz4y/GarlicTransfer/releases/download/v0.4.15/GarlicTransfer-win-x64.exe?redirect=evil'),
     asset('GarlicTransfer-mac-x64.exe')];
   assert.equal((await systemUpdate('win32', 'x64', assets)).downloadMatched, false);
   assert.equal((await systemUpdate('win32', 'x64', null)).downloadMatched, false);
@@ -186,17 +186,17 @@ test('default architecture uses the OS-reported machine rather than an emulated 
 
 test('update URLs accept only official release pages and asset paths with no redirects or credentials', async () => {
   for (const value of [
-    'https://github.com/earthonion/GarlicTransfer/releases/tag/v0.4.15',
-    'https://github.com/earthonion/GarlicTransfer/releases/download/v0.4.15/GarlicTransfer.Setup.0.4.15.exe',
+    'https://github.com/jxz4y/GarlicTransfer/releases/tag/v0.4.15',
+    'https://github.com/jxz4y/GarlicTransfer/releases/download/v0.4.15/GarlicTransfer.Setup.0.4.15.exe',
   ]) assert.equal(isUpdateUrl(value), true, value);
-  for (const value of [null, 'https://github.com/earthonion/GarlicTransfer/releases/tag/v0.4.15/extra',
-    'https://github.com/earthonion/GarlicTransfer/releases/download/v0.4.15',
-    'https://github.com@evil.example/earthonion/GarlicTransfer/releases/tag/v0.4.15',
-    'https://evil@github.com/earthonion/GarlicTransfer/releases/tag/v0.4.15',
-    'http://github.com/earthonion/GarlicTransfer/releases/tag/v0.4.15',
-    'https://github.com/earthonion/GarlicTransfer/releases/tag/v0.4.15?redirect=evil',
-    'https://github.com/earthonion/GarlicTransfer/releases/tag/v0.4.15#other',
-    'https://github.com/earthonion/GarlicTransfer/releases/download/v0.4.15/..%2Fsetup.exe',
-    ' https://github.com/earthonion/GarlicTransfer/releases/tag/v0.4.15']) assert.equal(isUpdateUrl(value), false, String(value));
-  await assert.rejects(systemUpdate('win32', 'x64', [], { html_url: 'https://github.com/earthonion/GarlicTransfer/releases/tag/v0.4.14' }), /invalid release/);
+  for (const value of [null, 'https://github.com/jxz4y/GarlicTransfer/releases/tag/v0.4.15/extra',
+    'https://github.com/jxz4y/GarlicTransfer/releases/download/v0.4.15',
+    'https://github.com@evil.example/jxz4y/GarlicTransfer/releases/tag/v0.4.15',
+    'https://evil@github.com/jxz4y/GarlicTransfer/releases/tag/v0.4.15',
+    'http://github.com/jxz4y/GarlicTransfer/releases/tag/v0.4.15',
+    'https://github.com/jxz4y/GarlicTransfer/releases/tag/v0.4.15?redirect=evil',
+    'https://github.com/jxz4y/GarlicTransfer/releases/tag/v0.4.15#other',
+    'https://github.com/jxz4y/GarlicTransfer/releases/download/v0.4.15/..%2Fsetup.exe',
+    ' https://github.com/jxz4y/GarlicTransfer/releases/tag/v0.4.15']) assert.equal(isUpdateUrl(value), false, String(value));
+  await assert.rejects(systemUpdate('win32', 'x64', [], { html_url: 'https://github.com/jxz4y/GarlicTransfer/releases/tag/v0.4.14' }), /invalid release/);
 });
