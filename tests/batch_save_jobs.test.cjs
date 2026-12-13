@@ -312,11 +312,11 @@ test('ambiguous metadata, target filename collisions and missing owners block ev
   }
 });
 
-test('hosted mode and in-place replacement reject a multi-save workspace before jobs', async t => {
+test('hosted ReRegion and in-place replacement reject a multi-save workspace before jobs', async t => {
   const f = await fixture(t);
   await assert.rejects(f.api.runSaveJob({
-    ...f.options, useRemoteOracle: true, workerKey: 'test-key', targetTitleId: '',
-  }), /multiple saves requires the local PS5 worker/i);
+    ...f.options, useRemoteOracle: true, workerKey: 'test-key', targetTitleId: 'PPSA99999',
+  }), /ReRegion|keystone/i);
   await assert.rejects(f.api.runSaveJob({ ...f.options, singleSaveOnly: true }), /new ZIP/);
   assert.deepEqual(f.calls.worker, []);
   assert.deepEqual(f.calls.helper, []);

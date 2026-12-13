@@ -339,7 +339,10 @@ async function apiResponse(url, options, proxyUrl) {
     try {
       message = JSON.parse(text).error || message;
     } catch {}
-    throw new Error(`GarlicSaves returned HTTP ${response.status}: ${message}`);
+    const error = new Error(`GarlicSaves returned HTTP ${response.status}: ${message}`);
+    error.status = response.status;
+    error.retryAfter = response.headers?.get?.('retry-after');
+    throw error;
   }
   return response;
 }
@@ -476,7 +479,7 @@ async function uploadLargeFile({ serverUrl, workerKey, proxyUrl, selected, chunk
         } catch (error) {
           if (signal?.aborted) throw error;
           lastError = error;
-          if (attempt + 1 < UPLOAD_RETRIES) await wait(1000 * 2 ** attempt);
+          if (attempt + 1 < UPLOAD_RETRIES) await wait(error.status === 429 ? retryDelay(error.retryAfter) : 1000 * 2 ** attempt, undefined, { signal });
         }
       }
       if (lastError) throw lastError;
@@ -575,6 +578,47 @@ async function publishWorkspaceZip(options, command, source) {
   }
 }
 
+function retryDelay(value) {
+  const seconds = value && /^\d+$/.test(value) ? Number(value) * 1000 : Date.parse(value || '') - Date.now();
+  return Math.max(3000, Number.isFinite(seconds) ? seconds : 60000);
+}
+async function pollHostedJob(options, created, operation, remoteSignal, emit) {
+  const jobId = created.job_id, jobToken = created.job_token || '';
+  let logCount = 0;
+  let previousStatus = '';
+  let previousQueuePosition = 0;
+  while (true) {
+    checkCanceled(remoteSignal);
+    let response;
+    try { response = await apiResponse(`${apiOrigin(options.serverUrl)}/api/v1/jobs/${jobId}`, {
+      headers: apiHeaders(options.workerKey, jobToken), signal: remoteSignal,
+    }, options.proxyUrl); } catch (error) {
+      if (error.status !== 429 && ![502, 503, 504].includes(error.status)) throw error;
+      await wait(retryDelay(error.retryAfter), undefined, { signal: remoteSignal });
+      continue;
+    }
+    const job = await response.json();
+    for (const entry of (job.logs || []).slice(logCount)) {
+      if (entry.msg) emit('log', { message: entry.msg });
+    }
+    logCount = (job.logs || []).length;
+    const queueChanged = job.status === 'queued' && job.queue_position > 0 && job.queue_position !== previousQueuePosition;
+    if (job.status !== previousStatus || queueChanged) {
+      if (queueChanged) {
+        previousQueuePosition = job.queue_position;
+        emit('status', { message: `${operation}: queued at position ${job.queue_position} of ${job.queue_total}` });
+      } else {
+        emit('status', { message: `${operation}: ${job.status}` });
+      }
+      previousStatus = job.status;
+    }
+    if (job.status === 'failed') throw new Error(job.error || `${operation} failed`);
+    if (job.status === 'done') break;
+    if (!['queued', 'running'].includes(job.status)) throw new Error(`unexpected job status: ${job.status}`);
+    await wait(Math.max(options.pollIntervalMs ?? 5000, job.status === 'queued' ? 10000 : 3000), undefined, { signal: remoteSignal });
+  }
+
+}
 // Function Batch Encryption
 async function runBatchSaveJob(options, saves, temporary, temps, emit) {
   const { signal, accountId, targetTitleId = '', output, workspace } = options;
@@ -590,6 +634,56 @@ async function runBatchSaveJob(options, saves, temporary, temps, emit) {
     if (!/^[0-9a-fA-F]{16}$/.test(options.useCurrentAccount === true ? save.accountId : accountId)) {
       throw new Error(`Could not read the Account ID for ${save.label}. Choose a target account or repair its param.sfo.`);
     }
+  }
+  if (options.useRemoteOracle !== false) {
+    if (targetTitleId || options.replacementKeystone) throw new Error('ReRegion a batch with the local worker.');
+    const groups = [];
+    for (const save of saves) {
+      const scan = await scanWorkspace(save.root, undefined, fsPromises, signal);
+      if (scan.error) throw scan.error;
+      const metadata = await readChivesFile(scan, path.join(save.root, 'chives.json'));
+      const owner = (options.useCurrentAccount === true ? save.accountId : accountId).toLowerCase();
+      let bytes = 4096;
+      for (const file of scan.files) bytes += (await fsPromises.stat(file.filename)).size + 1024 + Buffer.byteLength(file.filename) * 2;
+      const imageBytes = metadata.original_image_size_bytes + 1024;
+      const cap = 1024 * 1024 * 1024;
+      if (bytes > cap || imageBytes > cap) throw new Error('A save exceeds the hosted batch size limit.');
+      let group = groups.at(-1);
+      if (!group || group.titleId !== save.titleId || group.owner !== owner || group.saves.length >= 20 ||
+          group.bytes + bytes > cap || group.imageBytes + imageBytes > cap) {
+        group = { titleId: save.titleId, owner, saves: [], bytes: 0, imageBytes: 0 };
+        groups.push(group);
+      }
+      group.saves.push({ ...save, imageBytes: metadata.original_image_size_bytes });
+      group.bytes += bytes;
+      group.imageBytes += imageBytes;
+    }
+    for (const [index, group] of groups.entries()) {
+      checkCanceled(signal);
+      const manifest = path.join(temporary.directory, `hosted-${index}.json`);
+      const input = path.join(temporary.directory, `hosted-${index}.zip`);
+      const result = path.join(temporary.directory, `hosted-result-${index}.zip`);
+      const normalized = path.join(temporary.directory, `hosted-normalized-${index}.zip`);
+      await fsPromises.writeFile(manifest, JSON.stringify({ saves: group.saves }));
+      await runZip(options.python, options.resourceRoot, options.workDir, 'hosted-pack', manifest, input, { signal });
+      emit('status', { message: `Encrypting batch ${index + 1} of ${groups.length} (${group.saves.length} saves)…` });
+      const id = await withRemoteDeadline({ signal, timeoutMs: options.timeoutMs ?? 3600000, operation: 'encrypt' }, async remoteSignal => {
+        const created = await createRemoteJob({ ...options, operation: 'encrypt', platform: 'ps5',
+          accountId: workerAccountId(group.owner, 'ps5'), inputs: [input], signal: remoteSignal });
+        if (!created.job_id) throw new Error('GarlicSaves did not return a job ID. Check the dashboard before retrying.');
+        emit('job', { jobId: created.job_id, operation: 'encrypt' });
+        await pollHostedJob(options, created, 'encrypt', remoteSignal, emit);
+        await downloadRemoteResult({ ...options, jobId: created.job_id, jobToken: created.job_token || '', output: result, signal: remoteSignal });
+        return created.job_id;
+      });
+      jobIds.push(id);
+      await runZip(options.python, options.resourceRoot, options.workDir, 'hosted-result', manifest, result, normalized, { signal });
+      results.push(normalized);
+    }
+    const manifest = path.join(temporary.directory, 'hosted-results.json');
+    await fsPromises.writeFile(manifest, JSON.stringify({ archives: results }));
+    await publishWorkspaceZip(options, 'hosted-merge', manifest);
+    return { operation: 'encrypt', jobIds, output: destination, saveCount: saves.length };
   }
   for (const [index, save] of saves.entries()) {
     checkCanceled(signal);
@@ -683,7 +777,7 @@ async function runSaveJob(options, trustedInspection) {
     if (sender && !sender.isDestroyed()) sender.send('device:event', { type: 'required' });
     throw new Error('Authorize the app first!');
   }
-  const currentBatchAccount = local && operation === 'encrypt' && options.useCurrentAccount === true;
+  const currentBatchAccount = operation === 'encrypt' && options.useCurrentAccount === true;
   if ((operation === 'encrypt' || operation === 'resign') && !currentBatchAccount && !/^[0-9a-fA-F]{16}$/.test(accountId)) {
     throw new Error('enter a 16-digit hexadecimal account ID');
   }
@@ -733,11 +827,9 @@ async function runSaveJob(options, trustedInspection) {
       if (batchError) throw new Error(batchError);
       checkCanceled(signal);
       if (saves.length > 1) {
-        if (!local) throw new Error(platform === 'ps4'
-          ? 'Publish these PS4 saves from LocalFolder or encrypt them one at a time.'
-          : 'Encrypting multiple saves requires the local PS5 worker.');
+        if (!local && platform === 'ps4') throw new Error('Publish these PS4 saves from LocalFolder or encrypt them one at a time.');
         if (options.singleSaveOnly) throw new Error('Export multiple saves as a new ZIP.');
-        return await runBatchSaveJob({ ...options, targetTitleId }, saves, temporary, temps, emit);
+        return await runBatchSaveJob({ ...options, useRemoteOracle: !local, targetTitleId }, saves, temporary, temps, emit);
       }
       if (!/^[0-9a-fA-F]{16}$/.test(accountId)) throw new Error('enter a 16-digit hexadecimal account ID');
       if (replacementKeystone || (!local && targetTitleId)) {
@@ -788,34 +880,7 @@ async function runSaveJob(options, trustedInspection) {
         const jobToken = created.job_token || '';
         if (!jobId) throw new Error('GarlicSaves did not return a job ID');
         emit('job', { jobId, operation });
-        let logCount = 0;
-        let previousStatus = '';
-        let previousQueuePosition = 0;
-        while (true) {
-          checkCanceled(remoteSignal);
-          const response = await apiResponse(`${apiOrigin(serverUrl)}/api/v1/jobs/${jobId}`, {
-            headers: apiHeaders(workerKey, jobToken), signal: remoteSignal,
-          }, options.proxyUrl);
-          const job = await response.json();
-          for (const entry of (job.logs || []).slice(logCount)) {
-            if (entry.msg) emit('log', { message: entry.msg });
-          }
-          logCount = (job.logs || []).length;
-          const queueChanged = job.status === 'queued' && job.queue_position > 0 && job.queue_position !== previousQueuePosition;
-          if (job.status !== previousStatus || queueChanged) {
-            if (queueChanged) {
-              previousQueuePosition = job.queue_position;
-              emit('status', { message: `${operation}: queued at position ${job.queue_position} of ${job.queue_total}` });
-            } else {
-              emit('status', { message: `${operation}: ${job.status}` });
-            }
-            previousStatus = job.status;
-          }
-          if (job.status === 'failed') throw new Error(job.error || `${operation} failed`);
-          if (job.status === 'done') break;
-          if (!['queued', 'running'].includes(job.status)) throw new Error(`unexpected job status: ${job.status}`);
-          await wait(pollIntervalMs, undefined, { signal: remoteSignal });
-        }
+        await pollHostedJob({ ...options, pollIntervalMs }, created, operation, remoteSignal, emit);
         emit('status', { message: 'Downloading the result…' });
         await downloadRemoteResult({ serverUrl, workerKey, proxyUrl: options.proxyUrl, jobId, jobToken, output: resultPath, signal: remoteSignal });
       });

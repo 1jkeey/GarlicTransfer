@@ -2027,7 +2027,7 @@ async function encryptWorkspace() {
   await savedAccounts?.waitForChanges();
   const saves = workspaceSaves();
   const batch = saves.length > 1;
-  if (batch && controls.useRemoteOracle.checked && !localFolderSave()) {
+  if (batch && controls.useRemoteOracle.checked && !localFolderSave() && workspacePlatform() === 'ps4') {
     myStatus(uiText('Use the local worker to encrypt a batch of decrypted saves.'));
     return null;
   }
