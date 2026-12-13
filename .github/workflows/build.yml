@@ -2,6 +2,8 @@ name: Build
 
 on:
   push:
+    branches:
+      - windows-batching
     tags:
       - 'v*'
   workflow_dispatch:
@@ -13,7 +15,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: '24.15.0'
       - run: npm ci
       - run: npx electron-builder --linux --publish never
       - uses: actions/upload-artifact@v4
@@ -36,7 +38,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: '24.15.0'
       - name: Bundle Windows Python
         shell: pwsh
         run: |
@@ -49,6 +51,9 @@ jobs:
           & build/windows-python/python.exe -c "import cffi; from cryptography.hazmat.primitives import cmac; print(cryptography.__version__)"
           & build/windows-python/python.exe -c "import poc.dt_discovery; print('discovery import ok')"
       - run: npm ci
+      - run: npm run check
+      - run: node --test tests/*.test.cjs
+      - run: npm audit --audit-level=moderate
       - run: npx electron-builder --win --publish never
       - uses: actions/upload-artifact@v4
         if: ${{ github.server_url == 'https://github.com' }}
@@ -71,7 +76,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: '24.15.0'
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'

@@ -8,12 +8,15 @@ const pkg = require('./package.json');
 
 module.exports = {
   ...pkg.build,
-  extraResources: [
-    ...(pkg.build.extraResources || []),
+  fileOptions: {
+    ...pkg.build.fileOptions,
+    extraResources: [
+    ...(pkg.build.fileOptions.extraResources || []).filter(resource => resource.to !== 'python'),
     {
       from: 'build/python',
       to: 'python',
       filter: ['**/*', '!**/__pycache__/**', '!*.pyc', '!**/*.pdb'],
     },
-  ],
+    ],
+  },
 };
