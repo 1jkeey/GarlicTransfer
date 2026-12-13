@@ -11,8 +11,8 @@ const path = require('node:path');
 
 // Use the same @electron/osx-sign that electron-builder itself would call.
 const appBuilderLib = path.dirname(require.resolve('app-builder-lib'));
-const { signAsync } = require(require.resolve('@electron/osx-sign', { paths: [appBuilderLib] }));
+const { sign } = require(require.resolve('@electron/osx-sign', { paths: [appBuilderLib] }));
 
 module.exports = async function signMacApp(options) {
-  await signAsync({ ...options, identity: options.identity || '-' });
+  await sign({ ...options, identity: options.identity || '-' });
 };
