@@ -33,9 +33,9 @@ test('the universal Mac configuration embeds portable runtimes and excludes the 
   const matcher = builderRequire('minimatch');
   const minimatch = matcher.minimatch || matcher;
   for (const arch of ['arm64', 'x64']) {
-    assert.ok(minimatch(`Contents/Resources/python/${arch}/bin/python3.12`, config.mac.x64ArchFiles));
+    assert.ok(minimatch(`Contents/Resources/python/${arch}/bin/python3.12`, config.mac.universal.x64ArchFiles));
   }
-  assert.ok(!minimatch('Contents/MacOS/GarlicTransfer', config.mac.x64ArchFiles));
+  assert.ok(!minimatch('Contents/MacOS/GarlicTransfer', config.mac.universal.x64ArchFiles));
 });
 
 test('embedded Windows configuration retains application resources and one Python runtime', () => {
