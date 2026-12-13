@@ -139,5 +139,8 @@
       ],
       "afterInstall": "build/linux/postinst.sh"
     }
+  },
+  "allowScripts": {
+    "electron@28.3.3": true
   }
 }
