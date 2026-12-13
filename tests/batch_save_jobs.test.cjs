@@ -104,9 +104,9 @@ async function fixture(t, { failAt = 0, cancelAt = 0, collect, platform = 'ps5',
             res.end(JSON.stringify({ error: 'test hosted rejection' }));
             return;
           }
-          const start = body.indexOf(Buffer.from('PK\\x03\\x04', 'binary'));
+          const start = body.indexOf(Buffer.from([0x50, 0x4b, 0x03, 0x04]));
           const boundary = req.headers['content-type'].split('boundary=')[1];
-          const end = body.lastIndexOf(Buffer.from('\\r\\n--' + boundary + '--'));
+          const end = body.lastIndexOf(Buffer.from('\r\n--' + boundary + '--'));
           assert.ok(start >= 0 && end > start);
           const input = path.join(root, 'hosted-input.zip');
           await fsp.writeFile(input, body.subarray(start, end));
@@ -117,7 +117,7 @@ async function fixture(t, { failAt = 0, cancelAt = 0, collect, platform = 'ps5',
             ' print(json.dumps(z.namelist()))',
             'with zipfile.ZipFile(sys.argv[2], "w") as z:',
             ' for name in json.loads(sys.argv[3]): z.writestr(name, bytes(8*65536))',
-          ].join('\\n'), input, output, JSON.stringify(saves.map(s => s.encryptedName))]);
+          ].join('\n'), input, output, JSON.stringify(saves.map(s => s.encryptedName))]);
           calls.hostedInput = JSON.parse(result.stdout);
           res.writeHead(201, { 'Content-Type': 'application/json' });
           res.end(JSON.stringify({ job_id: 'hosted-test', job_token: 'test-token' }));
@@ -128,7 +128,7 @@ async function fixture(t, { failAt = 0, cancelAt = 0, collect, platform = 'ps5',
           res.writeHead(200, { 'Content-Type': 'application/zip' });
           res.end(await fsp.readFile(path.join(root, 'hosted-output.zip')));
         } else { res.writeHead(404); res.end(); }
-      } catch (error) { res.writeHead(500); res.end(String(error)); }
+      } catch (error) { res.writeHead(500, { 'Content-Type': 'application/json' }); res.end(JSON.stringify({ error: 'Mock worker: ' + error.message })); }
     });
     await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
     serverUrl = 'http://127.0.0.1:' + server.address().port;
@@ -376,7 +376,7 @@ test('hosted mode stops after a failed batch submission; ReRegion and in-place r
   await assertClean(f);
 });
 
- test('hosted PS5 encryption uploads five compatible saves in a single job', async t => {
+test('hosted PS5 encryption uploads five compatible saves in a single job', async t => {
   const f = await fixture(t, { hosted: true });
   const before = await snapshot(f.workspace);
   const result = await f.api.runSaveJob({
