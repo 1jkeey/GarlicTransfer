@@ -23,6 +23,69 @@ GarlicTransfer 是基于 Electron 的 PS5 存档传输工具，通过 Sony 的�
 
 主机到电脑的下载流程已在 13.60 固件上使用过。在一台 14.22 主机上，使用十进制 PSN 账号 ID，从主界面浏览并下载存档列表也已成功。账号 ID 可手动输入，或从标准 PS4 USB 备份目录读取。数据传输菜单的一次性配对方案仍属实验功能：监听器已有协议测试，但尚未完成真实 PS5 的完整配对验证。其他固件使用推断的主版本映射，尚未验证。
 
+## iOS / iPadOS
+
+适用于 iPhone 和 iPad 的原生 PS5 存档管理应用，由 [jxz4y](https://github.com/jxz4y) 开发和维护。
+
+[![GitHub Repository](https://img.shields.io/badge/GitHub-GarlicTransfer--iOS-181717?style=for-the-badge&logo=github)](https://github.com/jxz4y/GarlicTransfer-iOS)
+[![Latest Release](https://img.shields.io/github/v/release/jxz4y/GarlicTransfer-iOS?style=for-the-badge&label=Download&color=007AFF)](https://github.com/jxz4y/GarlicTransfer-iOS/releases/latest)
+[![Report an Issue](https://img.shields.io/badge/Report_an_Issue-GitHub-red?style=for-the-badge&logo=github)](https://github.com/jxz4y/GarlicTransfer-iOS/issues)
+
+| 功能 | |
+| --- | --- |
+| PS5 存档下载与上传 | 解密、加密和重新签名 |
+| 兼容任务自动批处理 | 导入和导出 ZIP |
+| PSN 账号管理 | 自定义主题、皮肤及隐私模式 |
+| 内置更新检查 | 实验性跨区转换和本地越狱工作端 |
+
+### 环境要求
+
+- 运行 iOS 或 iPadOS 17 或更新版本的设备。
+- PS5 通过 Wi-Fi 或网线连接到同一局域网。
+- 使用远程服务时需要 GarlicSaves 账号及安装授权；使用本地服务时需要兼容的已越狱 PS5。
+- 可信的签名安装方式。
+
+### 安装
+
+**添加到侧载应用：**
+
+<p>
+  <a href="https://altdirect.app/?url=https%3A%2F%2Fgithub.com%2Fjxz4y%2FGarlicTransfer-iOS%2Freleases%2Flatest%2Fdownload%2Fsideload-source.json&amp;r=feather"><img src="https://img.shields.io/badge/Feather-Add%20Source-3478F6?style=flat-square" alt="Add source to Feather"></a>
+  <a href="https://altdirect.app/?url=https%3A%2F%2Fgithub.com%2Fjxz4y%2FGarlicTransfer-iOS%2Freleases%2Flatest%2Fdownload%2Fsideload-source.json&amp;r=sidestore"><img src="https://img.shields.io/badge/SideStore-Add%20Source-6854D9?style=flat-square" alt="Add source to SideStore"></a>
+  <a href="https://altdirect.app/?url=https%3A%2F%2Fgithub.com%2Fjxz4y%2FGarlicTransfer-iOS%2Freleases%2Flatest%2Fdownload%2Fsideload-source.json&amp;r=altstore"><img src="https://img.shields.io/badge/AltStore%20Classic-Add%20Source-198754?style=flat-square" alt="Add source to AltStore Classic"></a>
+  <a href="https://altdirect.app/?url=https%3A%2F%2Fgithub.com%2Fjxz4y%2FGarlicTransfer-iOS%2Freleases%2Flatest%2Fdownload%2Fsideload-source.json&amp;r=livecontainer"><img src="https://img.shields.io/badge/LiveContainer-Add%20Source-475569?style=flat-square" alt="Add source to LiveContainer"></a>
+</p>
+
+<details>
+<summary><strong>手动安装与源地址</strong></summary>
+
+1. 从 [Releases](https://github.com/jxz4y/GarlicTransfer-iOS/releases/latest) 下载 IPA。
+2. 使用 [SideStore](https://sidestore.io/)、[AltStore Classic](https://faq.altstore.io/altstore-classic/your-altstore)、[Sideloadly](https://sideloadly.io/) 或其他兼容方式签名并安装。
+3. 打开 GarlicTransfer，允许访问本地网络。
+
+也可将以下源地址复制到兼容的签名应用：
+
+```text
+https://github.com/jxz4y/GarlicTransfer-iOS/releases/latest/download/sideload-source.json
+```
+
+源仅列出公开稳定版本。不同签名应用的兼容性可能有所不同。不支持 AltStore PAL。更新时请保留应用数据，以保存存档和设置。
+
+</details>
+
+### 快速入门
+
+1. 打开 GarlicTransfer 并允许访问本地网络。
+2. 若使用远程服务，在 **设置 → Oracle** 中授权 GarlicSaves。
+3. 查找 PS5 或手动输入 IP 地址，按提示配对。
+4. 在存档下载页面备份存档，在存档页面处理文件，并在活动页面运行任务队列。
+5. 上传兼容存档前，核对目标账号和游戏编号。
+
+> [!IMPORTANT]
+> 标准 PS5 数据传输需要最新主机固件，并且不能使用阻止访问 PlayStation 服务器的 DNS。传输期间请保持应用开启，上传前务必备份存档。不要为满足传输固件要求而更新独立的越狱工作端主机。
+
+[完整 iOS 使用说明](https://github.com/jxz4y/GarlicTransfer-iOS#readme) · [报告问题](https://github.com/jxz4y/GarlicTransfer-iOS/issues) · [上游 iOS 源码与构建说明](ios/README.md)
+
 ## 环境要求
 
 - Node.js 18 或更新版本，以及 npm。
