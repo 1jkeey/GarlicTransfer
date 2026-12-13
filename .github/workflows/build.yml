@@ -84,6 +84,7 @@ jobs:
       - name: Bundle portable macOS Python and dependencies
         run: python build/bundle_macos_python.py
       - run: npm ci
+      - run: node build/stable-asar-compat.cjs
       - run: npx electron-builder --mac dmg --universal --publish never --config electron-builder.macos.cjs -c.mac.identity=-
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'

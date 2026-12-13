@@ -21,9 +21,17 @@ import java.util.concurrent.atomic.AtomicInteger
 object TestPorts {
     private val next = AtomicInteger(39200)
     fun take(): Int {
-        val port = next.getAndIncrement()
-        check(port <= 39900) { "test port range exhausted" }
-        return port
+        while (true) {
+            val port = next.getAndIncrement()
+            check(port <= 39900) { "test port range exhausted" }
+            try {
+                java.net.ServerSocket(port).use {
+                    DatagramSocket(port).use { return port }
+                }
+            } catch (_: java.net.BindException) {
+                // A runner's unrelated process may already be using this port.
+            }
+        }
     }
 }
 
