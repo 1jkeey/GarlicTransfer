@@ -227,7 +227,7 @@ document.addEventListener('transfer-state-changed', () => {
 // Function = Title Selection
 function updateTitleControls() {
   const remote = controls.useRemoteOracle.checked;
-  // GarlicSaves workers encrypt a batch one save at a time; only ReRegion of
+  // GarlicSaves workers encrypt compatible saves together; only ReRegion of
   // a whole batch still needs the local worker.
   const remoteBatch = remote && workspaceSaves().length > 1;
   const batchHint = uiText('ReRegion a batch with the local worker, or encrypt the saves one at a time.');
@@ -2109,7 +2109,7 @@ async function encryptWorkspace() {
   await savedAccounts?.waitForChanges();
   const saves = workspaceSaves();
   const batch = saves.length > 1;
-  // GarlicSaves workers: a batch is encrypted one save per job. PS4 batches
+  // GarlicSaves workers: PS5 saves are encrypted in batches. PS4 batches
   // still go through LocalFolder.
   if (batch && controls.useRemoteOracle.checked && !localFolderSave() && workspacePlatform() === 'ps4') {
     myStatus(uiText('Publish these PS4 saves from LocalFolder or encrypt them one at a time.'));
@@ -2126,7 +2126,7 @@ async function encryptWorkspace() {
   if (encryptToSaveStorage) return encryptExternalToStorage({ accountId, useCurrentAccount, targetTitleId, ...(replacementKeystone ? { replacementKeystone } : {}) });
   if (localFolderSave()) return publishLocalFolderSave('encrypt', { accountId, useCurrentAccount, targetTitleId,
     ...(replacementKeystone ? { replacementKeystone } : {}) });
-  myStatus(batch && controls.useRemoteOracle.checked ? uiText`Encrypting ${saves.length} saves, one GarlicSaves job each…`
+  myStatus(batch && controls.useRemoteOracle.checked ? uiText`Encrypting ${saves.length} saves, in batches…`
     : batch ? uiText`Encrypting ${saves.length} saves…` : uiText('Encrypting your edited save…'));
   let result;
   const declaredAccount = selectedLocalSave?.entry.accountId || (selectedLocalSave?.entry.localSource === 'pc' ? selectedLocalSave.entry.owner : '');
