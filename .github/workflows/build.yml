@@ -17,20 +17,7 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version: '24.15.0'
-      - name: Resolve stable dependency lockfile for validation
-        if: ${{ github.ref == 'refs/heads/windows-stable-builder' }}
-        run: npm install --package-lock-only --ignore-scripts --no-audit
       - run: npm ci
-      - name: Save resolved stable lockfile
-        if: ${{ github.ref == 'refs/heads/windows-stable-builder' }}
-        uses: actions/upload-artifact@v6
-        with:
-          name: stable-package-lock
-          path: package-lock.json
-          if-no-files-found: error
-      - name: Record resolved stable lockfile for review
-        if: ${{ github.ref == 'refs/heads/windows-stable-builder' }}
-        run: node -e "const s=require('fs').readFileSync('package-lock.json').toString('base64'); for(let i=0;i<s.length;i+=3000) console.log('LOCKFILE_CHUNK '+s.slice(i,i+3000))"
       - run: npx electron-builder --linux --publish never
       - uses: actions/upload-artifact@v6
         if: ${{ github.server_url == 'https://github.com' }}
@@ -64,9 +51,6 @@ jobs:
           Copy-Item -Recurse poc build/poc
           & build/windows-python/python.exe -c "import cffi; from cryptography.hazmat.primitives import cmac; print(cryptography.__version__)"
           & build/windows-python/python.exe -c "import poc.dt_discovery; print('discovery import ok')"
-      - name: Resolve stable dependency lockfile for validation
-        if: ${{ github.ref == 'refs/heads/windows-stable-builder' }}
-        run: npm install --package-lock-only --ignore-scripts --no-audit
       - run: npm ci
       - run: npm run check
       - run: node --test tests/*.test.cjs
@@ -99,9 +83,6 @@ jobs:
           python-version: '3.12'
       - name: Bundle portable macOS Python and dependencies
         run: python build/bundle_macos_python.py
-      - name: Resolve stable dependency lockfile for validation
-        if: ${{ github.ref == 'refs/heads/windows-stable-builder' }}
-        run: npm install --package-lock-only --ignore-scripts --no-audit
       - run: npm ci
       - run: npx electron-builder --mac --publish never --config electron-builder.macos.cjs
         env:
