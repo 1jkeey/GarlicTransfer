@@ -31,22 +31,22 @@ GarlicTransfer 是基于 Electron 的 PS5 存档传输工具，通过 Sony 的�
 [![Latest Release](https://img.shields.io/github/v/release/jxz4y/GarlicTransfer-iOS?style=for-the-badge&label=Download&color=007AFF)](https://github.com/jxz4y/GarlicTransfer-iOS/releases/latest)
 [![Report an Issue](https://img.shields.io/badge/Report_an_Issue-GitHub-red?style=for-the-badge&logo=github)](https://github.com/jxz4y/GarlicTransfer-iOS/issues)
 
-### 环境要求
+### 安装前准备
 
 - 运行 iOS 或 iPadOS 17 或更新版本的设备。
 - PS5 通过 Wi-Fi 或网线连接到同一局域网。
 - 使用远程服务时需要 GarlicSaves 账号及安装授权；使用本地服务时需要兼容的已越狱 PS5。
-- 可信的签名安装方式。
+- 支持的 IPA 签名安装工具，如 [SideStore](https://sidestore.io/)、[AltStore Classic](https://faq.altstore.io/altstore-classic/your-altstore) 或 [Sideloadly](https://sideloadly.io/)。
 
 ### 安装
 
-**添加到侧载应用：**
+选择下方的侧载应用添加更新源，或展开手动安装说明。
 
 <p>
-  <a href="https://altdirect.app/?url=https%3A%2F%2Fgithub.com%2Fjxz4y%2FGarlicTransfer-iOS%2Freleases%2Flatest%2Fdownload%2Fsideload-source.json&amp;r=feather"><img src="https://img.shields.io/badge/Feather-Add%20Source-3478F6?style=flat-square" alt="Add source to Feather"></a>
-  <a href="https://altdirect.app/?url=https%3A%2F%2Fgithub.com%2Fjxz4y%2FGarlicTransfer-iOS%2Freleases%2Flatest%2Fdownload%2Fsideload-source.json&amp;r=sidestore"><img src="https://img.shields.io/badge/SideStore-Add%20Source-6854D9?style=flat-square" alt="Add source to SideStore"></a>
-  <a href="https://altdirect.app/?url=https%3A%2F%2Fgithub.com%2Fjxz4y%2FGarlicTransfer-iOS%2Freleases%2Flatest%2Fdownload%2Fsideload-source.json&amp;r=altstore"><img src="https://img.shields.io/badge/AltStore%20Classic-Add%20Source-198754?style=flat-square" alt="Add source to AltStore Classic"></a>
-  <a href="https://altdirect.app/?url=https%3A%2F%2Fgithub.com%2Fjxz4y%2FGarlicTransfer-iOS%2Freleases%2Flatest%2Fdownload%2Fsideload-source.json&amp;r=livecontainer"><img src="https://img.shields.io/badge/LiveContainer-Add%20Source-475569?style=flat-square" alt="Add source to LiveContainer"></a>
+  <a href="https://altdirect.app/?url=https%3A%2F%2Fgithub.com%2Fjxz4y%2FGarlicTransfer-iOS%2Freleases%2Flatest%2Fdownload%2Fsideload-source.json&amp;r=feather"><img src="https://img.shields.io/badge/Feather-Add%20Source-3478F6?style=flat" alt="Add source to Feather"></a>
+  <a href="https://altdirect.app/?url=https%3A%2F%2Fgithub.com%2Fjxz4y%2FGarlicTransfer-iOS%2Freleases%2Flatest%2Fdownload%2Fsideload-source.json&amp;r=sidestore"><img src="https://img.shields.io/badge/SideStore-Add%20Source-6854D9?style=flat" alt="Add source to SideStore"></a>
+  <a href="https://altdirect.app/?url=https%3A%2F%2Fgithub.com%2Fjxz4y%2FGarlicTransfer-iOS%2Freleases%2Flatest%2Fdownload%2Fsideload-source.json&amp;r=altstore"><img src="https://img.shields.io/badge/AltStore%20Classic-Add%20Source-198754?style=flat" alt="Add source to AltStore Classic"></a>
+  <a href="https://altdirect.app/?url=https%3A%2F%2Fgithub.com%2Fjxz4y%2FGarlicTransfer-iOS%2Freleases%2Flatest%2Fdownload%2Fsideload-source.json&amp;r=livecontainer"><img src="https://img.shields.io/badge/LiveContainer-Add%20Source-475569?style=flat" alt="Add source to LiveContainer"></a>
 </p>
 
 <details>
@@ -66,18 +66,18 @@ https://github.com/jxz4y/GarlicTransfer-iOS/releases/latest/download/sideload-so
 
 </details>
 
-### 快速入门
+### 首次使用
 
-1. 打开 GarlicTransfer 并允许访问本地网络。
-2. 若使用远程服务，在 **设置 → Oracle** 中授权 GarlicSaves。
-3. 查找 PS5 或手动输入 IP 地址，按提示配对。
-4. 在存档下载页面备份存档，在存档页面处理文件，并在活动页面运行任务队列。
-5. 上传兼容存档前，核对目标账号和游戏编号。
+1. **连接：** 允许本地网络访问，查找 PS5 或输入 IP 地址，按提示配对。
+2. **授权：** 使用远程服务时，在设置 → Oracle 中授权 [GarlicSaves](https://garlicsaves.com)。
+3. **备份：** 在存档下载页面保存原始存档。
+4. **处理：** 在存档页面选择解密、加密或重新签名，并在活动页面运行队列。
+5. **上传：** 核对目标账号和游戏编号，按 PS5 上的提示完成传输。
 
 > [!IMPORTANT]
-> 标准 PS5 数据传输需要最新主机固件，并且不能使用阻止访问 PlayStation 服务器的 DNS。传输期间请保持应用开启，上传前务必备份存档。不要为满足传输固件要求而更新独立的越狱工作端主机。
+> 传输期间请保持应用开启，上传前务必备份存档。
 
-[完整 iOS 使用说明](https://github.com/jxz4y/GarlicTransfer-iOS#readme) · [报告问题](https://github.com/jxz4y/GarlicTransfer-iOS/issues) · [上游 iOS 源码与构建说明](ios/README.md)
+[完整 iOS 使用说明](https://github.com/jxz4y/GarlicTransfer-iOS#readme) · [上游 iOS 源码与构建说明](ios/README.md)
 
 ## 环境要求
 

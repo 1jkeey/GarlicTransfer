@@ -35,22 +35,22 @@ Native PS5 save management for iPhone and iPad, developed and maintained by [jxz
 [![Latest Release](https://img.shields.io/github/v/release/jxz4y/GarlicTransfer-iOS?style=for-the-badge&label=Download&color=007AFF)](https://github.com/jxz4y/GarlicTransfer-iOS/releases/latest)
 [![Report an Issue](https://img.shields.io/badge/Report_an_Issue-GitHub-red?style=for-the-badge&logo=github)](https://github.com/jxz4y/GarlicTransfer-iOS/issues)
 
-### Requirements
+### Before you install
 
 - iPhone or iPad running iOS or iPadOS 17 or later.
 - PS5 on the same local network via Wi-Fi or Ethernet.
 - GarlicSaves account and installation authorization for remote services, or a compatible jailbroken PS5 for local services.
-- A trusted signing method.
+- A signing app such as [SideStore](https://sidestore.io/), [AltStore Classic](https://faq.altstore.io/altstore-classic/your-altstore) or [Sideloadly](https://sideloadly.io/).
 
 ### Installation
 
-**Add to your sideloading app:**
+Choose your sideloading app below to add the update source, or install the IPA manually.
 
 <p>
-  <a href="https://altdirect.app/?url=https%3A%2F%2Fgithub.com%2Fjxz4y%2FGarlicTransfer-iOS%2Freleases%2Flatest%2Fdownload%2Fsideload-source.json&amp;r=feather"><img src="https://img.shields.io/badge/Feather-Add%20Source-3478F6?style=flat-square" alt="Add source to Feather"></a>
-  <a href="https://altdirect.app/?url=https%3A%2F%2Fgithub.com%2Fjxz4y%2FGarlicTransfer-iOS%2Freleases%2Flatest%2Fdownload%2Fsideload-source.json&amp;r=sidestore"><img src="https://img.shields.io/badge/SideStore-Add%20Source-6854D9?style=flat-square" alt="Add source to SideStore"></a>
-  <a href="https://altdirect.app/?url=https%3A%2F%2Fgithub.com%2Fjxz4y%2FGarlicTransfer-iOS%2Freleases%2Flatest%2Fdownload%2Fsideload-source.json&amp;r=altstore"><img src="https://img.shields.io/badge/AltStore%20Classic-Add%20Source-198754?style=flat-square" alt="Add source to AltStore Classic"></a>
-  <a href="https://altdirect.app/?url=https%3A%2F%2Fgithub.com%2Fjxz4y%2FGarlicTransfer-iOS%2Freleases%2Flatest%2Fdownload%2Fsideload-source.json&amp;r=livecontainer"><img src="https://img.shields.io/badge/LiveContainer-Add%20Source-475569?style=flat-square" alt="Add source to LiveContainer"></a>
+  <a href="https://altdirect.app/?url=https%3A%2F%2Fgithub.com%2Fjxz4y%2FGarlicTransfer-iOS%2Freleases%2Flatest%2Fdownload%2Fsideload-source.json&amp;r=feather"><img src="https://img.shields.io/badge/Feather-Add%20Source-3478F6?style=flat" alt="Add source to Feather"></a>
+  <a href="https://altdirect.app/?url=https%3A%2F%2Fgithub.com%2Fjxz4y%2FGarlicTransfer-iOS%2Freleases%2Flatest%2Fdownload%2Fsideload-source.json&amp;r=sidestore"><img src="https://img.shields.io/badge/SideStore-Add%20Source-6854D9?style=flat" alt="Add source to SideStore"></a>
+  <a href="https://altdirect.app/?url=https%3A%2F%2Fgithub.com%2Fjxz4y%2FGarlicTransfer-iOS%2Freleases%2Flatest%2Fdownload%2Fsideload-source.json&amp;r=altstore"><img src="https://img.shields.io/badge/AltStore%20Classic-Add%20Source-198754?style=flat" alt="Add source to AltStore Classic"></a>
+  <a href="https://altdirect.app/?url=https%3A%2F%2Fgithub.com%2Fjxz4y%2FGarlicTransfer-iOS%2Freleases%2Flatest%2Fdownload%2Fsideload-source.json&amp;r=livecontainer"><img src="https://img.shields.io/badge/LiveContainer-Add%20Source-475569?style=flat" alt="Add source to LiveContainer"></a>
 </p>
 
 <details>
@@ -70,18 +70,18 @@ The source lists stable public releases. Signing app compatibility may vary. Alt
 
 </details>
 
-### Getting started
+### First-time setup
 
-1. Open GarlicTransfer and allow Local Network access.
-2. Authorize GarlicSaves under **Settings → Oracle** if using remote services.
-3. Discover your PS5 or enter its IP address and follow the pairing instructions.
-4. Use **Download Saves** to back up saves, **Saves** to process them, and **Activity** to run the processing queue.
-5. Review the target account and title ID before uploading compatible saves.
+1. **Connect:** Allow Local Network access, discover your PS5 or enter its IP address, then follow the pairing instructions.
+2. **Authorize:** If using remote services, connect [GarlicSaves](https://garlicsaves.com) in Settings → Oracle.
+3. **Back up:** Use Download Saves to keep a copy of your original saves.
+4. **Process:** Choose decrypt, encrypt or resign in Saves, then start the queue in Activity.
+5. **Upload:** Review the target account and title ID, then follow the prompts on your PS5.
 
 > [!IMPORTANT]
 > Keep the app open during transfers and back up saves before uploading.
 
-[Full iOS instructions](https://github.com/jxz4y/GarlicTransfer-iOS#readme) · [Report an issue](https://github.com/jxz4y/GarlicTransfer-iOS/issues) · [Upstream iOS source and build instructions](ios/README.md)
+[Full iOS instructions](https://github.com/jxz4y/GarlicTransfer-iOS#readme) · [Upstream iOS source and build instructions](ios/README.md)
 
 ## Requirements
 
