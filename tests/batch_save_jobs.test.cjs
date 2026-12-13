@@ -65,7 +65,7 @@ async function snapshot(directory) {
 }
 
 // Function Batch Fixture
-async function fixture(t, { failAt = 0, cancelAt = 0, collect, platform = 'ps5' } = {}) {
+async function fixture(t, { failAt = 0, cancelAt = 0, collect, platform = 'ps5', hosted = false, failHosted = false } = {}) {
   const root = await fsp.mkdtemp(path.join(os.tmpdir(), 'garlic-batch-'));
   const temporaryStore = new SaveTemps(path.join(root, 'temporary'));
   t.after(async () => { await temporaryStore.close(); await fsp.rm(root, { recursive: true, force: true }); });
@@ -75,7 +75,7 @@ async function fixture(t, { failAt = 0, cancelAt = 0, collect, platform = 'ps5' 
     const encryptedName = `sdimg_SLOT${number}`;
     const saveRoot = path.join(workspace, encryptedName);
     const accountId = `0123456789abcde${number}`;
-    const titleId = `${platform === 'ps4' ? 'CUSA' : 'PPSA'}1234${number}`;
+    const titleId = `${platform === 'ps4' ? 'CUSA' : 'PPSA'}1234${hosted ? 1 : number}`;
     await fsp.mkdir(path.join(saveRoot, 'sce_sys'), { recursive: true });
     await fsp.writeFile(path.join(saveRoot, 'sce_sys/param.sfo'), saveSfo(accountId, titleId));
     await fsp.writeFile(path.join(saveRoot, 'game.dat'), `game payload ${number}`);
@@ -89,6 +89,51 @@ async function fixture(t, { failAt = 0, cancelAt = 0, collect, platform = 'ps5' 
     saves.push({ root: saveRoot, encryptedName, accountId, titleId });
   }
   const calls = { worker: [], helper: [], events: [], maximumActive: 0 };
+  calls.hosted = [];
+  let serverUrl;
+  if (hosted) {
+    const server = require('node:http').createServer(async (req, res) => {
+      try {
+        calls.hosted.push({ method: req.method, url: req.url });
+        if (req.method === 'POST' && req.url === '/api/v1/jobs') {
+          const chunks = [];
+          for await (const chunk of req) chunks.push(chunk);
+          const body = Buffer.concat(chunks);
+          if (failHosted) {
+            res.writeHead(503, { 'Content-Type': 'application/json' });
+            res.end(JSON.stringify({ error: 'test hosted rejection' }));
+            return;
+          }
+          const start = body.indexOf(Buffer.from('PK\\x03\\x04', 'binary'));
+          const boundary = req.headers['content-type'].split('boundary=')[1];
+          const end = body.lastIndexOf(Buffer.from('\\r\\n--' + boundary + '--'));
+          assert.ok(start >= 0 && end > start);
+          const input = path.join(root, 'hosted-input.zip');
+          await fsp.writeFile(input, body.subarray(start, end));
+          const output = path.join(root, 'hosted-output.zip');
+          const result = await execute(python, ['-c', [
+            'import json,sys,zipfile',
+            'with zipfile.ZipFile(sys.argv[1]) as z:',
+            ' print(json.dumps(z.namelist()))',
+            'with zipfile.ZipFile(sys.argv[2], "w") as z:',
+            ' for name in json.loads(sys.argv[3]): z.writestr(name, bytes(8*65536))',
+          ].join('\\n'), input, output, JSON.stringify(saves.map(s => s.encryptedName))]);
+          calls.hostedInput = JSON.parse(result.stdout);
+          res.writeHead(201, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ job_id: 'hosted-test', job_token: 'test-token' }));
+        } else if (req.url === '/api/v1/jobs/hosted-test') {
+          res.writeHead(200, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ status: 'done' }));
+        } else if (req.url === '/api/v1/jobs/hosted-test/result') {
+          res.writeHead(200, { 'Content-Type': 'application/zip' });
+          res.end(await fsp.readFile(path.join(root, 'hosted-output.zip')));
+        } else { res.writeHead(404); res.end(); }
+      } catch (error) { res.writeHead(500); res.end(String(error)); }
+    });
+    await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+    serverUrl = 'http://127.0.0.1:' + server.address().port;
+    t.after(() => { server.closeAllConnections(); return new Promise(resolve => server.close(resolve)); });
+  }
   const controller = new AbortController();
   let active = 0;
   const context = vm.createContext({
@@ -137,7 +182,7 @@ async function fixture(t, { failAt = 0, cancelAt = 0, collect, platform = 'ps5' 
   });
   vm.runInContext(fs.readFileSync(editorPath, 'utf8'), context, { filename: editorPath });
   const options = {
-    operation: 'encrypt', workspace, accountId: saves[0].accountId,
+    operation: 'encrypt', workspace, accountId: saves[0].accountId, serverUrl,
     targetTitleId: platform === 'ps4' ? '' : ' ppsa54321 ', useCurrentAccount: true,
     output: path.join(root, 'encrypted-saves.zip'), useRemoteOracle: false,
     oracleHost: '192.168.0.42', python, resourceRoot, workDir: resourceRoot,
@@ -315,11 +360,12 @@ test('ambiguous metadata, target filename collisions and missing owners block ev
 });
 
 test('hosted mode stops after a failed batch submission; ReRegion and in-place replacement stay refused', async t => {
-  const f = await fixture(t);
-  // The fixture refuses hosted requests; no fallback to individual jobs.
+  const f = await fixture(t, { hosted: true, failHosted: true });
+  // A local mock rejects the first POST; no fallback to individual jobs.
   await assert.rejects(f.api.runSaveJob({
-    ...f.options, useRemoteOracle: true, workerKey: 'test-key', targetTitleId: '',
-  }), /hosted worker|request|network|fetch/i);
+    ...f.options, useRemoteOracle: true, useCurrentAccount: false, workerKey: 'test-key', targetTitleId: '',
+  }), /HTTP 503.*test hosted rejection/i);
+  assert.equal(f.calls.hosted.filter(call => call.method === 'POST').length, 1);
   await assert.rejects(f.api.runSaveJob({
     ...f.options, useRemoteOracle: true, workerKey: 'test-key',
   }), /ReRegion/);
@@ -327,5 +373,21 @@ test('hosted mode stops after a failed batch submission; ReRegion and in-place r
   assert.deepEqual(f.calls.worker, []);
   assert.deepEqual(f.calls.helper, []);
   await assert.rejects(fsp.access(f.options.output), { code: 'ENOENT' });
+  await assertClean(f);
+});
+
+ test('hosted PS5 encryption uploads five compatible saves in a single job', async t => {
+  const f = await fixture(t, { hosted: true });
+  const before = await snapshot(f.workspace);
+  const result = await f.api.runSaveJob({
+    ...f.options, useRemoteOracle: true, useCurrentAccount: false, workerKey: 'test-key', targetTitleId: '',
+  });
+  assert.equal(result.saveCount, 5);
+  assert.deepEqual(Array.from(result.jobIds), ['hosted-test']);
+  assert.equal(f.calls.hosted.filter(call => call.method === 'POST').length, 1);
+  for (const save of f.saves) assert.ok(f.calls.hostedInput.includes(save.encryptedName + '/chives.json'));
+  assert.deepEqual(await snapshot(f.workspace), before);
+  const output = await execute(python, ['-c', 'import json,sys,zipfile; print(json.dumps(zipfile.ZipFile(sys.argv[1]).namelist()))', result.output]);
+  assert.deepEqual(JSON.parse(output.stdout).sort(), f.saves.map(save => save.titleId + '/' + save.encryptedName).sort());
   await assertClean(f);
 });
