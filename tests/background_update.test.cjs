@@ -9,7 +9,7 @@ const bytes = Buffer.from('mock installer');
 const digest = createHash('sha256').update(bytes).digest('hex');
 const update = { updateAvailable: true, backgroundInstall: true, latestVersion: '0.4.27',
   assetName: 'GarlicTransfer.Setup.0.4.27.exe', assetSize: bytes.length, assetDigest: 'sha256:' + digest,
-  downloadUrl: 'https://github.com/jxz4y/GarlicTransfer/releases/download/v0.4.27/GarlicTransfer.Setup.0.4.27.exe' };
+  downloadUrl: 'https://github.com/earthonion/GarlicTransfer/releases/download/v0.4.27/GarlicTransfer.Setup.0.4.27.exe' };
 test('verified download stages and is removed only after new version starts', async t => {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), 'garlic-update-test-'));
   t.after(() => fs.rm(root, { recursive: true, force: true }));
