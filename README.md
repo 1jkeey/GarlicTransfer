@@ -79,7 +79,7 @@ The source lists stable public releases. Signing app compatibility may vary. Alt
 5. Review the target account and title ID before uploading compatible saves.
 
 > [!IMPORTANT]
-> Standard PS5 Data Transfer requires the latest console firmware and access to PlayStation servers without blocking DNS. Keep the app open during transfers and back up saves before uploading. Do not update a separate jailbroken worker console to meet the transfer firmware requirement.
+> Keep the app open during transfers and back up saves before uploading.
 
 [Full iOS instructions](https://github.com/jxz4y/GarlicTransfer-iOS#readme) · [Report an issue](https://github.com/jxz4y/GarlicTransfer-iOS/issues) · [Upstream iOS source and build instructions](ios/README.md)
 
