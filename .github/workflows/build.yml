@@ -187,12 +187,12 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "Firewall helper /help failed with exit code $LASTEXITCODE" }
 
   build-ios:
-    if: ${{ github.server_url == 'https://github.com' && startsWith(github.ref, 'refs/tags/v') }}
+    if: ${{ github.server_url == 'https://github.com' && (startsWith(github.ref, 'refs/tags/v') || github.ref == 'refs/heads/windows-batching') }}
     permissions:
       contents: read
     uses: ./.github/workflows/ios.yml
     with:
-      upstream_release: true
+      upstream_release: ${{ startsWith(github.ref, 'refs/tags/v') }}
 
   release:
     if: ${{ github.server_url == 'https://github.com' && startsWith(github.ref, 'refs/tags/v') }}
