@@ -35,13 +35,6 @@ Native PS5 save management for iPhone and iPad, developed and maintained by [jxz
 [![Latest Release](https://img.shields.io/github/v/release/jxz4y/GarlicTransfer-iOS?style=for-the-badge&label=Download&color=007AFF)](https://github.com/jxz4y/GarlicTransfer-iOS/releases/latest)
 [![Report an Issue](https://img.shields.io/badge/Report_an_Issue-GitHub-red?style=for-the-badge&logo=github)](https://github.com/jxz4y/GarlicTransfer-iOS/issues)
 
-| Features | |
-| --- | --- |
-| PS5 save downloads and uploads | Decrypt, encrypt and resign saves |
-| Automatic batching of compatible jobs | Import and export ZIPs |
-| PSN account management | Custom themes, skins and Privacy Mode |
-| Built-in update checks | Experimental ReRegion and local JB worker |
-
 ### Requirements
 
 - iPhone or iPad running iOS or iPadOS 17 or later.

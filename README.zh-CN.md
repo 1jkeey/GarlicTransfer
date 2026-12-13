@@ -31,13 +31,6 @@ GarlicTransfer 是基于 Electron 的 PS5 存档传输工具，通过 Sony 的�
 [![Latest Release](https://img.shields.io/github/v/release/jxz4y/GarlicTransfer-iOS?style=for-the-badge&label=Download&color=007AFF)](https://github.com/jxz4y/GarlicTransfer-iOS/releases/latest)
 [![Report an Issue](https://img.shields.io/badge/Report_an_Issue-GitHub-red?style=for-the-badge&logo=github)](https://github.com/jxz4y/GarlicTransfer-iOS/issues)
 
-| 功能 | |
-| --- | --- |
-| PS5 存档下载与上传 | 解密、加密和重新签名 |
-| 兼容任务自动批处理 | 导入和导出 ZIP |
-| PSN 账号管理 | 自定义主题、皮肤及隐私模式 |
-| 内置更新检查 | 实验性跨区转换和本地越狱工作端 |
-
 ### 环境要求
 
 - 运行 iOS 或 iPadOS 17 或更新版本的设备。
