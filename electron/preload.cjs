@@ -79,6 +79,7 @@ contextBridge.exposeInMainWorld('saveTransfer', {
   supportLinks: () => ipcRenderer.invoke('support:links'),
   openSupport: (id) => ipcRenderer.invoke('support:open', id),
   priorityStatus: () => ipcRenderer.invoke('priority:status'),
+  localOracleTest: host => ipcRenderer.invoke('local-oracle:test', host),
   priorityOpen: (kind) => ipcRenderer.invoke('priority:open', kind),
   download: (options) => ipcRenderer.invoke('transfer:download', options),
   openDownloadFolder: (selected) => ipcRenderer.invoke('transfer:open-download-folder', selected),

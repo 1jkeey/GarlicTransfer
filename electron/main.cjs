@@ -12,6 +12,8 @@ const { pathToFileURL } = require('node:url');
 const { getNetworkStatus, openAdapterProperties, setNetworkProfile, runPowerShell, elevate } = require('./windows_network.cjs');
 const { allowFirewallAccess } = require('./windows_firewall.cjs');
 const { startRemoteOracle, stopRemoteOracle } = require('./remote_oracle.cjs');
+const freeQueue = require('./free_queue.cjs');
+const { checkLocalOracle } = require('./local_oracle_check.cjs');
 const { loadSettings, saveSettings } = require('./config.cjs');
 const { authorizeDevice } = require('./device_auth.cjs');
 const { checkForUpdates, isUpdateUrl } = require('./updates.cjs');
@@ -206,6 +208,12 @@ async function ensureOracle(options, session) {
     if (!options.workerKey) {
       if (window && !window.isDestroyed()) window.webContents.send('device:event', { type: 'required' });
       throw new Error('Authorize the app first!');
+    }
+    // A closed GarlicSaves free queue stops the transfer before the PS5
+    // session opens (Priority Queue members go on).
+    if ((await freeQueueGate.check()).closed) {
+      send('log', { message: `[oracle] ${freeQueue.CLOSED}` });
+      throw Object.assign(new Error(freeQueue.CLOSED), { code: 'FREE_QUEUE_CLOSED' });
     }
     const relay = await startRemoteOracle({
       serverUrl: options.serverUrl,
@@ -1380,6 +1388,23 @@ const priorityWindow = createPriorityWindow({
   },
 });
 ipcMain.handle('priority:status', () => priorityAccount.read());
+// Is the GarlicSaves free queue closed for this account (free_queue.cjs)?
+const freeQueueGate = freeQueue.createFreeQueueGate({
+  readStats: () => garlicStatus.read(),
+  readPriority: () => priorityAccount.read(),
+});
+// Settings → Oracle → "Set up a jailbroken PS5": sends the helper and checks
+// its key and save services.
+ipcMain.handle('local-oracle:test', async (event, host) => {
+  if (!window || event.sender !== window.webContents) throw new Error('Not allowed.');
+  if (active || hasActiveSaveJob() || storageOperations) throw new Error('Finish the current transfer or save operation first.');
+  const result = await checkLocalOracle(host, {
+    ensureTransfer: (target, port) => localHelper.ensureTransfer(target, port),
+    ensureSave: target => localHelper.ensure(target),
+  });
+  send('log', { message: `[local] Jailbroken PS5 test: ${result.steps.map(step => `${step.id} ${step.state}`).join(', ')}` });
+  return result;
+});
 ipcMain.handle('priority:open', (_event, kind) => {
   if (!['get', 'manage'].includes(kind)) throw new Error('Unknown GarlicSaves page.');
   return priorityWindow.open(kind);

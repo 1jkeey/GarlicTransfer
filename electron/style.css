@@ -1402,3 +1402,184 @@ body[data-layout="cmp"] .classic-library-tree.cmp-tree { display: none; }
 .network-check-item strong {
   font-size: 13px;
 }
+
+/* The GarlicSaves free queue, closed or open, and the jailbroken PS5 assistant. */
+.free-queue-card {
+  display: block;
+  border-left: 3px solid var(--danger, #d64545);
+}
+.free-queue-card.free-queue-open {
+  border-left-color: var(--success, #55d98d);
+}
+.free-queue-card [data-free-queue-when][hidden] {
+  display: none;
+}
+.free-queue-open-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+.free-queue-open-row > div {
+  min-width: 0;
+}
+.free-queue-card .free-queue-open-row .card-hint {
+  margin: 0;
+}
+.free-queue-card .free-queue-open-row button {
+  flex: none;
+  white-space: nowrap;
+}
+.free-queue-status,
+.free-queue-card .free-queue-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+  margin: 10px 0 0;
+  font-size: 12px;
+  color: var(--text-2);
+  font-variant-numeric: tabular-nums;
+}
+.free-queue-status:empty {
+  display: none;
+}
+.faq .free-queue-status {
+  margin: 0 0 10px;
+}
+.free-queue-card .free-queue-status {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border, rgba(255, 255, 255, 0.08));
+}
+.free-queue-status-label {
+  color: var(--text);
+  font-weight: 600;
+}
+.free-queue-status-value {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.free-queue-status-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--text-3, #888);
+  align-self: center;
+  flex: none;
+}
+.free-queue-status[data-state="closed"] .free-queue-status-dot {
+  background: var(--danger-border, #d64545);
+}
+.free-queue-status[data-state="open"] .free-queue-status-dot {
+  background: var(--success, #55d98d);
+}
+.free-queue-status[data-state="full"] .free-queue-status-dot {
+  background: var(--gold, #d6a545);
+}
+.free-queue-card[hidden] {
+  display: none;
+}
+.free-queue-card h3 {
+  margin: 0 0 6px;
+}
+.free-queue-card .card-hint {
+  margin: 0 0 10px;
+}
+.free-queue-options {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+.free-queue-options li {
+  display: grid;
+  grid-template-columns: minmax(110px, max-content) minmax(0, 1fr) auto;
+  gap: 4px 12px;
+  align-items: baseline;
+  font-size: 13px;
+}
+.free-queue-options span {
+  min-width: 0;
+  color: var(--text-2);
+  overflow-wrap: anywhere;
+}
+.free-queue-card .free-queue-options button {
+  justify-self: end;
+  white-space: normal;
+  text-align: right;
+}
+.local-oracle-dialog {
+  width: min(600px, calc(100vw - 40px));
+  max-height: calc(100vh - 40px);
+  overflow-y: auto;
+}
+.lo-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.lo-title h2 {
+  margin: 0;
+}
+.local-oracle-dialog .gs-close {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  margin: 0;
+  padding: 0;
+  border-radius: 50%;
+  font-size: 20px;
+  line-height: 1;
+}
+.local-oracle-dialog .lo-steps {
+  margin: 0 0 12px;
+  font-size: 13px;
+}
+.local-oracle-dialog .network-check-row button,
+.local-oracle-dialog .settings-actions button {
+  display: inline-block;
+  margin: 0;
+}
+.local-oracle-dialog .settings-actions {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 14px;
+}
+.local-oracle-dialog .network-check-item strong {
+  font-size: 13px;
+  font-weight: 600;
+}
+.local-oracle-dialog .network-check-item p {
+  margin: 4px 0 0;
+}
+@media (max-width: 1000px) {
+  .free-queue-options li {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .free-queue-card .free-queue-options button {
+    justify-self: start;
+    text-align: left;
+  }
+}
+
+.free-queue-card .link-button {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: 12px;
+  color: var(--text-2);
+  text-decoration: underline;
+  cursor: pointer;
+}
+.free-queue-card .link-button:hover,
+.free-queue-card .link-button:focus-visible {
+  color: var(--text);
+}

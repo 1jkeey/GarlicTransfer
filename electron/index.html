@@ -159,6 +159,26 @@
           <p class="page-desc">Browse your console's saves and download them to your PC.</p>
         </div>
 
+        <div id="freeQueueCardDownload" class="card free-queue-card" data-free-queue hidden>
+          <div data-free-queue-when="closed">
+            <h3>The GarlicSaves free queue is closed</h3>
+            <p class="card-hint">GarlicSaves takes no free jobs for now, so a transfer cannot get its keys from it. Nothing is wrong with your PS5 or your PC.</p>
+            <ul class="free-queue-options">
+              <li><strong>Priority Queue</strong><span>A paid GarlicSaves subscription. Its jobs keep running.</span><button class="link-button" type="button" data-free-queue-action="priority">Open the Priority Queue card</button></li>
+              <li><strong>Jailbroken PS5</strong><span>It makes the transfer keys itself, without GarlicSaves.</span><button class="link-button" type="button" data-free-queue-action="local">Set up a jailbroken PS5</button></li>
+              <li><strong>Later</strong><span>This card turns green as soon as the free queue opens again.</span><button class="link-button" type="button" data-free-queue-action="help">Read more in Help</button></li>
+            </ul>
+          </div>
+          <div class="free-queue-open-row" data-free-queue-when="open" hidden>
+            <div>
+              <h3>The GarlicSaves free queue is open again</h3>
+              <p class="card-hint">GarlicSaves takes free jobs again: transfers get their keys from it, as before.</p>
+            </div>
+            <button class="link-button" type="button" data-free-queue-action="dismiss">Hide this card</button>
+          </div>
+          <p class="free-queue-status" data-free-queue-status role="status" aria-live="polite"></p>
+        </div>
+
         <div class="card action-card">
           <button id="downloadBtn" class="btn-primary btn-large" type="button">
             Browse Console Saves
@@ -213,6 +233,26 @@
         <div class="page-header">
           <h2>Upload Saves</h2>
           <p class="page-desc">Upload previously downloaded saves back to your console.</p>
+        </div>
+
+        <div id="freeQueueCardUpload" class="card free-queue-card" data-free-queue hidden>
+          <div data-free-queue-when="closed">
+            <h3>The GarlicSaves free queue is closed</h3>
+            <p class="card-hint">GarlicSaves takes no free jobs for now, so a transfer cannot get its keys from it. Nothing is wrong with your PS5 or your PC.</p>
+            <ul class="free-queue-options">
+              <li><strong>Priority Queue</strong><span>A paid GarlicSaves subscription. Its jobs keep running.</span><button class="link-button" type="button" data-free-queue-action="priority">Open the Priority Queue card</button></li>
+              <li><strong>Jailbroken PS5</strong><span>It makes the transfer keys itself, without GarlicSaves.</span><button class="link-button" type="button" data-free-queue-action="local">Set up a jailbroken PS5</button></li>
+              <li><strong>Later</strong><span>This card turns green as soon as the free queue opens again.</span><button class="link-button" type="button" data-free-queue-action="help">Read more in Help</button></li>
+            </ul>
+          </div>
+          <div class="free-queue-open-row" data-free-queue-when="open" hidden>
+            <div>
+              <h3>The GarlicSaves free queue is open again</h3>
+              <p class="card-hint">GarlicSaves takes free jobs again: transfers get their keys from it, as before.</p>
+            </div>
+            <button class="link-button" type="button" data-free-queue-action="dismiss">Hide this card</button>
+          </div>
+          <p class="free-queue-status" data-free-queue-status role="status" aria-live="polite"></p>
         </div>
 
         <div class="card action-card">
@@ -452,6 +492,10 @@
             <label>Server key<input id="workerKey" type="password" placeholder="Authorize this installation or enter your own key" spellcheck="false"></label>
             <label>Local oracle IP (when remote is off)<input id="oracleHost" value="192.168.0.125" spellcheck="false"></label>
           </div>
+          <div class="settings-actions">
+            <button id="localOracleSetupBtn" type="button">Set up a jailbroken PS5…</button>
+            <span class="card-hint">Makes the transfer keys without GarlicSaves.</span>
+          </div>
           <p id="localOracleHint" class="card-hint local-oracle-hint" hidden>Keys now come from GarlicWorker on your jailbroken PS5 at the local oracle IP (port 9022). Without one, or if pairing stops with "closed the connection without keys", turn Use remote oracle back on.</p>
           <input id="installationId" type="hidden">
           <input id="authorizedUser" type="hidden">
@@ -607,6 +651,26 @@
           </details>
         </div>
 
+        <div id="freeQueueCardHelp" class="card free-queue-card" data-free-queue hidden>
+          <div data-free-queue-when="closed">
+            <h3>The GarlicSaves free queue is closed</h3>
+            <p class="card-hint">GarlicSaves takes no free jobs for now, so a transfer cannot get its keys from it. Nothing is wrong with your PS5 or your PC.</p>
+            <ul class="free-queue-options">
+              <li><strong>Priority Queue</strong><span>A paid GarlicSaves subscription. Its jobs keep running.</span><button class="link-button" type="button" data-free-queue-action="priority">Open the Priority Queue card</button></li>
+              <li><strong>Jailbroken PS5</strong><span>It makes the transfer keys itself, without GarlicSaves.</span><button class="link-button" type="button" data-free-queue-action="local">Set up a jailbroken PS5</button></li>
+              <li><strong>Later</strong><span>This card turns green as soon as the free queue opens again.</span><button class="link-button" type="button" data-free-queue-action="help">Read more in Help</button></li>
+            </ul>
+          </div>
+          <div class="free-queue-open-row" data-free-queue-when="open" hidden>
+            <div>
+              <h3>The GarlicSaves free queue is open again</h3>
+              <p class="card-hint">GarlicSaves takes free jobs again: transfers get their keys from it, as before.</p>
+            </div>
+            <button class="link-button" type="button" data-free-queue-action="dismiss">Hide this card</button>
+          </div>
+          <p class="free-queue-status" data-free-queue-status role="status" aria-live="polite"></p>
+        </div>
+
         <div id="ps5CodeCard" class="card">
           <h3>A code on the PS5 screen?</h3>
           <p class="card-hint">Type the code the PS5 showed (for example NW-102264-3) to see what it means for a transfer. The window also links to the GarlicSaves error lookup, which explains most PS5 codes.</p>
@@ -618,11 +682,30 @@
         </div>
 
         <h3 class="help-group">Getting started</h3>
+        <details id="faqFreeQueue" class="card faq">
+          <summary>The GarlicSaves free queue: closed or open?</summary>
+          <p class="free-queue-status" data-free-queue-status role="status" aria-live="polite"></p>
+          <p>On 12 December 2026 GarlicSaves closed its free queue until further notice, because free jobs had outgrown what its servers can carry. The paid Priority Queue keeps working. The line above follows the GarlicSaves statistics live and says at once when the free queue opens again.</p>
+          <p>Every transfer needs keys that only a PS5 can make. Without a jailbroken PS5, the app asks GarlicSaves for them, so while the free queue is closed and without a Priority Queue:</p>
+          <ul>
+            <li>Downloads and uploads stop before the PS5 session opens, with a message that says why.</li>
+            <li>Encrypt, Decrypt and Resign through GarlicSaves stop too.</li>
+            <li>Everything on this PC still works: the Library, ZIP files, editing saves already downloaded.</li>
+          </ul>
+          <p>To keep transferring:</p>
+          <ol>
+            <li><strong>Priority Queue</strong>: Settings → GarlicSaves Priority Queue shows your status and opens the GarlicSaves page to get it.</li>
+            <li><strong>A jailbroken PS5</strong>: Settings → Oracle → Set up a jailbroken PS5. It makes the keys and does Encrypt, Decrypt and Resign itself. Its firmware must be at or below the Maximum JB firmware of Settings.</li>
+            <li><strong>Wait</strong>: the line above and the cards on Download and Upload turn green when the free queue opens again. Transfers then use it again by themselves.</li>
+          </ol>
+          <p>The app never sends free jobs while the queue is closed, and has no way around it: the decision is GarlicSaves'.</p>
+        </details>
+
         <details class="card faq" open>
           <summary>What do I need?</summary>
           <ul>
             <li>A PS5 and this PC on the same network (Wi-Fi or cable).</li>
-            <li>A free GarlicSaves account, or a jailbroken PS5 that replaces it.</li>
+            <li>A GarlicSaves account (when its free queue is closed, a Priority Queue is needed), or a jailbroken PS5 that replaces it.</li>
             <li>Nothing to install on the PS5. It stays on its normal system software.</li>
           </ul>
         </details>
@@ -912,6 +995,28 @@
       </div>
     </form>
   </dialog>
+  <dialog id="localOracleDialog" class="modal local-oracle-dialog" aria-labelledby="localOracleHeading">
+    <div class="lo-title">
+      <h2 id="localOracleHeading">Set up a jailbroken PS5</h2>
+      <button id="localOracleClose" class="gs-close" type="button" aria-label="Close">×</button>
+    </div>
+    <p class="card-hint">A jailbroken PS5 can make the keys of every transfer and do Encrypt, Decrypt and Resign, instead of GarlicSaves. The app sends it its helper; nothing is installed for good on the PS5.</p>
+    <ol class="lo-steps">
+      <li>Jailbreak the PS5 and start an ELF payload listener on it (port 9021). Its firmware must be at or below the Maximum JB firmware of Settings.</li>
+      <li>Connect it to the same network as this PC, then type its IP address below.</li>
+      <li>Click Test: the app sends its helper and checks that it answers.</li>
+    </ol>
+    <div class="network-check-row">
+      <label>Jailbroken PS5 IP address<input id="localOracleHost" inputmode="decimal" placeholder="192.168.1.30" spellcheck="false" autocomplete="off"></label>
+      <button id="localOracleTestBtn" class="btn-primary" type="button">Test</button>
+    </div>
+    <ul id="localOracleResults" class="network-check-results" aria-live="polite"></ul>
+    <p id="localOracleStatus" class="card-hint" role="status" aria-live="polite"></p>
+    <div class="settings-actions">
+      <button id="localOracleUseBtn" class="btn-primary" type="button" disabled>Use this PS5 for keys</button>
+      <button id="localOracleRemoteBtn" type="button">Go back to GarlicSaves</button>
+    </div>
+  </dialog>
   <dialog id="garlicStatsDialog" class="modal garlic-stats-dialog" aria-labelledby="garlicStatsHeading">
     <div class="gs-title">
       <h2 id="garlicStatsHeading">GarlicSaves statistics</h2>
@@ -1001,6 +1106,7 @@
   <script src="save_inspector.js"></script>
   <script src="my_saves.js"></script>
   <script src="garlic_stats_view.js"></script>
+  <script src="free_queue_view.js"></script>
   <script src="garlic_status_ui.js"></script>
   <script src="private_text.js"></script>
   <script src="help.js"></script>

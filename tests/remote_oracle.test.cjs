@@ -91,3 +91,29 @@ test('remote oracle emits each worker log once across status polls', async t => 
   assert.equal(logs.filter(message => message.includes('PPR derivation complete')).length, 1, logs.join('\n'));
   assert.equal(logs.filter(message => message.includes('Queue position 3 of 9')).length, 1, logs.join('\n'));
 });
+
+test('remote oracle says plainly when GarlicSaves has closed its free queue', async t => {
+  const server = http.createServer((request, response) => {
+    request.resume();
+    request.on('end', () => {
+      response.statusCode = 429;
+      response.setHeader('Content-Type', 'application/json');
+      response.end(JSON.stringify({ error: 'The free queue is suspended until further notice. Paid services remain operational.' }));
+    });
+  });
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  const logs = [];
+  const relay = await startRemoteOracle({
+    serverUrl: `http://127.0.0.1:${server.address().port}`, workerKey: 'worker-key', onLog: message => logs.push(message),
+  });
+  t.after(() => {
+    stopRemoteOracle(relay);
+    server.closeAllConnections();
+    server.close();
+  });
+  const socket = net.createConnection({ host: '127.0.0.1', port: relay.port });
+  socket.on('error', () => {});
+  socket.write(Buffer.alloc(32, 7));
+  await new Promise(resolve => socket.once('close', resolve));
+  assert.match(logs.join('\n'), /\[oracle\] GarlicSaves has closed its free queue until further notice\. Transfers need a Priority Queue subscription or a jailbroken PS5/);
+});
