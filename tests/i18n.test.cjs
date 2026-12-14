@@ -115,10 +115,25 @@ test('Chinese renderer localizes settings, markup, and dynamic status and saves 
   await new Promise(resolve => dom.window.addEventListener('load', resolve, { once: true }));
   const byId = id => document.getElementById(id);
   assert.equal(document.documentElement.lang, 'zh-CN');
+  assert.equal(document.querySelector('.classic-brand').textContent, 'GarlicTransfer');
+  assert.equal(document.querySelector('.classic-brand strong').textContent, 'Transfer');
+  assert.equal(document.querySelector('.cmp-brand span').firstChild.textContent, 'Spicy Garlic');
+  assert.equal(document.querySelector('.cmp-brand img').alt, 'Spicy Garlic 吉祥物');
+  assert.equal(byId('uiLayout').querySelector('[value="classic"]').textContent, 'Garlic Classic');
+  assert.equal(dom.window.GarlicI18n.t('Transfer'), '传输');
+  assert.equal(byId('pairingModal').querySelector('li:nth-child(2)').textContent,
+    '看到 GarlicTransfer Pairing 时，请选中该项。');
+  assert.match(byId('uploadModal').textContent, /并选择 GarlicTransfer。/);
+  assert.equal(byId('mySavesLog').previousElementSibling.textContent, '存档操作日志');
+  assert.equal(byId('saveAssistantQuestion').placeholder, '这个文件是什么格式？');
+  assert.equal(dom.window.GarlicI18n.t('Add an Account ID'), '添加账号 ID');
+  assert.equal(dom.window.GarlicI18n.t('Workers online'), '在线工作节点');
+  assert.equal(byId('authorizeDeviceBtn').textContent, '授权本机应用');
+  assert.match(byId('helpPage').textContent, /在“主机”页点击“查找 PlayStation”/);
   assert.equal(document.querySelector('[data-page="console"]').textContent, '主机');
   assert.equal(document.querySelector('[data-page="settings"]').textContent, '设置');
   assert.equal(byId('settingsPage').hidden, false);
-  assert.equal(byId('downloadBtn').querySelector('small').textContent, '在主机上启动数据传输以列出存档');
+  assert.equal(byId('downloadBtn').querySelector('small').textContent, '在主机上启动“数据传输”，查看存档列表');
   assert.match(byId('saveSearch').placeholder, /游戏 ID/);
   assert.equal(byId('pairingState'), null);
   assert.equal(byId('pairBtn'), null);
@@ -194,7 +209,7 @@ test('Chinese renderer localizes settings, markup, and dynamic status and saves 
   assert.equal(byId('youtubeModeStatus').textContent, '隐私模式已关闭。');
 
   assert.equal(byId('updateRequiredHeading').textContent, '有可用更新');
-  assert.equal(byId('updateRequiredDescription').textContent, '立即下载最新版本，或选择“稍后下载”以继续当前会话。');
+  assert.equal(byId('updateRequiredDescription').textContent, '可立即下载最新版本，或选择“稍后下载”继续使用当前版本。');
   assert.equal(byId('updateRequiredNotesHeading').textContent, '更新说明');
   assert.equal(byId('updateRequiredDownload').textContent, '下载更新');
   assert.equal(byId('updateRequiredLater').textContent, '稍后下载');
@@ -207,11 +222,11 @@ test('Chinese renderer localizes settings, markup, and dynamic status and saves 
   await new Promise(resolve => setImmediate(resolve));
   await new Promise(resolve => setImmediate(resolve));
   assert.equal(byId('updateRequiredDialog').open, true);
-  assert.equal(byId('updateRequiredVersions').textContent, '当前版本: 0.4.21 · 可用版本: 0.4.22');
-  assert.equal(byId('updateRequiredPackage').textContent, '下载适用于 Windows: GarlicTransfer-Setup.exe');
+  assert.equal(byId('updateRequiredVersions').textContent, '当前版本：0.4.21 · 最新版本：0.4.22');
+  assert.equal(byId('updateRequiredPackage').textContent, 'Windows 安装包：GarlicTransfer-Setup.exe');
   byId('updateRequiredDownload').click();
   await new Promise(resolve => setImmediate(resolve));
-  assert.equal(byId('updateRequiredStatus').textContent, '下载链接已打开。请安装更新，并在准备好后重启应用。');
+  assert.equal(byId('updateRequiredStatus').textContent, '已打开下载链接。请在安装更新后重启应用。');
   byId('updateRequiredLater').click();
   assert.equal(byId('updateRequiredDialog').open, false);
   assert.equal(dom.window.GarlicI18n.t('Do you want to replace {0}?'), '要替换 {0} 吗？');
@@ -260,4 +275,35 @@ test('Chinese renderer localizes settings, markup, and dynamic status and saves 
   dom.window.eval('decryptedWorkspace = null;');
   await saveLanguage('en');
   assert.equal(reloads, 1);
+});
+
+test('Chinese save inspector translates progress and preserves file data and answers', async t => {
+  const dom = new JSDOM(fs.readFileSync(path.join(__dirname, '../electron/index.html'), 'utf8'), {
+    runScripts: 'outside-only',
+  });
+  t.after(() => dom.window.close());
+  const { window } = dom;
+  for (const file of ['i18n.js', 'locales/zh-CN.js', 'save_inspector.js']) {
+    window.eval(fs.readFileSync(path.join(__dirname, '../electron', file), 'utf8'));
+  }
+  window.GarlicI18n.setLanguage('zh-CN');
+  window.saveEditor = {
+    askAssistant: async () => 'Transfer',
+    wildsInventory: async () => [{ item: 'Transfer', location: 'Box', id: 1, amount: 2, slot: 3, hunter: 'Garlic' }],
+  };
+  const byId = id => window.document.getElementById(id);
+  window.SaveInspector.setFile({ root: '/save', path: 'data001slot.bin' });
+  byId('saveAssistantQuestion').value = '测试';
+  byId('saveAssistantForm').dispatchEvent(new window.Event('submit'));
+  assert.equal(byId('saveAssistantAnswer').textContent, '正在等待 Ollama 回复…');
+  const panel = byId('wildsInventoryPanel');
+  panel.open = true;
+  panel.dispatchEvent(new window.Event('toggle'));
+  assert.equal(byId('wildsInventoryStatus').textContent, '正在读取物品清单…');
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(byId('saveAssistantAnswer').textContent, 'Transfer');
+  assert.equal(byId('wildsInventoryRows').querySelector('td').textContent, 'Transfer');
+  byId('wildsInventorySearch').value = 'missing';
+  byId('wildsInventorySearch').dispatchEvent(new window.Event('input'));
+  assert.equal(byId('wildsInventoryStatus').textContent, '显示 0 组物品，共 1 组');
 });

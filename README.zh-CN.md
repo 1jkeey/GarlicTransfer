@@ -132,14 +132,14 @@ sudo apt install policykit-1
 
 密钥服务有两种选择：
 
-- **志愿工作节点**：在设置中点击“授权此安装”，使用自己的 GarlicSaves 账号批准请求。每次安装获得单独、可撤销的凭据，只能访问自己的任务。服务端必须支持 `ppr_derive`，对应的工作端实现需要 garlic-worker 1.1.7 或更新版本。
+- **志愿工作节点**：在设置中点击“授权本机应用”，使用自己的 GarlicSaves 账号批准请求。每次安装获得单独、可撤销的凭据，只能访问自己的任务。服务端必须支持 `ppr_derive`，对应的工作端实现需要 garlic-worker 1.1.7 或更新版本。
 - **本地服务**：关闭远程服务，填写已越狱 PS5 的 IPv4 地址。需要时，GarlicTransfer 会通过主机 9021 端口的载荷监听器部署 `poc/local_worker/garlic-local-worker.elf`。该辅助程序在 9022 端口提供传输密钥，在 9023 端口处理本地解密、加密和重新签名任务。配置说明见[本地工作端文档](poc/local_worker/README.md)。
 
 ### 为当前安装授权
 
 1. 在 [GarlicSaves 注册](https://garlicsaves.com/register)，或[登录已有账号](https://garlicsaves.com/login)。
-2. 打开 GarlicTransfer 的设置，保持远程服务启用，点击“授权此安装”。
-3. 在浏览器中核对授权代码并批准请求。如果浏览器要求登录，请登录后重新打开授权链接。
+2. 打开 GarlicTransfer 的“设置 → 密钥服务”，保持“使用远程密钥服务”开启，点击“授权本机应用”。
+3. 在浏览器中核对授权码并批准请求。如果浏览器要求登录，请登录后重新打开授权链接。
 4. 浏览器确认批准后返回应用。凭据保存在本地 `config.ini` 中。
 
 高级用户仍可在“服务器密钥”中粘贴从服务端 Contribute 页面获取的 HTOS 工作节点／API 密钥。它不是 Forgejo 令牌或 PSN 登录凭据。仅向志愿服务提交任务时，无需自行运行工作端主机。
