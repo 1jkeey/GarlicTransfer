@@ -1583,3 +1583,159 @@ body[data-layout="cmp"] .classic-library-tree.cmp-tree { display: none; }
 .free-queue-card .link-button:focus-visible {
   color: var(--text);
 }
+
+/* Settings: GarlicSaves Priority Queue card (priority_queue_view.js).
+ * Flat CSS on purpose: the jsdom-based tests cannot parse nested rules. */
+.priority-card .priority-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 10px 0 4px;
+}
+
+.priority-card .priority-badge {
+  align-self: flex-start;
+  margin: 0;
+  padding: 3px 10px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-2);
+}
+
+.priority-card .priority-badge-ok {
+  border-color: var(--success);
+  color: var(--success);
+}
+
+.priority-card .priority-badge-warn {
+  border-color: var(--gold);
+  color: var(--gold);
+}
+
+.priority-card .priority-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 18px;
+}
+
+.priority-card .priority-days {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 96px;
+  padding: 10px 14px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg-input);
+}
+
+.priority-card .priority-days strong {
+  font-size: 30px;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+}
+
+.priority-card .priority-days span {
+  font-size: 11px;
+  color: var(--text-2);
+  text-align: center;
+}
+
+.priority-card .priority-rows {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 4px 14px;
+  flex: 1 1 240px;
+  min-width: 0;
+}
+
+.priority-card .priority-row {
+  display: contents;
+}
+
+.priority-card .priority-row-label {
+  font-size: 12px;
+  color: var(--text-2);
+}
+
+.priority-card .priority-row-value {
+  font-size: 12px;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+.priority-card .priority-row.on .priority-row-value {
+  color: var(--success);
+}
+
+.priority-card .priority-note {
+  margin: 0;
+  padding: 8px 10px;
+  border-left: 3px solid var(--primary);
+  border-radius: 6px;
+  background: var(--bg-input);
+  font-size: 12px;
+  color: var(--text-2);
+}
+
+.priority-card .priority-plans {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 10px;
+}
+
+.priority-card .priority-plan {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg-input);
+}
+
+.priority-card .priority-plan-name {
+  font-size: 11px;
+  color: var(--text-2);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.priority-card .priority-plan-price {
+  font-size: 15px;
+  color: var(--text);
+}
+
+.priority-card .priority-plan small {
+  font-size: 11px;
+  color: var(--text-2);
+}
+
+.priority-card .priority-benefits {
+  margin: 0;
+  padding-left: 18px;
+  font-size: 12px;
+  color: var(--text);
+}
+
+.priority-card .priority-benefits.muted {
+  color: var(--text-2);
+}
+
+.priority-card .priority-checked {
+  margin: 0;
+  font-size: 11px;
+  color: var(--text-3);
+}
+
+.priority-card .priority-actions {
+  flex-direction: row;
+  flex-wrap: wrap;
+  margin-top: 12px;
+  gap: 8px;
+}
+

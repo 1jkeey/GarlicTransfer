@@ -1234,6 +1234,19 @@
   "The GarlicSaves free queue is closed.": "GarlicSaves 免费队列已关闭。",
   "The GarlicSaves free queue is open again.": "GarlicSaves 免费队列已重新开放。",
   "Downloads and uploads stop before the PS5 session opens, with a message that says why.": "下载和上传会在 PS5 会话打开之前停止，并显示原因说明。",
-  "Everything on this PC still works: the Library, ZIP files, editing saves already downloaded.": "这台电脑上的一切仍可使用：资料库、ZIP 文件、编辑已下载的存档。"
+  "Everything on this PC still works: the Library, ZIP files, editing saves already downloaded.": "这台电脑上的一切仍可使用：资料库、ZIP 文件、编辑已下载的存档。",
+  "Your jobs go through the priority queue": "你的任务会通过优先队列处理",
+  "The keys of a transfer or a pairing count as one job (PPR); encrypt, decrypt and resign too": "一次传输或配对的密钥算作一个任务（PPR）；加密、解密和重新签名也一样",
+  "At most 15 jobs a minute": "每分钟最多 15 个任务",
+  "Single use": "一次性",
+  "$1 one time": "一次 1 美元",
+  "Up to 20 successful jobs, transfer keys included. Not refundable.": "最多 20 个成功任务，包含传输密钥。不可退款。",
+  "Unlimited for 30 days": "30 天无限",
+  "$5 for 30 days": "30 天 5 美元",
+  "Unlimited successful jobs for 30 days, as a subscription or once": "30 天内成功任务不限次数，可订阅或一次性购买",
+  "A single-use pack ends after 20 successful jobs. Get another one on GarlicSaves when it runs out.": "一次性套餐在 20 个成功任务后结束。用完后请在 GarlicSaves 再购买。",
+  "This account has no priority. While the free queue is closed, its GarlicSaves jobs cannot run.": "此账户没有优先权。免费队列关闭期间，其 GarlicSaves 任务无法运行。",
+  "Single use (20 jobs)": "一次性（20 个任务）",
+  "GarlicSaves priority: a single-use pack of 20 jobs or unlimited jobs for 30 days. While the free queue is closed, it is the only way to use GarlicSaves. See whether your account has it, then get, renew, manage or cancel it without leaving the app.": "GarlicSaves 优先权：一次性 20 个任务的套餐，或 30 天内任务不限量。免费队列关闭期间，这是使用 GarlicSaves 的唯一方式。查看你的账户是否已有，然后无需离开应用即可购买、续订、管理或取消。"
 });
 })(typeof module === 'object' && module.exports ? require('../i18n.js') : globalThis.GarlicI18n);

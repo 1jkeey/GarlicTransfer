@@ -37,7 +37,9 @@
   // Function = Benefits
   function benefits(document, t, muted) {
     const list = el(document, 'ul', `priority-benefits${muted ? ' muted' : ''}`);
-    for (const text of [t('Your jobs start before the free queue'), t('Faster decrypt, encrypt and resign'), t('Service capacity and limits may vary.')]) {
+    // As the GarlicSaves page says since December 2026.
+    for (const text of [t('Your jobs go through the priority queue'), t('The keys of a transfer or a pairing count as one job (PPR); encrypt, decrypt and resign too'),
+      t('At most 15 jobs a minute')]) {
       list.append(el(document, 'li', '', text));
     }
     return list;
@@ -52,9 +54,11 @@
       box.append(el(document, 'span', 'priority-plan-name', name), el(document, 'strong', 'priority-plan-price', price), el(document, 'small', '', detail));
       return box;
     };
+    // The GarlicSaves page offers a 20-job pack and 30 days of
+    // unlimited jobs (December 2026).
     plans.append(
-      plan(t('One-time'), t('$5 for 31 days'), t('Up to 12 months at once, no automatic renewal')),
-      plan(t('Monthly'), t('$5 per month'), t('Renews automatically, cancel anytime')),
+      plan(t('Single use'), t('$1 one time'), t('Up to 20 successful jobs, transfer keys included. Not refundable.')),
+      plan(t('Unlimited for 30 days'), t('$5 for 30 days'), t('Unlimited successful jobs for 30 days, as a subscription or once')),
     );
     return plans;
   }
@@ -63,6 +67,7 @@
   function renewalNote(t, info) {
     if (info.state === 'expired') return t('Priority has ended. Renew it on GarlicSaves to get priority again.');
     if (info.plan === 'oneTime') return t('This plan does not renew. Renew it before the end date to keep priority.');
+    if (info.plan === 'singleUse') return t('A single-use pack ends after 20 successful jobs. Get another one on GarlicSaves when it runs out.');
     if (info.autoRenew === true) return t('Your plan renews automatically. Manage or cancel opens your GarlicSaves account, where you can cancel it; priority stays until the end date.');
     if (info.autoRenew === false) return t('Automatic renewal is off. Priority stays until the end date.');
     return t('GarlicSaves did not say whether the plan renews. Check it in your GarlicSaves account.');
@@ -105,12 +110,13 @@
       parts.push(badge(t('Status unavailable'), 'warn'), el(document, 'p', 'card-hint', errorText(t, status.error)));
     } else if (state === 'none') {
       parts.push(badge(t('Not taken'), 'muted'),
-        el(document, 'p', 'card-hint', t('This account has no priority. Jobs wait in the free queue.')),
+        el(document, 'p', 'card-hint', t('This account has no priority. While the free queue is closed, its GarlicSaves jobs cannot run.')),
         offer(document, t), benefits(document, t, true));
     } else {
       const active = state === 'active';
       parts.push(badge(active ? t('Priority active') : t('Priority expired'), active ? 'ok' : 'warn'));
-      const plan = info.plan === 'monthly' ? t('Monthly plan') : info.plan === 'oneTime' ? t('One-time plan') : t('Priority plan');
+      const plan = info.plan === 'monthly' ? t('Monthly plan') : info.plan === 'oneTime' ? t('One-time plan')
+        : info.plan === 'singleUse' ? t('Single use (20 jobs)') : t('Priority plan');
       const summary = el(document, 'div', 'priority-summary');
       if (info.daysLeft !== null && info.daysLeft !== undefined) {
         const days = el(document, 'div', 'priority-days');
@@ -126,7 +132,7 @@
         rows.append(account);
       }
       if (info.expiresAt) rows.append(row(document, active ? t('Ends on') : t('Ended on'), dateText(info.expiresAt, language)));
-      if (info.plan !== 'oneTime' && (info.plan === 'monthly' || info.autoRenew !== null)) {
+      if (!['oneTime', 'singleUse'].includes(info.plan) && (info.plan === 'monthly' || info.autoRenew !== null)) {
         const value = info.autoRenew === true ? t('On') : info.autoRenew === false ? t('Off') : t('Not verified');
         rows.append(row(document, t('Automatic renewal'), value, info.autoRenew === true ? 'on' : ''));
       }
