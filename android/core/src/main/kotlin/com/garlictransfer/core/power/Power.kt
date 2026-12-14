@@ -9,8 +9,13 @@ import com.garlictransfer.core.util.toHex
 import java.io.File
 import java.security.MessageDigest
 
+const val FIRMWARE_14_00: Int = 0x14000000
 const val FIRMWARE_14_22: Int = 0x14220000
 const val PRODUCT_CODE_14_22: Int = 0x284
+const val PRODUCT_CODE_LEGACY: Int = 0x282
+
+/** Power result for a product code the firmware refuses (issues #41 and #95). */
+const val POWER_RESULT_REFUSED: Long = 0x6
 
 object Power {
     val CAPTURED_BODY: ByteArray = (
@@ -59,7 +64,23 @@ object Power {
     fun hardwareId(hostId: String?, explicit: Int = 0): Int =
         if (explicit != 0) explicit else KNOWN_HARDWARE[hostId?.uppercase()] ?: 3
 
-    fun buildPowerRequestBody(firmware: Int, hardware: Int, hostIdHex: String? = null, prefix: ByteArray? = null): ByteArray {
+    /**
+     * Product codes to try, in order. The 13.60 template carries 0x282 and 14.22+ consoles 0x284;
+     * 14.00 and 14.10 answer 0x282 with 0x6, so they try 0x284 first and keep 0x282 as a second try.
+     */
+    fun productCodes(firmware: Int): List<Int> = when {
+        Integer.compareUnsigned(firmware, FIRMWARE_14_22) >= 0 -> listOf(PRODUCT_CODE_14_22)
+        Integer.compareUnsigned(firmware, FIRMWARE_14_00) >= 0 -> listOf(PRODUCT_CODE_14_22, PRODUCT_CODE_LEGACY)
+        else -> listOf(PRODUCT_CODE_LEGACY)
+    }
+
+    fun buildPowerRequestBody(
+        firmware: Int,
+        hardware: Int,
+        hostIdHex: String? = null,
+        prefix: ByteArray? = null,
+        productCode: Int = productCodes(firmware).first(),
+    ): ByteArray {
         val body = CAPTURED_BODY.copyOf()
         if (prefix != null) {
             require(prefix.size == 32) { "approval prefix is 32 bytes" }
@@ -69,10 +90,7 @@ object Power {
             System.arraycopy(hostIdHex.hexToBytes(), 0, body, 32, 6)
         }
         leBuffer(4).putInt(hardware).array().also { System.arraycopy(it, 0, body, 44, 4) }
-        // Console-generated requests carry 0x284 from 14.22 on (14.40 too); older ones 0x282.
-        if (Integer.compareUnsigned(firmware, FIRMWARE_14_22) >= 0) {
-            leBuffer(4).putInt(PRODUCT_CODE_14_22).array().also { System.arraycopy(it, 0, body, 48, 4) }
-        }
+        leBuffer(4).putInt(productCode).array().also { System.arraycopy(it, 0, body, 48, 4) }
         leBuffer(4).putInt(firmware).array().also {
             System.arraycopy(it, 0, body, 76, 4)
             System.arraycopy(it, 0, body, 84, 4)
@@ -83,6 +101,7 @@ object Power {
 
 fun powerResultHint(result: Long, hostId: String?): String = when (result) {
     0x11L -> "Request User is not exist on the console; the account ID or pairing prefix belongs to a different PSN user."
+    POWER_RESULT_REFUSED -> "The PS5 refused the Data Transfer request (result 0x6) with every known product code for this firmware."
     0x17L -> "Hardware mismatch for host ${hostId ?: "unknown"}; set the correct hardware ID in settings."
     else -> "power request failed with result 0x${result.toString(16)}"
 }

@@ -267,7 +267,25 @@ def power_request_prefix(account_id, metadata_path=None, prefix_path=None):
     return hashlib.sha256(raw).digest()
 
 
-def build_power_request_body(firmware_version, hardware, host_id_hex, prefix):
+# Product code at offset 48 of the power request. The captured 13.60 template
+# carries 0x282 and console-generated 14.22+ requests carry 0x284. Nothing was
+# captured between them, and 14.00 and 14.10 answer 0x282 with result 0x6
+# (issues #41 and #95), so those firmwares try 0x284 first and keep 0x282 as
+# a second try.
+FIRMWARE_14_00 = 0x14000000
+FIRMWARE_14_22 = 0x14220000
+
+
+def power_product_codes(firmware_version):
+    """Product codes to try, in order, for a firmware's power request."""
+    if firmware_version >= FIRMWARE_14_22:
+        return [0x284]
+    if firmware_version >= FIRMWARE_14_00:
+        return [0x284, 0x282]
+    return [0x282]
+
+
+def build_power_request_body(firmware_version, hardware, host_id_hex, prefix, product_code=None):
     body = bytearray(CAPTURED_BODY)
     if prefix is not None:
         if len(prefix) != 32:
@@ -276,9 +294,9 @@ def build_power_request_body(firmware_version, hardware, host_id_hex, prefix):
     if host_id_hex and len(host_id_hex) == 12:
         body[32:38] = bytes.fromhex(host_id_hex)
     struct.pack_into("<I", body, 44, hardware)
-    # Observed in console-generated 14.22+ requests; older templates use 0x282.
-    if firmware_version >= 0x14220000:
-        struct.pack_into("<I", body, 48, 0x284)
+    if product_code is None:
+        product_code = power_product_codes(firmware_version)[0]
+    struct.pack_into("<I", body, 48, product_code)
     struct.pack_into("<I", body, 76, firmware_version)
     struct.pack_into("<I", body, 84, firmware_version)
     return bytes(body)
@@ -432,16 +450,27 @@ def download_session(options):
                                     f"(only accepted by {LEGACY_BODY_HOST_ID})")
             hardware = hardware_id(options, response)
             emit("log", message=f"Power request hardware ID: {hardware}")
-            body = build_power_request_body(
-                firmware_version, hardware, host_id_hex, prefix,
-            )
-            command = DtChannel(host, 1004, oracle_host, oracle_port, version=protocol_version)
-            sub = command.request(0x91, body)
-            result, _ = command.response(0x91, sub)
-            if result == 33:
-                emit("powerRequired", message="Press power button until it beeps and release")
-                emit("status", step=2, message="Briefly press the CLIENT console power button now.")
+            codes = power_product_codes(firmware_version)
+            for attempt, code in enumerate(codes):
+                body = build_power_request_body(
+                    firmware_version, hardware, host_id_hex, prefix, product_code=code,
+                )
+                if len(codes) > 1:
+                    emit("log", message=f"Power request product code: {code:#x}")
+                command = DtChannel(host, 1004, oracle_host, oracle_port, version=protocol_version)
+                sub = command.request(0x91, body)
                 result, _ = command.response(0x91, sub)
+                if result == 33:
+                    emit("powerRequired", message="Press power button until it beeps and release")
+                    emit("status", step=2, message="Briefly press the CLIENT console power button now.")
+                    result, _ = command.response(0x91, sub)
+                # 0x6: this firmware refused the request's product code (issue #95);
+                # try the next one on a new command channel.
+                if result != 0x6 or attempt + 1 == len(codes):
+                    break
+                emit("log", message=f"The PS5 answered 0x6 to product code {code:#x}; trying {codes[attempt + 1]:#x}")
+                command.close()
+                command = None
             if result == 0x17:
                 raise RuntimeError(
                     "client rejected Data Transfer with a hardware mismatch (0x17). "

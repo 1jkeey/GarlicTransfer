@@ -9,7 +9,7 @@ from contextlib import closing
 from pathlib import Path
 from unittest.mock import patch
 
-from poc.dt_backend import build_power_request_body, main, power_request_prefix
+from poc.dt_backend import build_power_request_body, main, power_product_codes, power_request_prefix
 from poc.dt_ppr_power import CAPTURED_BODY
 
 
@@ -86,6 +86,17 @@ class PowerIdentityTests(unittest.TestCase):
         self.assertEqual(struct.unpack_from("<I", body, 48)[0], 0x284)
         self.assertEqual(struct.unpack_from("<I", body, 76)[0], 0x14230000)
         self.assertEqual(struct.unpack_from("<I", body, 84)[0], 0x14230000)
+
+    def test_1400_to_1421_try_the_current_product_code_then_the_old_one(self):
+        # Issues #41 (14.00) and #95 (14.10): 0x282 is answered with 0x6.
+        for firmware in (0x14000000, 0x14100003, 0x14210000):
+            self.assertEqual(power_product_codes(firmware), [0x284, 0x282])
+            body = build_power_request_body(firmware, 3, "001122334455", power_request_prefix(ACCOUNT_ID))
+            self.assertEqual(struct.unpack_from("<I", body, 48)[0], 0x284)
+        self.assertEqual(power_product_codes(0x13600007), [0x282])
+        self.assertEqual(power_product_codes(0x14220000), [0x284])
+        body = build_power_request_body(0x14100003, 3, "001122334455", None, product_code=0x282)
+        self.assertEqual(struct.unpack_from("<I", body, 48)[0], 0x282)
 
     def test_legacy_body_preserves_upstream_captured_prefix(self):
         body = build_power_request_body(0x13600000, 3, "001122334455", None)
