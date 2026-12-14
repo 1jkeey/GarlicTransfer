@@ -210,6 +210,14 @@ Spicy Garlic、Chill Onion、Onion、Green Onion 和 Evil Onion 使用共享布�
 
 [macOS／PS5 14.22 实测报告](docs/macos-ps5-14.22-report.md)记录了已验证的后端工作流及其验证范围。
 
+## 网页预览
+
+在项目根目录运行 `npm run preview`，然后打开[中文预览](http://127.0.0.1:4173/)。预览使用模拟主机和存档，只需 Node.js 和 npm。可以浏览界面、切换皮肤和检查翻译。预览不会连接 PS5、传输存档或写入 `config.ini`。
+
+- [中文设置页](http://127.0.0.1:4173/?language=zh-CN&page=settings) · [Spicy Garlic 皮肤](http://127.0.0.1:4173/?skin=cmp) · [英文界面](http://127.0.0.1:4173/?language=en)
+- 修改界面文案或样式后，刷新浏览器即可查看。按 `Ctrl+C` 停止服务。
+- 服务仅监听本机地址。端口被占用时可用 `npm run preview -- 4174` 指定其他端口。远程开发时请转发对应端口。
+
 ## 开发检查
 
 ```bash

@@ -227,6 +227,12 @@ Click **Browse local saves** to list files downloaded from the selected console 
 A [macOS / PS5 14.22 field report](docs/macos-ps5-14.22-report.md) records a tested
 backend workflow and its validation limits.
 
+## Browser preview
+
+Run `npm run preview` from the repository root and open the [Simplified Chinese preview](http://127.0.0.1:4173/) or [English preview](http://127.0.0.1:4173/?language=en). Only Node.js and npm are needed. The preview uses simulated consoles and saves. It never connects to a PS5, transfers saves or writes to `config.ini`.
+
+Open [Settings](http://127.0.0.1:4173/?language=en&page=settings) or try the [Spicy Garlic skin](http://127.0.0.1:4173/?language=en&skin=cmp). Refresh after editing UI text or styles. The server listens on loopback only. Forward the port for remote development, or choose a different port with `npm run preview -- 4174`. Press `Ctrl+C` to stop.
+
 ## Development checks
 
 ```bash
