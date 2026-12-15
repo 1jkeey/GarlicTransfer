@@ -20,6 +20,13 @@ class PairingRejectionTests(unittest.TestCase):
         self.assertFalse(approval_rejection(0x11, None, {"approvalPrefixPath": "/pairing-prefix.bin"})[1])
         self.assertFalse(approval_rejection(0x11, b"\0" * 32, {})[1])
 
+    def test_result_6_says_the_ps5_user_must_be_signed_in_to_psn(self):
+        # Issues #41 and #95: 0x6 without a power prompt, with either product code.
+        message, refused = approval_rejection(0x6, b"\0" * 32, {"accountId": "1234567890"})
+        self.assertFalse(refused)
+        self.assertIn("result 0x6", message)
+        self.assertIn("signed in to PSN", message)
+
 
 if __name__ == "__main__":
     unittest.main()

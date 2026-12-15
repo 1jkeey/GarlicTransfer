@@ -18,7 +18,6 @@ import com.garlictransfer.core.oracle.HtosDeriver
 import com.garlictransfer.core.oracle.KeyDeriver
 import com.garlictransfer.core.oracle.LocalPskDeriver
 import com.garlictransfer.core.oracle.OracleDeriver
-import com.garlictransfer.core.power.POWER_RESULT_REFUSED
 import com.garlictransfer.core.power.Power
 import com.garlictransfer.core.power.powerResultHint
 import com.garlictransfer.core.util.hexToBytes
@@ -105,45 +104,36 @@ class ConsoleSession(
         }
         val hardware = Power.hardwareId(hostId, settings.hardware)
         log("Power request hardware ID: $hardware")
-        val productCodes = Power.productCodes(firmware)
+        val body = Power.buildPowerRequestBody(firmware, hardware, hostId, prefix)
 
         emit(TransferEvent.Status("power", "Approving Data Transfer"))
         try {
-            var result = 0L
-            for ((attempt, productCode) in productCodes.withIndex()) {
-                val body = Power.buildPowerRequestBody(firmware, hardware, hostId, prefix, productCode)
-                val commandChannel = openCommandChannel(host, protocol)
-                command = commandChannel
-                detail("[cmd] sending the power request (0x91, ${body.size} bytes, product code 0x${productCode.toString(16)})")
-                val sub = commandChannel.request(0x91, body)
+            val commandChannel = openCommandChannel(host, protocol)
+            command = commandChannel
+            detail("[cmd] sending the power request (0x91, ${body.size} bytes)")
+            val sub = commandChannel.request(0x91, body)
+            var result = try {
+                commandChannel.response(0x91, sub).result
+            } catch (failure: java.io.IOException) {
+                throw DtException(
+                    "The PS5 ended the Data Transfer channel during the power request " +
+                        "(${failure.message ?: failure.javaClass.simpleName}). Check that the PS5 user and its " +
+                        "Account ID are right, then try again.",
+                    failure,
+                )
+            }
+            detail("[cmd] power request result: 0x${result.toString(16)}")
+            if (result == 33L) {
+                emit(TransferEvent.PowerRequired("Briefly press the console power button until it beeps"))
+                emit(TransferEvent.Status("power", "Waiting for the console power button"))
                 result = try {
                     commandChannel.response(0x91, sub).result
-                } catch (failure: java.io.IOException) {
+                } catch (timeout: SocketTimeoutException) {
                     throw DtException(
-                        "The PS5 ended the Data Transfer channel during the power request " +
-                            "(${failure.message ?: failure.javaClass.simpleName}). Check that the PS5 user and its " +
-                            "Account ID are right, then try again.",
-                        failure,
+                        "The PS5 did not answer after the power button request. Press the power button " +
+                            "briefly once (one beep), keep the phone on the same Wi-Fi, then browse again.",
                     )
                 }
-                detail("[cmd] power request result: 0x${result.toString(16)}")
-                if (result == 33L) {
-                    emit(TransferEvent.PowerRequired("Briefly press the console power button until it beeps"))
-                    emit(TransferEvent.Status("power", "Waiting for the console power button"))
-                    result = try {
-                        commandChannel.response(0x91, sub).result
-                    } catch (timeout: SocketTimeoutException) {
-                        throw DtException(
-                            "The PS5 did not answer after the power button request. Press the power button " +
-                                "briefly once (one beep), keep the phone on the same Wi-Fi, then browse again.",
-                        )
-                    }
-                }
-                // 0x6: this firmware refused the product code (issue #95); try the next one.
-                if (result != POWER_RESULT_REFUSED || attempt == productCodes.lastIndex) break
-                detail("[cmd] the PS5 answered 0x6 to product code 0x${productCode.toString(16)}; trying 0x${productCodes[attempt + 1].toString(16)}")
-                runCatching { commandChannel.close() }
-                command = null
             }
             if (result != 0L) throw DtException(powerResultHint(result, hostId))
 
