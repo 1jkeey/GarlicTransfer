@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -46,6 +47,7 @@ import com.garlictransfer.android.R
 import com.garlictransfer.android.db.AndroidSqlDbFactory
 import com.garlictransfer.android.root.Ports
 import com.garlictransfer.android.root.RootHelper
+import com.garlictransfer.android.root.RootState
 import com.garlictransfer.android.session.Profiles
 import com.garlictransfer.android.settings.AppSettings
 import com.garlictransfer.android.ui.LocalSnackbarHostState
@@ -74,6 +76,8 @@ data class UploadUiState(
     val selectedUser: String? = null,
     val selectedSaves: Set<Long> = emptySet(),
     val lowPortsBlocked: Boolean = true,
+    val rootState: RootState = RootState.NONE,
+    val requestingRoot: Boolean = false,
     val showRootDialog: Boolean = false,
     val message: String? = null,
 )
@@ -114,6 +118,7 @@ class UploadViewModel(application: Application) : AndroidViewModel(application) 
             }
         }
         val blocked = Ports.lowPortsBlocked()
+        val root = RootHelper.state()
         update { current ->
             current.copy(
                 profiles = profiles,
@@ -123,7 +128,25 @@ class UploadViewModel(application: Application) : AndroidViewModel(application) 
                 selectedUser = current.selectedUser?.takeIf { id -> users.any { it.id == id } } ?: users.singleOrNull()?.id,
                 selectedSaves = current.selectedSaves.filter { id -> saves.any { it.id == id } }.toSet(),
                 lowPortsBlocked = blocked,
+                rootState = root,
             )
+        }
+    }
+
+    /** Shows the Magisk / KernelSU / APatch prompt now, before the upload. */
+    fun grantRoot() {
+        if (ui.requestingRoot) return
+        update { it.copy(requestingRoot = true) }
+        viewModelScope.launch(Dispatchers.IO) {
+            val granted = RootHelper.requestRoot()
+            val context = getApplication<Application>()
+            update {
+                it.copy(
+                    requestingRoot = false,
+                    rootState = if (granted) RootState.GRANTED else RootHelper.state(),
+                    message = context.getString(if (granted) R.string.root_granted else R.string.root_not_available),
+                )
+            }
         }
     }
 
@@ -149,7 +172,9 @@ class UploadViewModel(application: Application) : AndroidViewModel(application) 
         }
         val blocked = Ports.lowPortsBlocked()
         update { it.copy(lowPortsBlocked = blocked) }
-        if (blocked || !settings.rootNoticeHidden) {
+        if (blocked && settings.rootNoticeHidden && RootHelper.state() == RootState.GRANTED) {
+            onDialogRoot(false)
+        } else if (blocked || !settings.rootNoticeHidden) {
             update { it.copy(showRootDialog = true) }
         } else {
             launchService()
@@ -169,6 +194,7 @@ class UploadViewModel(application: Application) : AndroidViewModel(application) 
                 return@launch
             }
             UploadController.portsOpenedByUs = true
+            update { it.copy(rootState = RootState.GRANTED, lowPortsBlocked = false) }
             launchService()
         }
     }
@@ -237,24 +263,7 @@ fun UploadScreen(vm: UploadViewModel = viewModel()) {
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         if (ui.lowPortsBlocked) {
-            item {
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = androidx.compose.foundation.shape.RoundedCornerShape(20.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer),
-                ) {
-                    Row(modifier = Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Outlined.Shield, contentDescription = null, tint = MaterialTheme.colorScheme.onErrorContainer)
-                        Spacer(Modifier.width(12.dp))
-                        Text(
-                            stringResource(R.string.upload_banner),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onErrorContainer,
-                            modifier = Modifier.weight(1f),
-                        )
-                    }
-                }
-            }
+            item { RootBanner(ui.rootState, ui.requestingRoot, onGrant = vm::grantRoot) }
         }
 
         if (uploadState.isActive()) {
@@ -409,4 +418,50 @@ private fun uploadStateLabel(state: UploadState): String = when (state) {
     is UploadState.RebootRequested -> stringResource(R.string.upload_state_reboot)
     is UploadState.Done -> state.message
     is UploadState.Error -> state.message
+}
+
+/**
+ * Ports 1004–1006 are closed to the app. The banner says what to do for each case:
+ * no root at all, root present but not granted to the app yet, or root granted.
+ */
+@Composable
+private fun RootBanner(state: RootState, requesting: Boolean, onGrant: () -> Unit) {
+    val granted = state == RootState.GRANTED
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = androidx.compose.foundation.shape.RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = if (granted) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.errorContainer,
+        ),
+    ) {
+        val onColor = if (granted) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onErrorContainer
+        androidx.compose.foundation.layout.Column(modifier = Modifier.padding(16.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Outlined.Shield, contentDescription = null, tint = onColor)
+                Spacer(Modifier.width(12.dp))
+                Text(
+                    stringResource(
+                        when (state) {
+                            RootState.GRANTED -> R.string.upload_banner_root_granted
+                            RootState.NOT_GRANTED -> R.string.upload_banner_root_found
+                            RootState.NONE -> R.string.upload_banner
+                        },
+                    ),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = onColor,
+                    modifier = Modifier.weight(1f),
+                )
+            }
+            if (!granted) {
+                Spacer(Modifier.height(10.dp))
+                androidx.compose.material3.Button(
+                    onClick = onGrant,
+                    enabled = !requesting,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(stringResource(if (requesting) R.string.root_requesting else R.string.root_grant))
+                }
+            }
+        }
+    }
 }

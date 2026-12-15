@@ -1,6 +1,6 @@
 const net = require('node:net');
 const { fetchRemote } = require('./proxy.cjs');
-const { CLOSED, closedMessage } = require('./free_queue.cjs');
+const { CLOSED, closedMessage, DAILY_LIMIT, dailyLimitMessage } = require('./free_queue.cjs');
 
 function apiBase(serverUrl) {
   return serverUrl.replace(/\/+$/, '');
@@ -29,6 +29,8 @@ async function submitDerivation(serverUrl, workerKey, clientValue, serverValue, 
   if (!response.ok) {
     // A closed free queue does not open again in a few seconds: say so plainly.
     if (closedMessage(data.error)) throw Object.assign(new Error(CLOSED), { code: 'FREE_QUEUE_CLOSED' });
+    // The free jobs of the day are used: nothing opens again before tomorrow.
+    if (dailyLimitMessage(data.error)) throw Object.assign(new Error(DAILY_LIMIT), { code: 'FREE_DAILY_LIMIT', detail: data.error });
     throw new Error(data.error || `HTOS rejected the derivation (${response.status})`);
   }
   if (!data.job_id) throw new Error('HTOS did not return a job ID');

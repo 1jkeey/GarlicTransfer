@@ -43,7 +43,12 @@
     switch (detail?.state) {
       case 'closed': return time ? uiText`Closed right now (checked at ${time})` : uiText('Closed right now');
       case 'open': return time ? uiText`Open right now (checked at ${time})` : uiText('Open right now');
-      case 'full': return time ? uiText`Full right now, ${queued} jobs waiting (checked at ${time})` : uiText`Full right now, ${queued} jobs waiting`;
+      case 'full': {
+        // Since 15/12/2026 a full free queue closes for a cooldown and reopens by itself.
+        const minutes = Number.isSafeInteger(detail?.reopenIn) && detail.reopenIn > 0 ? Math.max(1, Math.round(detail.reopenIn / 60)) : 0;
+        if (minutes) return time ? uiText`Full right now, ${queued} jobs waiting; it reopens in about ${minutes} min (checked at ${time})` : uiText`Full right now, ${queued} jobs waiting; it reopens in about ${minutes} min`;
+        return time ? uiText`Full right now, ${queued} jobs waiting (checked at ${time})` : uiText`Full right now, ${queued} jobs waiting`;
+      }
       default: return detail ? uiText('Not known: the GarlicSaves statistics did not answer.') : uiText('Not checked yet.');
     }
   }

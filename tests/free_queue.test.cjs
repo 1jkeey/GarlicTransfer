@@ -1,7 +1,13 @@
 // Telling a closed GarlicSaves free queue from a full one (electron/free_queue.cjs).
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { closedMessage, closedFromStats, freeQueueState, createFreeQueueGate, CLOSED } = require('../electron/free_queue.cjs');
+const { closedMessage, closedFromStats, freeQueueState, createFreeQueueGate, CLOSED, dailyLimitMessage } = require('../electron/free_queue.cjs');
+
+test('a daily-limit answer is told apart from a busy queue', () => {
+  for (const text of ['Daily limit reached (50 jobs per day).', 'You have reached your free job limit for today.',
+    'Free quota per day exceeded', 'limit: 50 jobs per 24h']) assert.ok(dailyLimitMessage(text), text);
+  for (const text of ['Free submissions are closed', 'queue is full', 'Too many requests', '', null]) assert.ok(!dailyLimitMessage(text), String(text));
+});
 
 test('a closed-queue message is told apart from a full or busy queue', () => {
   for (const text of [

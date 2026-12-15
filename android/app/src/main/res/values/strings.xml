@@ -9,10 +9,11 @@
     <string name="discover_title">Find your console</string>
     <string name="discover_button">Discover consoles</string>
     <string name="discover_searching">Searching the local network…</string>
+    <string name="discover_sweeping">No answer yet: checking each address of the network…</string>
     <string name="discover_manual_hint">Console IP address</string>
     <string name="discover_manual_add">Add</string>
     <string name="discover_empty">No consoles found yet. Make sure the PS5 is on the same network, then discover again.</string>
-    <string name="discover_none_found">No consoles answered. Check that the PS5 is awake and on this network.</string>
+    <string name="discover_none_found">No consoles answered. Check that the PS5 is awake and on this network, or type its IP address (PS5: Settings → Network → Connection status).</string>
     <string name="discover_firmware">Firmware</string>
     <string name="discover_host_id">Host ID</string>
 
@@ -68,7 +69,12 @@
     <string name="library_imported">Save file replaced.</string>
     <string name="library_exported">Exported to the chosen folder.</string>
 
-    <string name="upload_banner">Root is required to upload — this device blocks ports below 1024.</string>
+    <string name="upload_banner">No root found on this device. Uploading needs root because Android blocks ports below 1024. Downloading saves works without root.</string>
+    <string name="upload_banner_root_found">Root found, but this app does not have it yet. Tap Grant root, then allow GarlicTransfer Enhanced in Magisk (or KernelSU / APatch).</string>
+    <string name="upload_banner_root_granted">Root granted: the app opens ports 1004–1006 when the upload starts, and closes them after.</string>
+    <string name="root_grant">Grant root</string>
+    <string name="root_requesting">Waiting for the root prompt…</string>
+    <string name="root_granted">Root granted</string>
     <string name="upload_pick_user">Send as user</string>
     <string name="upload_pick_saves">Saves to send</string>
     <string name="upload_start">Start transfer</string>
@@ -91,8 +97,8 @@
     <string name="root_dialog_continue">Continue with root</string>
     <string name="root_dialog_try">Try without root</string>
     <string name="root_dialog_dont_show">Don\'t show again</string>
-    <string name="root_not_available">Root access not available (or denied)</string>
-    <string name="root_open_failed">Could not open the low ports even with root</string>
+    <string name="root_not_available">Root was refused or not answered. Open Magisk (or KernelSU / APatch) → Superuser, allow GarlicTransfer Enhanced, then tap Grant root again.</string>
+    <string name="root_open_failed">Root is granted, but the ports could not be opened: this kernel has no ip_unprivileged_port_start setting.</string>
     <string name="cancel">Cancel</string>
 
     <string name="settings_title">Transfer settings</string>
@@ -127,4 +133,20 @@
     <string name="log_title">Session log</string>
     <string name="log_details">Technical details</string>
     <string name="log_copy">Copy log</string>
+    <string name="help_open">How it works</string>
+    <string name="help_discover_link">New here? Read how it works</string>
+    <string name="help_title">How to use GarlicTransfer Enhanced</string>
+    <string name="help_intro">Copy saves between your PS5 and this phone, without jailbreaking the PS5. The first time, follow the steps in order.</string>
+    <string name="help_need_title">What you need</string>
+    <string name="help_need_body">• This phone and the PS5 on the same Wi-Fi.\n• The PS5 on its home screen, with its user signed in to PSN.\n• A GarlicSaves key: Settings → Connect GarlicSaves. GarlicSaves makes the keys of each transfer: 50 free jobs a day per user, or unlimited with the Priority Queue.\n• Root, only to upload saves to the PS5. Downloading saves works without root.</string>
+    <string name="help_find_title">Find your PS5</string>
+    <string name="help_find_body">① Tap Discover consoles.\n② Not found? Type the PS5 IP address (on the PS5: Settings → Network → Connection status → IPv4 address), then tap Add.\n③ Tap your PS5.</string>
+    <string name="help_browse_title">Download saves</string>
+    <string name="help_browse_body">① Type the PSN account ID of the PS5 user whose saves you want.\n② Tap Browse saves.\n③ When the app asks, press the PS5 power button briefly, once, until it beeps.\n④ Tick the saves, then tap Download selected.</string>
+    <string name="help_library_title">Your saves</string>
+    <string name="help_library_body">① Downloaded saves are in Library, by PS5.\n② Back up to a ZIP before you uninstall the app: Android deletes its files with it.</string>
+    <string name="help_upload_title">Upload a save to the PS5 (root)</string>
+    <string name="help_upload_body">① Tap Grant root, then allow GarlicTransfer Enhanced in Magisk (or KernelSU / APatch).\n② Choose the PS5 user and the saves.\n③ Tap Start transfer.\n④ On the PS5: Settings → System → System Software → Data Transfer → Continue → GarlicTransfer.</string>
+    <string name="help_trouble_title">Something is wrong?</string>
+    <string name="help_trouble_body">• Stuck on “Waking … for Data Transfer”, then “Retrying”: GarlicSaves is busy, or your free jobs for today are used. Wait, or take the Priority Queue (Settings).\n• The PS5 is not found: same Wi-Fi? In a phone VM (Anderium, Waydroid…), type the PS5 IP address.\n• “Port blocked” even with root: tap Grant root on Upload and allow the app in Magisk.\n• Result 0x6: the PS5 user is not signed in to PSN.\n• Asking for help: tick Technical details above the log, then Copy log.</string>
 </resources>

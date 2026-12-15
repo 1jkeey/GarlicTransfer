@@ -10,6 +10,8 @@
 //     A Priority Queue member is never stopped.
 //   - freeQueueState() tells open, closed and full apart for the live status
 //     shown on Download, Upload and Help (free_queue_view.js).
+//   - since 15/12/2026 the free queue is open again with 50 jobs a day per
+//     user; past that, GarlicSaves' answer is shown as such (DAILY_LIMIT).
 // Nothing here sends a free job: the app only stops asking.
 
 const CLOSED = 'GarlicSaves has closed its free queue until further notice. '
@@ -18,6 +20,18 @@ const CLOSED = 'GarlicSaves has closed its free queue until further notice. '
 // Words GarlicSaves (or a proxy in front of it) uses for a closed free queue,
 // as opposed to a full or busy one.
 const CLOSED_WORDS = /\bsuspend(?:ed|s)?\b|until further notice|free (?:queue|tier|jobs|submissions)[^.]{0,40}\b(?:paused|disabled|unavailable|not available|stopped)\b|(?:priority|supporters?|paid|subscribers?)(?: members)? only|only (?:for )?(?:priority|supporters?|paid|subscribers?)/i;
+
+// GarlicSaves opened the free queue again on 15/12/2026 with a limit of 50
+// jobs a day per user. A job past that limit is refused until the next day,
+// so the transfer stops with a plain message.
+const DAILY_LIMIT = 'You have used your free GarlicSaves jobs for today (50 a day per user). '
+  + 'Try again tomorrow, or use a Priority Queue subscription or a jailbroken PS5 as local oracle.';
+const DAILY_LIMIT_WORDS = /\b(?:daily|per[- ]day|today|24 ?h(?:ours)?)\b[^\n]{0,60}\b(?:limit|quota|jobs?)\b|\b(?:limit|quota)\b[^\n]{0,60}\b(?:daily|per[- ]day|today|24 ?h(?:ours)?)\b/i;
+
+// Function = Daily Limit Message
+function dailyLimitMessage(text) {
+  return typeof text === 'string' && DAILY_LIMIT_WORDS.test(text);
+}
 
 // Function = Closed Message
 function closedMessage(text) {
@@ -63,4 +77,4 @@ function createFreeQueueGate({ readStats, readPriority, timeoutMs = 4000 }) {
   return { check };
 }
 
-module.exports = { CLOSED, freeQueueState, closedMessage, closedFromStats, priorityActive, createFreeQueueGate };
+module.exports = { CLOSED, DAILY_LIMIT, dailyLimitMessage, freeQueueState, closedMessage, closedFromStats, priorityActive, createFreeQueueGate };

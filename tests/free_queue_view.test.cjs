@@ -68,6 +68,9 @@ test('the cards follow the closed or open state and the oracle choice, and their
     document.dispatchEvent(new dom.window.CustomEvent('garlic-free-queue', { detail: { state: 'full', closed: false, queued: 480, at } }));
     assert.ok(cards.every(card => card.hidden));
     assert.match(lines[0].textContent, /Full right now, 480 jobs waiting/);
+    // 15/12/2026: a full free queue closes for a cooldown and says when it reopens.
+    document.dispatchEvent(new dom.window.CustomEvent('garlic-free-queue', { detail: { state: 'full', closed: false, queued: 192, reopenIn: 540, at } }));
+    assert.match(lines[0].textContent, /Full right now, 192 jobs waiting; it reopens in about 9 min/);
   } finally {
     dom.window.close();
   }

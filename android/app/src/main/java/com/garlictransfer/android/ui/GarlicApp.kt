@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.automirrored.outlined.HelpOutline
 import androidx.compose.material.icons.filled.CloudUpload
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Settings
@@ -52,6 +53,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.garlictransfer.android.R
 import com.garlictransfer.android.ui.screens.ConsoleScreen
 import com.garlictransfer.android.ui.screens.DiscoverScreen
+import com.garlictransfer.android.ui.screens.HelpScreen
 import com.garlictransfer.android.ui.screens.LibraryScreen
 import com.garlictransfer.android.ui.screens.SettingsScreen
 import com.garlictransfer.android.ui.screens.UploadScreen
@@ -89,11 +91,28 @@ fun GarlicApp(appViewModel: AppViewModel = viewModel()) {
                             }
                         },
                         navigationIcon = {
-                            if (appViewModel.screen is Screen.Console) {
+                            if (appViewModel.screen is Screen.Help) {
+                                IconButton(onClick = appViewModel::closeHelp) {
+                                    Icon(
+                                        Icons.AutoMirrored.Outlined.ArrowBack,
+                                        contentDescription = stringResource(R.string.console_back),
+                                    )
+                                }
+                            } else if (appViewModel.screen is Screen.Console) {
                                 IconButton(onClick = appViewModel::closeConsole) {
                                     Icon(
                                         Icons.AutoMirrored.Outlined.ArrowBack,
                                         contentDescription = stringResource(R.string.console_back),
+                                    )
+                                }
+                            }
+                        },
+                        actions = {
+                            if (appViewModel.screen !is Screen.Help) {
+                                IconButton(onClick = appViewModel::openHelp) {
+                                    Icon(
+                                        Icons.AutoMirrored.Outlined.HelpOutline,
+                                        contentDescription = stringResource(R.string.help_open),
                                     )
                                 }
                             }
@@ -153,11 +172,15 @@ fun GarlicApp(appViewModel: AppViewModel = viewModel()) {
                     label = "screen",
                 ) { screen ->
                     when (screen) {
-                        is Screen.Discover -> DiscoverScreen(onOpenConsole = appViewModel::openConsole)
+                        is Screen.Discover -> DiscoverScreen(onOpenConsole = appViewModel::openConsole, onOpenHelp = appViewModel::openHelp)
                         is Screen.Console -> ConsoleScreen(screen.console)
                         is Screen.Library -> LibraryScreen()
                         is Screen.Upload -> UploadScreen()
                         is Screen.Settings -> SettingsScreen()
+                        is Screen.Help -> {
+                            androidx.activity.compose.BackHandler(onBack = appViewModel::closeHelp)
+                            HelpScreen()
+                        }
                     }
                 }
                 }

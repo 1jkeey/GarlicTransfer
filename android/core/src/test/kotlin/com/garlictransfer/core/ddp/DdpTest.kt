@@ -95,6 +95,28 @@ class DdpTest {
     }
 
     @Test
+    fun `discoverHosts finds a console by unicast`() {
+        val responder = startResponder()
+        val consoles = Ddp.discoverHosts(listOf("127.0.0.9", "127.0.0.1"), timeoutMs = 800, port = responder.localPort)
+        assertEquals(listOf("127.0.0.1"), consoles.map { it.host })
+        assertEquals("TestPS5", consoles.single().name)
+        assertTrue(Ddp.discoverHosts(emptyList()).isEmpty())
+    }
+
+    @Test
+    fun `sweepTargets scans the local subnet and home subnets behind a VM NAT`() {
+        val phone = Ddp.sweepTargets(listOf("192.168.1.42"))
+        assertEquals(254, phone.size)
+        assertEquals("192.168.1.1", phone.first())
+        assertEquals("192.168.1.254", phone.last())
+        val vm = Ddp.sweepTargets(listOf("10.0.2.15"))
+        assertTrue("192.168.1.20" in vm)
+        assertTrue("192.168.0.20" in vm)
+        assertTrue(vm.none { it.startsWith("10.0.2.") })
+        assertEquals(254 * 14, vm.size)
+    }
+
+    @Test
     fun `discoveryVersions parses system versions`() {
         val old = "HTTP/1.1 200 Ok\nsystem-version:13600007\n"
         assertEquals(0x130 to 0x13600007, Ddp.discoveryVersions(old))

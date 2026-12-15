@@ -109,10 +109,11 @@
       const state = view.state(last);
       const closed = view.closedForAccount(last, membership()?.state === 'active');
       const queued = Number.isSafeInteger(last?.freeQueued) ? last.freeQueued : null;
-      const key = `${state}|${closed}|${queued}|${checkedAt}`;
+      const reopenIn = Number.isSafeInteger(last?.freeQueueReopenIn) ? last.freeQueueReopenIn : 0;
+      const key = `${state}|${closed}|${queued}|${reopenIn}|${checkedAt}`;
       if (key === freeQueueSent) return;
       freeQueueSent = key;
-      document.dispatchEvent(new root.CustomEvent('garlic-free-queue', { detail: { state, closed, queued, at: checkedAt } }));
+      document.dispatchEvent(new root.CustomEvent('garlic-free-queue', { detail: { state, closed, queued, reopenIn, at: checkedAt } }));
       if ((state === 'closed' || state === 'open') && state !== freeQueueLogged) {
         const before = freeQueueLogged;
         freeQueueLogged = state;

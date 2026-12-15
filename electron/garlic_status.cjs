@@ -26,6 +26,9 @@ function parseStats(data, now = Date.now()) {
     freeQueued: count(data.free_queued) ? data.free_queued : null,
     freeRunning: count(data.free_running) ? data.free_running : null,
     freeQueueClosed: typeof data.free_queue_closed === 'boolean' ? data.free_queue_closed : null,
+    // Since 15/12/2026: a full free queue closes for a cooldown, then reopens by itself.
+    freeQueueCooldown: data.free_queue_cooldown === true,
+    freeQueueReopenIn: count(data.free_queue_reopen_in) ? data.free_queue_reopen_in : 0,
     priorityQueued: count(data.priority_queued) ? data.priority_queued : null,
     priorityRunning: count(data.priority_running) ? data.priority_running : null,
     successRate: rate(data.stats?.rate),

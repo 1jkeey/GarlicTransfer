@@ -1190,10 +1190,11 @@
   "This card turns green as soon as the free queue opens again.": "免费队列一重新开放，此卡片就会变成绿色。",
   "Read more in Help": "在帮助中了解更多",
   "The GarlicSaves free queue is open again": "GarlicSaves 免费队列已重新开放",
-  "GarlicSaves takes free jobs again: transfers get their keys from it, as before.": "GarlicSaves 重新接受免费任务：传输会像以前一样从它那里获取密钥。",
+  "GarlicSaves takes free jobs again (50 a day per user): transfers get their keys from it, as before.": "GarlicSaves 重新接受免费任务（每位用户每天 50 个）：传输会像以前一样从它那里获取密钥。",
   "Hide this card": "隐藏此卡片",
   "The GarlicSaves free queue: closed or open?": "GarlicSaves 免费队列：关闭还是开放？",
   "On 12 December 2026 GarlicSaves closed its free queue until further notice, because free jobs had outgrown what its servers can carry. The paid Priority Queue keeps working. The line above follows the GarlicSaves statistics live and says at once when the free queue opens again.": "2026 年 12 月 12 日，由于免费任务超出了服务器的承载能力，GarlicSaves 关闭了免费队列，直至另行通知。付费的 Priority Queue 仍可使用。上面这一行实时跟踪 GarlicSaves 统计，免费队列一重新开放就会立即显示。",
+  "On 15 December 2026 it opened again, limited to 50 jobs a day per user: about 30 volunteer consoles serve some 2,000 people online at once. When it is full, it closes for a while and opens again by itself; past 50 jobs in a day, the app says so at once instead of waiting.": "2026 年 12 月 15 日，免费队列重新开放，每位用户每天限 50 个任务：约 30 台志愿者主机同时服务约 2,000 名在线用户。队列满时会暂时关闭，然后自动重新开放；一天超过 50 个任务后，应用会立即提示，而不是一直等待。",
   "Every transfer needs keys that only a PS5 can make. Without a jailbroken PS5, the app asks GarlicSaves for them, so while the free queue is closed and without a Priority Queue:": "每次传输都需要只有 PS5 才能生成的密钥。没有已越狱的 PS5 时，应用会向 GarlicSaves 请求密钥，因此在免费队列关闭且没有 Priority Queue 时：",
   "Encrypt, Decrypt and Resign through GarlicSaves stop too.": "通过 GarlicSaves 进行的加密、解密和重新签名也会停止。",
   "To keep transferring:": "若要继续传输：",
@@ -1213,7 +1214,7 @@
   "Go back to GarlicSaves": "改回使用 GarlicSaves",
   "Set up a jailbroken PS5…": "设置已越狱的 PS5…",
   "Makes the transfer keys without GarlicSaves.": "无需 GarlicSaves 即可生成传输密钥。",
-  "A GarlicSaves account (when its free queue is closed, a Priority Queue is needed), or a jailbroken PS5 that replaces it.": "一个 GarlicSaves 账户（免费队列关闭时需要 Priority Queue），或一台可替代它的已越狱 PS5。",
+  "A GarlicSaves account (50 free jobs a day per user, or no daily limit with a Priority Queue), or a jailbroken PS5 that replaces it.": "一个 GarlicSaves 账户（每位用户每天 50 个免费任务，使用 Priority Queue 则没有每日限制），或一台可替代它的已越狱 PS5。",
   "Closed right now": "当前已关闭",
   "Open right now": "当前开放",
   "Not known: the GarlicSaves statistics did not answer.": "未知：GarlicSaves 统计没有响应。",
@@ -1230,6 +1231,8 @@
   "Open right now (checked at {0})": "当前开放（{0} 检查）",
   "Full right now, {0} jobs waiting (checked at {1})": "当前已满，{0} 个任务在等待（{1} 检查）",
   "Full right now, {0} jobs waiting": "当前已满，{0} 个任务在等待",
+  "Full right now, {0} jobs waiting; it reopens in about {1} min (checked at {2})": "当前已满，{0} 个任务在等待；约 {1} 分钟后重新开放（{2} 检查）",
+  "Full right now, {0} jobs waiting; it reopens in about {1} min": "当前已满，{0} 个任务在等待；约 {1} 分钟后重新开放",
   "Could not test the PS5: {0}": "无法测试 PS5：{0}",
   "The GarlicSaves free queue is closed.": "GarlicSaves 免费队列已关闭。",
   "The GarlicSaves free queue is open again.": "GarlicSaves 免费队列已重新开放。",
@@ -1245,8 +1248,8 @@
   "$5 for 30 days": "30 天 5 美元",
   "Unlimited successful jobs for 30 days, as a subscription or once": "30 天内成功任务不限次数，可订阅或一次性购买",
   "A single-use pack ends after 20 successful jobs. Get another one on GarlicSaves when it runs out.": "一次性套餐在 20 个成功任务后结束。用完后请在 GarlicSaves 再购买。",
-  "This account has no priority. While the free queue is closed, its GarlicSaves jobs cannot run.": "此账户没有优先权。免费队列关闭期间，其 GarlicSaves 任务无法运行。",
+  "This account has no priority: its GarlicSaves jobs use the free queue (50 a day per user), and wait while it is full or closed.": "此账户没有优先权：它的 GarlicSaves 任务使用免费队列（每位用户每天 50 个），队列已满或关闭时会等待。",
   "Single use (20 jobs)": "一次性（20 个任务）",
-  "GarlicSaves priority: a single-use pack of 20 jobs or unlimited jobs for 30 days. While the free queue is closed, it is the only way to use GarlicSaves. See whether your account has it, then get, renew, manage or cancel it without leaving the app.": "GarlicSaves 优先权：一次性 20 个任务的套餐，或 30 天内任务不限量。免费队列关闭期间，这是使用 GarlicSaves 的唯一方式。查看你的账户是否已有，然后无需离开应用即可购买、续订、管理或取消。"
+  "GarlicSaves priority: a single-use pack of 20 jobs or unlimited jobs for 30 days. Priority jobs skip the free queue and its limit of 50 jobs a day, even when it is full or closed. See whether your account has it, then get, renew, manage or cancel it without leaving the app.": "GarlicSaves 优先权：20 个任务的一次性套餐，或 30 天内任务不限量。优先任务不走免费队列，也不受每天 50 个任务的限制，即使队列已满或关闭也能进行。查看你的账户是否拥有，然后无需离开应用即可获取、续订、管理或取消。"
 });
 })(typeof module === 'object' && module.exports ? require('../i18n.js') : globalThis.GarlicI18n);

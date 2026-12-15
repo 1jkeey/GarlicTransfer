@@ -72,6 +72,70 @@ object Ddp {
     }
 
     /**
+     * Sends one unicast SRCH to each of [hosts] from a single socket and collects the answers.
+     * Finds a PS5 where broadcasts do not reach it: a phone VM behind NAT (Anderium, Waydroid…),
+     * a router that drops broadcasts, or a PS5 found before at a known address.
+     */
+    fun discoverHosts(
+        hosts: List<String>,
+        timeoutMs: Int = 3000,
+        port: Int = DEFAULT_PORT,
+    ): List<DiscoveredConsole> {
+        if (hosts.isEmpty()) return emptyList()
+        val probe = SRCH.toByteArray(Charsets.US_ASCII)
+        val consoles = LinkedHashMap<String, DiscoveredConsole>()
+        DatagramSocket(null).use { socket ->
+            socket.soTimeout = POLL_INTERVAL_MS
+            socket.bind(InetSocketAddress(0))
+            val receive = {
+                while (true) {
+                    val packet = DatagramPacket(ByteArray(RECEIVE_BUFFER_SIZE), RECEIVE_BUFFER_SIZE)
+                    try {
+                        socket.receive(packet)
+                    } catch (timeout: SocketTimeoutException) {
+                        break
+                    }
+                    val text = String(packet.data, 0, packet.length, Charsets.UTF_8)
+                    val host = packet.address?.hostAddress ?: continue
+                    if (text.startsWith("HTTP/1.1")) consoles[host] = parseConsole(text, host)
+                }
+            }
+            for ((index, host) in hosts.withIndex()) {
+                runCatching { socket.send(DatagramPacket(probe, probe.size, InetAddress.getByName(host), port)) }
+                // A short pause every 64 probes keeps the Wi-Fi queue and NAT tables happy.
+                if (index % 64 == 63) Thread.sleep(15)
+            }
+            val deadline = System.nanoTime() + timeoutMs.toLong() * 1_000_000L
+            while (System.nanoTime() < deadline) receive()
+        }
+        return consoles.values.toList()
+    }
+
+    /**
+     * Unicast targets for [discoverHosts]: the /24 of each local IPv4 address and, when the
+     * device sits behind a VM or emulator NAT (10.0.2.x, 192.168.232.x, 192.168.240.x), the
+     * home subnets routers use most, since the PS5 is on the real network beyond the NAT.
+     */
+    fun sweepTargets(localAddresses: List<String>): List<String> {
+        val prefixes = LinkedHashSet<String>()
+        var behindNat = localAddresses.isEmpty()
+        for (address in localAddresses) {
+            val parts = address.split('.')
+            if (parts.size != 4 || parts.any { it.toIntOrNull() == null }) continue
+            val prefix = parts.take(3).joinToString(".")
+            if (prefix in VM_NAT_PREFIXES) behindNat = true else prefixes.add(prefix)
+        }
+        if (behindNat) prefixes.addAll(HOME_PREFIXES)
+        return prefixes.flatMap { prefix -> (1..254).map { "$prefix.$it" } }
+    }
+
+    private val VM_NAT_PREFIXES = setOf("10.0.2", "10.0.3", "192.168.232", "192.168.240", "192.168.250")
+    private val HOME_PREFIXES = listOf(
+        "192.168.1", "192.168.0", "192.168.2", "192.168.8", "192.168.10", "192.168.31", "192.168.50",
+        "192.168.68", "192.168.86", "192.168.100", "192.168.178", "10.0.0", "10.0.1", "10.1.1",
+    )
+
+    /**
      * SRCH (+ LAUNCH4 unless [skipLaunch]) against one host; returns the raw discovery response.
      * A LAUNCH4 timeout is tolerated (the existing Data Transfer listener is reused).
      */

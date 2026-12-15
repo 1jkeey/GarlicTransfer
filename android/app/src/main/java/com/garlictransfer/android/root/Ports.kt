@@ -42,18 +42,58 @@ object Ports {
     }
 }
 
+/** Root as the app sees it: no su at all, su present but not granted to the app yet, or granted. */
+enum class RootState { NONE, NOT_GRANTED, GRANTED }
+
 object RootHelper {
-    fun isRootAvailable(): Boolean = runCatching { Shell.isAppGrantedRoot() == true }.getOrDefault(false)
+    // Where Magisk, KernelSU, APatch and older SuperSU put su (or its marker).
+    private val SU_PATHS = listOf(
+        "/system/bin/su", "/system/xbin/su", "/sbin/su", "/su/bin/su", "/system/sbin/su",
+        "/vendor/bin/su", "/debug_ramdisk/su", "/data/adb/magisk", "/data/adb/ksu", "/data/adb/ap",
+    )
+
+    /** True when a su binary can be seen (the app may not have been granted root yet). */
+    fun suPresent(): Boolean {
+        if (SU_PATHS.any { runCatching { File(it).exists() }.getOrDefault(false) }) return true
+        val path = System.getenv("PATH") ?: return false
+        return path.split(':').any { dir -> runCatching { File(dir, "su").exists() }.getOrDefault(false) }
+    }
+
+    /** What is known without asking: never shows a root prompt. */
+    fun state(): RootState = when {
+        runCatching { Shell.isAppGrantedRoot() == true }.getOrDefault(false) -> RootState.GRANTED
+        suPresent() -> RootState.NOT_GRANTED
+        else -> RootState.NONE
+    }
 
     /**
-     * Lowers the unprivileged-port floor to 1004 via a root shell so the upload
-     * server can bind TCP 1004/1005 and UDP 1006. Resets on reboot.
+     * Asks su for a root shell. Magisk, KernelSU or APatch show their "Allow?" prompt the
+     * first time. Blocking: call it off the main thread. A shell refused earlier is closed
+     * first, so a new tap asks again instead of reusing the refusal.
      */
-    fun allowLowPorts(): Boolean = runCatching {
-        Shell.cmd("sysctl -w net.ipv4.ip_unprivileged_port_start=${Ports.COMMAND_PORT}").exec().isSuccess
+    fun requestRoot(): Boolean = runCatching {
+        Shell.getCachedShell()?.let { if (!it.isRoot) it.close() }
+        Shell.getShell().isRoot
     }.getOrDefault(false)
 
-    fun restoreDefaultPortFloor(): Boolean = runCatching {
-        Shell.cmd("sysctl -w net.ipv4.ip_unprivileged_port_start=1024").exec().isSuccess
+    fun isRootAvailable(): Boolean = requestRoot()
+
+    /**
+     * Lowers the unprivileged-port floor to 1004 via a root shell so the upload server can
+     * bind TCP 1004/1005 and UDP 1006. Some ROMs have no sysctl binary: the value is then
+     * written to /proc directly. The floor is read back to be sure. Resets on reboot.
+     */
+    fun allowLowPorts(): Boolean = setPortFloor(Ports.COMMAND_PORT)
+
+    fun restoreDefaultPortFloor(): Boolean = setPortFloor(1024)
+
+    private const val PORT_FLOOR = "/proc/sys/net/ipv4/ip_unprivileged_port_start"
+
+    private fun setPortFloor(value: Int): Boolean = runCatching {
+        Shell.cmd(
+            "sysctl -w net.ipv4.ip_unprivileged_port_start=$value 2>/dev/null || echo $value > $PORT_FLOOR",
+        ).exec()
+        val now = Shell.cmd("cat $PORT_FLOOR").exec().out.firstOrNull()?.trim()?.toIntOrNull()
+        now == value
     }.getOrDefault(false)
 }

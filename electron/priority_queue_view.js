@@ -110,7 +110,7 @@
       parts.push(badge(t('Status unavailable'), 'warn'), el(document, 'p', 'card-hint', errorText(t, status.error)));
     } else if (state === 'none') {
       parts.push(badge(t('Not taken'), 'muted'),
-        el(document, 'p', 'card-hint', t('This account has no priority. While the free queue is closed, its GarlicSaves jobs cannot run.')),
+        el(document, 'p', 'card-hint', t('This account has no priority: its GarlicSaves jobs use the free queue (50 a day per user), and wait while it is full or closed.')),
         offer(document, t), benefits(document, t, true));
     } else {
       const active = state === 'active';

@@ -117,3 +117,29 @@ test('remote oracle says plainly when GarlicSaves has closed its free queue', as
   await new Promise(resolve => socket.once('close', resolve));
   assert.match(logs.join('\n'), /\[oracle\] GarlicSaves has closed its free queue until further notice\. Transfers need a Priority Queue subscription or a jailbroken PS5/);
 });
+// 15/12/2026: the free queue is back with 50 jobs a day per user.
+test('remote oracle stops at once when the free jobs of the day are used', async t => {
+  const server = http.createServer((request, response) => {
+    request.resume();
+    request.on('end', () => {
+      response.statusCode = 429;
+      response.setHeader('Content-Type', 'application/json');
+      response.end(JSON.stringify({ error: 'Daily limit reached: 50 jobs per day.' }));
+    });
+  });
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  const logs = [];
+  const relay = await startRemoteOracle({
+    serverUrl: `http://127.0.0.1:${server.address().port}`, workerKey: 'worker-key', onLog: message => logs.push(message),
+  });
+  t.after(() => {
+    stopRemoteOracle(relay);
+    server.closeAllConnections();
+    server.close();
+  });
+  const socket = net.createConnection({ host: '127.0.0.1', port: relay.port });
+  socket.on('error', () => {});
+  socket.write(Buffer.alloc(32, 7));
+  await new Promise(resolve => socket.once('close', resolve));
+  assert.match(logs.join('\n'), /\[oracle\] You have used your free GarlicSaves jobs for today \(50 a day per user\)/);
+});

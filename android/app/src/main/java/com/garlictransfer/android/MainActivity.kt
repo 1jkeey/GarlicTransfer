@@ -10,8 +10,16 @@ import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.LaunchedEffect
 import com.garlictransfer.android.ui.GarlicApp
+import com.topjohnwu.superuser.Shell
 
 class MainActivity : ComponentActivity() {
+    companion object {
+        init {
+            // 30 s to answer the Magisk / KernelSU / APatch prompt (libsu's default is 20 s).
+            Shell.setDefaultBuilder(Shell.Builder.create().setTimeout(30))
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         // targetSdk 35 draws behind the system
         // bars on Android 15; the same on older versions, and the Scaffold

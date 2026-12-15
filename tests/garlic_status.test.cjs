@@ -15,7 +15,7 @@ test('the load rule matches the iOS port', () => {
   assert.equal(level(1, 4), 'ok');
   assert.equal(level(2, 4), 'busy');
   const parsed = parseStats(sample(3, 12), NOW);
-  assert.deepEqual({ ...parsed, updated: undefined, details: undefined }, { queued: 3, workersOnline: 12, onlineNow: 40, freeQueued: null, freeRunning: null, freeQueueClosed: null, priorityQueued: null, priorityRunning: null, successRate: '97.5%', updated: undefined, fresh: true, level: 'ok', details: undefined });
+  assert.deepEqual({ ...parsed, updated: undefined, details: undefined }, { queued: 3, workersOnline: 12, onlineNow: 40, freeQueued: null, freeRunning: null, freeQueueClosed: null, freeQueueCooldown: false, freeQueueReopenIn: 0, priorityQueued: null, priorityRunning: null, successRate: '97.5%', updated: undefined, fresh: true, level: 'ok', details: undefined });
   assert.deepEqual(parsed.details.totals, { done: 10, failed: 1, total: 11, perMinute: 2, rate: '97.5%', keysPerMinute: null, savesPerMinute: null });
   assert.equal(parseStats({ ...sample(3, 12), timestamp: NOW / 1000 - 3600 }, NOW).fresh, false);
   assert.throws(() => parseStats({ queued: -1, workers_online: 2 }, NOW), /does not understand/);
@@ -232,6 +232,10 @@ test('both GarlicSaves queues and the requests per minute are read, counts in st
   assert.deepEqual(status.details.totals, { done: 1919472, failed: 58831, total: 1984595, perMinute: 53.1, rate: '97%', keysPerMinute: 64.6, savesPerMinute: 66.3 });
   const old = parseStats({ queued: 2, workers_online: 1 }, NOW);
   assert.deepEqual([old.freeQueued, old.freeQueueClosed, old.priorityQueued], [null, null, null], 'an older server still works');
+  // 15/12/2026: a full free queue closes for a cooldown and says when it reopens.
+  const cooldown = parseStats({ ...LIVE, free_queue_cooldown: true, free_queue_reopen_in: 540 }, NOW);
+  assert.deepEqual([cooldown.freeQueueCooldown, cooldown.freeQueueReopenIn], [true, 540]);
+  assert.deepEqual([old.freeQueueCooldown, old.freeQueueReopenIn], [false, 0]);
 });
 
 test('without the Priority Queue the panel shows the free queue, closed or over the limit in red', () => {
