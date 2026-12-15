@@ -70,7 +70,7 @@
     <string name="library_exported">Exported to the chosen folder.</string>
 
     <string name="upload_banner">No root found on this device. Uploading needs root because Android blocks ports below 1024. Downloading saves works without root.</string>
-    <string name="upload_banner_root_found">Root found, but this app does not have it yet. Tap Grant root, then allow GarlicTransfer Enhanced in Magisk (or KernelSU / APatch).</string>
+    <string name="upload_banner_root_found">Root found, but this app does not have it yet. Tap Grant root, then allow GarlicTransfer in Magisk (or KernelSU / APatch).</string>
     <string name="upload_banner_root_granted">Root granted: the app opens ports 1004–1006 when the upload starts, and closes them after.</string>
     <string name="root_grant">Grant root</string>
     <string name="root_requesting">Waiting for the root prompt…</string>
@@ -97,7 +97,7 @@
     <string name="root_dialog_continue">Continue with root</string>
     <string name="root_dialog_try">Try without root</string>
     <string name="root_dialog_dont_show">Don\'t show again</string>
-    <string name="root_not_available">Root was refused or not answered. Open Magisk (or KernelSU / APatch) → Superuser, allow GarlicTransfer Enhanced, then tap Grant root again.</string>
+    <string name="root_not_available">Root was refused or not answered. Open Magisk (or KernelSU / APatch) → Superuser, allow GarlicTransfer, then tap Grant root again.</string>
     <string name="root_open_failed">Root is granted, but the ports could not be opened: this kernel has no ip_unprivileged_port_start setting.</string>
     <string name="cancel">Cancel</string>
 
@@ -135,7 +135,7 @@
     <string name="log_copy">Copy log</string>
     <string name="help_open">How it works</string>
     <string name="help_discover_link">New here? Read how it works</string>
-    <string name="help_title">How to use GarlicTransfer Enhanced</string>
+    <string name="help_title">How to use GarlicTransfer</string>
     <string name="help_intro">Copy saves between your PS5 and this phone, without jailbreaking the PS5. The first time, follow the steps in order.</string>
     <string name="help_need_title">What you need</string>
     <string name="help_need_body">• This phone and the PS5 on the same Wi-Fi.\n• The PS5 on its home screen, with its user signed in to PSN.\n• A GarlicSaves key: Settings → Connect GarlicSaves. GarlicSaves makes the keys of each transfer: 50 free jobs a day per user, or unlimited with the Priority Queue.\n• Root, only to upload saves to the PS5. Downloading saves works without root.</string>
@@ -144,9 +144,9 @@
     <string name="help_browse_title">Download saves</string>
     <string name="help_browse_body">① Type the PSN account ID of the PS5 user whose saves you want.\n② Tap Browse saves.\n③ When the app asks, press the PS5 power button briefly, once, until it beeps.\n④ Tick the saves, then tap Download selected.</string>
     <string name="help_library_title">Your saves</string>
-    <string name="help_library_body">① Downloaded saves are in Library, by PS5.\n② Back up to a ZIP before you uninstall the app: Android deletes its files with it.</string>
+    <string name="help_library_body">① Downloaded saves are in Library, by PS5.\n② Uninstalling the app deletes them: copy them to a PC first if you want to keep them.</string>
     <string name="help_upload_title">Upload a save to the PS5 (root)</string>
-    <string name="help_upload_body">① Tap Grant root, then allow GarlicTransfer Enhanced in Magisk (or KernelSU / APatch).\n② Choose the PS5 user and the saves.\n③ Tap Start transfer.\n④ On the PS5: Settings → System → System Software → Data Transfer → Continue → GarlicTransfer.</string>
+    <string name="help_upload_body">① Tap Grant root, then allow GarlicTransfer in Magisk (or KernelSU / APatch).\n② Choose the PS5 user and the saves.\n③ Tap Start transfer.\n④ On the PS5: Settings → System → System Software → Data Transfer → Continue → GarlicTransfer.</string>
     <string name="help_trouble_title">Something is wrong?</string>
-    <string name="help_trouble_body">• Stuck on “Waking … for Data Transfer”, then “Retrying”: GarlicSaves is busy, or your free jobs for today are used. Wait, or take the Priority Queue (Settings).\n• The PS5 is not found: same Wi-Fi? In a phone VM (Anderium, Waydroid…), type the PS5 IP address.\n• “Port blocked” even with root: tap Grant root on Upload and allow the app in Magisk.\n• Result 0x6: the PS5 user is not signed in to PSN.\n• Asking for help: tick Technical details above the log, then Copy log.</string>
+    <string name="help_trouble_body">• Stuck on “Waking … for Data Transfer”, then “Retrying”: GarlicSaves is busy, or your free jobs for today are used. Wait, or take the Priority Queue on garlicsaves.com.\n• The PS5 is not found: same Wi-Fi? In a phone VM (Anderium, Waydroid…), type the PS5 IP address.\n• “Port blocked” even with root: tap Grant root on Upload and allow the app in Magisk.\n• Result 0x6: the PS5 user is not signed in to PSN.\n• Asking for help: tick Technical details above the log, then Copy log.</string>
 </resources>
