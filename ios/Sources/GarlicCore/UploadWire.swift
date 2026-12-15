@@ -2,7 +2,7 @@ import Foundation
 
 /// Source-server file records, matching the upstream GarlicTransfer GFP5 layout.
 public enum UploadWire {
-    public static let maxImageSize=80*1024*1024
+    public static let maxImageSize=Int(ConsoleTransferLimits.maxEntryBytes)
 
     public static func supportsImageSize(_ size:UInt64)->Bool {
         size>0 && size<=UInt64(maxImageSize)

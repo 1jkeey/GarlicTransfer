@@ -1,6 +1,26 @@
 import XCTest
 @testable import GarlicCore
 final class DownloadWireTests:XCTestCase {
+    func testNativeConsoleTransferCeiling() {
+        let mib: UInt64 = 1024 * 1024
+        XCTAssertTrue(ConsoleTransferLimits.supportsEntry(Int64(800 * mib)))
+        XCTAssertTrue(ConsoleTransferLimits.supportsEntry(Int64(ConsoleTransferLimits.maxEntryBytes)))
+        XCTAssertFalse(ConsoleTransferLimits.supportsEntry(Int64(ConsoleTransferLimits.maxEntryBytes + 1)))
+        XCTAssertFalse(ConsoleTransferLimits.supportsEntry(0))
+        XCTAssertFalse(ConsoleTransferLimits.supportsEntry(-1))
+        XCTAssertFalse(ConsoleTransferLimits.supportsEntry(Int64.max))
+        XCTAssertEqual(ConsoleTransferLimits.maxEntryBytes, UInt64(WorkerClient.maxRemoteInput))
+        XCTAssertTrue(ConsoleTransferLimits.fitsAggregate(total: 800 * mib, adding: 224 * mib))
+        XCTAssertFalse(ConsoleTransferLimits.fitsAggregate(total: 800 * mib, adding: 225 * mib))
+        XCTAssertFalse(ConsoleTransferLimits.fitsAggregate(total: .max, adding: 1))
+        // Native upload and download share the allocation ceiling.
+        XCTAssertEqual(UInt64(UploadWire.maxImageSize), ConsoleTransferLimits.maxEntryBytes)
+        XCTAssertTrue(UploadWire.supportsImageSize(800 * mib))
+        XCTAssertTrue(UploadWire.supportsImageSize(ConsoleTransferLimits.maxEntryBytes))
+        XCTAssertFalse(UploadWire.supportsImageSize(ConsoleTransferLimits.maxEntryBytes + 1))
+        XCTAssertFalse(UploadWire.supportsImageSize(0))
+        XCTAssertFalse(UploadWire.supportsImageSize(.max))
+    }
     func testPowerBody() throws {
         let body=try DownloadWire.powerBody(approval:Data(repeating:42,count:32),hostID:"010203040506",firmware:"14230000",hardware:3)
         XCTAssertEqual(body.count,88)

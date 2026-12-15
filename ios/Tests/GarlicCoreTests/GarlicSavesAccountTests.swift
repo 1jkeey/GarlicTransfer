@@ -36,10 +36,55 @@ final class GarlicSavesAccountTests:XCTestCase {
         let malformed=try decode(#"{"username":"bad","supporter":true,"supporter_until":"bad"}"#)
         XCTAssertFalse(malformed.activePriority(at:now))
     }
+    func testSingleUsePriorityRequiresServerEntitlement()throws {
+        let active=try decode(#"{"username":"single","supporter":true,"supporter_until":null,"subscription_type":"single_use"}"#)
+        XCTAssertTrue(active.activePriority())
+        XCTAssertTrue(active.isSingleUse)
+        XCTAssertEqual(active.membership()?.plan,.singleUse)
+        XCTAssertFalse(active.allowsParallelSaveJobs())
+        XCTAssertNil(active.membership()?.daysRemaining(at:Date()))
+        let exhausted=try decode(#"{"username":"single","supporter":false,"subscription_type":"single_use"}"#)
+        XCTAssertFalse(exhausted.activePriority())
+        XCTAssertFalse(exhausted.allowsParallelSaveJobs())
+        XCTAssertNil(exhausted.membership())
+        let thirty=try decode(#"{"username":"paid","supporter":true,"subscription_type":"one_time"}"#)
+        XCTAssertTrue(thirty.allowsParallelSaveJobs())
+    }
+    func testSingleUseAllowanceUsesServerCounts()throws {
+        let account=try decode(#"{"username":"single","supporter":true,"limits":{"single_use_job_limit":20,"single_use_jobs_used":17,"single_use_jobs_remaining":3}}"#)
+        let allowance=try XCTUnwrap(account.singleUseAllowance)
+        XCTAssertTrue(account.isSingleUse)
+        XCTAssertEqual(allowance.limit,20)
+        XCTAssertEqual(allowance.used,17)
+        XCTAssertEqual(allowance.remaining,3)
+        XCTAssertEqual(allowance.remainingFraction,0.15,accuracy:0.001)
+        XCTAssertTrue(allowance.runningLow)
+        XCTAssertEqual(account.membership()?.jobAllowance,allowance)
+        XCTAssertFalse(account.allowsParallelSaveJobs())
+    }
+    func testExhaustedAllowanceRemainsVisible()throws {
+        for supporter in ["true","false"] {
+            let account=try decode("{\"username\":\"single\",\"supporter\":"+supporter+",\"limits\":{\"single_use_job_limit\":20,\"single_use_jobs_used\":20,\"single_use_jobs_remaining\":0}}")
+            XCTAssertFalse(account.activePriority())
+            XCTAssertTrue(try XCTUnwrap(account.membership()?.jobAllowance).exhausted)
+        }
+    }
+    func testInvalidOrUnavailableAllowanceNeverFabricatesCounts()throws {
+        for limits in ["null","{}",#""bad""#,#"{"single_use_job_limit":20,"single_use_jobs_used":17,"single_use_jobs_remaining":9}"#,#"{"single_use_job_limit":0,"single_use_jobs_used":0,"single_use_jobs_remaining":0}"#] {
+            let account=try decode("{\"username\":\"single\",\"supporter\":true,\"subscription_type\":\"single_use\",\"limits\":"+limits+"}")
+            XCTAssertTrue(account.activePriority())
+            XCTAssertNil(account.singleUseAllowance)
+        }
+        let monthly=try decode(#"{"username":"paid","supporter":true,"subscription_type":"monthly","limits":{"single_use_job_limit":20,"single_use_jobs_used":20,"single_use_jobs_remaining":0}}"#)
+        XCTAssertTrue(monthly.activePriority())
+        XCTAssertNil(monthly.membership()?.jobAllowance)
+        XCTAssertFalse(SingleUseJobAllowance(limit:20,used:16,remaining:4)!.runningLow)
+    }
     func testAuthorizationRequiresLiveVerification() {
         typealias State = GarlicSavesAuthorizationState
         XCTAssertEqual(State.resolve(hasCredentials:false,checking:false,verified:false,rejected:false,unavailable:false),.missing)
-        XCTAssertEqual(State.resolve(hasCredentials:true,checking:false,verified:false,rejected:false,unavailable:false),.checking)
+        XCTAssertEqual(State.resolve(hasCredentials:true,checking:false,verified:false,rejected:false,unavailable:false),.unavailable)
+        XCTAssertEqual(State.resolve(hasCredentials:true,checking:true,verified:false,rejected:false,unavailable:false),.checking)
         XCTAssertEqual(State.resolve(hasCredentials:true,checking:true,verified:true,rejected:false,unavailable:false),.checking)
         XCTAssertEqual(State.resolve(hasCredentials:true,checking:false,verified:true,rejected:false,unavailable:false),.verified)
         XCTAssertEqual(State.resolve(hasCredentials:true,checking:false,verified:false,rejected:true,unavailable:true),.rejected)

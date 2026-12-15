@@ -15,10 +15,10 @@ public enum ConsoleAccountIdentity {
         return String(format:"%08x",value)
     }
     public static func canonical(uuid:String?,numeric:String?) -> String? {
-        if let uuid, AccountID.valid(uuid), uuid != "0000000000000000" {
+        if let uuid=uuid?.trimmingCharacters(in:.whitespacesAndNewlines), AccountID.valid(uuid), uuid != "0000000000000000" {
             return uuid.lowercased()
         }
-        guard let numeric else {return nil}
+        guard let numeric=numeric?.trimmingCharacters(in:.whitespacesAndNewlines) else {return nil}
         let value:UInt64
         if let signed=Int64(numeric) {value=UInt64(bitPattern:signed)}
         else if let unsigned=UInt64(numeric) {value=unsigned}
@@ -47,9 +47,15 @@ public enum ConsoleAccountIdentity {
         guard AccountID.valid(expected),expected != "0000000000000000" else{throw WorkerError.invalid("Invalid target account.")}
         guard rows.count<=4096 else{throw WorkerError.invalid("Unsupported PS5 account catalogue.")}
         let matching=rows.filter{matchesWorkerID(expected,uuid:$0.uuid,numeric:$0.numeric)}
-        guard let row=matching.first else{throw WorkerError.invalid("Target account not found on paired PS5. Refresh metadata or encrypt/resign for the correct PSN account.")}
-        guard matching.count==1,let text=row.userID,let uid=UInt32(text),let name=row.name,!name.isEmpty,name.utf8.count<=512 else{throw WorkerError.invalid("Ambiguous or invalid target PS5 user.")}
-        return (String(format:"%08x",uid),name)
+        guard let row=matching.first else{
+            // Diagnose reversed input without ever accepting it as a match.
+            if let reversed=AccountID.reversed(expected),rows.contains(where:{matchesWorkerID(reversed,uuid:$0.uuid,numeric:$0.numeric)}) {
+                throw WorkerError.invalid("Account format mismatch. Use the Account ID shown by the destination PS5 and resign or encrypt again.")
+            }
+            throw WorkerError.invalid("Account not found on PS5. Refresh PS5 accounts. If it is still missing, resign or encrypt for the Account ID shown by that PS5.")
+        }
+        guard matching.count==1,let text=row.userID,let uid=localUserID(text),let name=row.name?.trimmingCharacters(in:.whitespacesAndNewlines),!name.isEmpty,name.utf8.count<=512 else{throw WorkerError.invalid("Ambiguous or invalid target PS5 user.")}
+        return (uid,name)
     }
 }
 

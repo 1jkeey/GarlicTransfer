@@ -847,7 +847,7 @@
 "Save server key" = "保存服务器密钥";
 "Cancel editing" = "取消编辑";
 "Edit server key" = "编辑服务器密钥";
-"Finish queued jobs before switching servers or keys." = "切换服务器或密钥前请完成队列任务。";
+"Finish active work or resolve unfinished submitted jobs before switching servers or keys." = "切换服务器或密钥前，请完成正在进行的操作或处理尚未完成的已提交任务。";
 "Refresh" = "刷新";
 "Retry" = "重试";
 "Check your connection and try again." = "检查连接后重试。";
@@ -1420,8 +1420,7 @@
 "Confirm on your PS5 that the worker has stopped. The app also checks that the emergency stop port refuses connections before clearing the session. This does not stop the worker." = "请在 PS5 上确认工作器已停止。清除会话前，应用还会检查紧急停止端口是否拒绝连接。此操作不会停止工作器。";
 
 "App Icon" = "应用图标";
-"Angel Garlic" = "天使大蒜";
-"Classic Garlic" = "经典大蒜";
+"Garlic" = "大蒜";
 "Default icon" = "默认图标";
 "Icon switching is unavailable for this installation." = "此安装不支持切换图标。";
 "Unable to change app icon" = "无法更改应用图标";
@@ -1497,7 +1496,7 @@
 
 "Free queue count unavailable" = "无法获取免费队列数量";
 
-"Free queue is full (250 jobs). Wait until the queue drops below 250 or use Priority. Your saves are kept." = "免费队列已满（250 个任务）。请等待队列降至 250 以下或使用 Priority。你的存档将保留。";
+"Free queue is full (200 jobs). Wait until the queue drops below 200 or use Priority. Your saves are kept." = "免费队列已满（200 个任务）。请等待队列降至 200 以下或使用 Priority。你的存档将保留。";
 
 "Checking queue…" = "正在检查队列…";
 
@@ -1587,9 +1586,231 @@
 "Previous publication must be reconciled in GitHub Actions." = "必须在 GitHub Actions 中核对上一次发布。";
 "Public release verified." = "已验证公开版本。";
 "Check publication result" = "检查发布结果";
-"Enter PUBLISH followed by the exact SHA-256. The owner must enable live promotion and the prepared source must be on main." = "输入 PUBLISH，后接确切的 SHA-256。所有者必须启用正式发布，且准备好的源代码必须位于 main 中。";
+"Enter PUBLISH followed by the exact SHA-256. The owner must enable live promotion. Prepared source is synchronized to main during publication." = "输入 PUBLISH，后接确切的 SHA-256。所有者必须启用正式发布。发布时，准备好的源代码会同步到 main。";
 "Publication confirmation" = "发布确认";
 "Publish this exact IPA?" = "发布此确切的 IPA？";
 "This requests a public release only if every server-side gate passes." = "只有通过服务器端所有发布条件，才会请求公开发布。";
 "Developer" = "开发者";
 "Checking developer builds…" = "正在检查开发版本…";
+
+"Personal Jailbreak Helper - Experimental" = "个人越狱助手 - 实验性";
+
+"Personal Jailbreak Helper" = "个人越狱助手";
+
+"Personal Jailbreak Helper selected" = "已选择个人越狱助手";
+"Local worker diagnostics" = "本地工作器诊断";
+
+// Hosted server and Oracle settings
+"Hosted server" = "托管服务器";
+"Server settings" = "服务器设置";
+"Reauthorize GarlicSaves" = "重新授权 GarlicSaves";
+"Reauthorize server" = "重新授权服务器";
+"Server dashboard" = "服务器控制面板";
+"Not configured" = "未配置";
+"Select your jailbroken PS5 and start the local helper before enabling local processing." = "启用本地处理前，请选择已越狱的 PS5 并启动本地助手。";
+"Decrypt, encrypt and resign using your JB PS5. When off, saves use the selected hosted server." = "使用已越狱的 PS5 解密、加密和重新签名。关闭后，存档使用所选托管服务器。";
+"Use your JB PS5 for pairing and transfer keys. When off, transfers use the selected hosted server." = "使用已越狱的 PS5 获取配对和传输密钥。关闭后，传输使用所选托管服务器。";
+"Switch to hosted server?" = "切换到托管服务器？";
+"Interrupted local saves will return to the pending queue. Original files and completed results are kept. Nothing is uploaded until you manually start the queue with the selected server." = "中断的本地存档将返回待处理队列。原始文件和已完成的结果将保留。在您使用所选服务器手动启动队列之前，不会上传任何内容。";
+"Use the official GarlicSaves server or a compatible HTTPS server you trust. Enter the server root URL, not the registration page." = "使用官方 GarlicSaves 服务器或您信任的兼容 HTTPS 服务器。请输入服务器根 URL，而不是注册页面。";
+"Server saved." = "服务器已保存。";
+"Advanced server key" = "高级服务器密钥";
+"Hide server key" = "隐藏服务器密钥";
+"Show server key" = "显示服务器密钥";
+"Manual server key saved. Not yet verified by the server." = "手动服务器密钥已保存，尚未通过服务器验证。";
+"Only use a server you trust with your save files. Each server has separate authorization. Your existing key is not sent to another server." = "请仅使用您信任的存档服务器。每个服务器的授权相互独立。现有密钥不会发送到其他服务器。";
+"Hosted saves are submitted individually on custom servers." = "使用自定义服务器时，托管存档将逐个提交。";
+"Enter a valid HTTPS server root URL." = "请输入有效的 HTTPS 服务器根 URL。";
+"Finish the current transfer review before changing the transfer Oracle." = "更改传输 Oracle 前，请完成当前的传输确认。";
+"Authorize this installation on the selected server." = "请在所选服务器上授权此安装。";
+"Server changed." = "服务器已更改。";
+"Finish or resolve queued jobs before changing the server." = "更改服务器前，请完成或解决队列中的任务。";
+"Finish or resolve queued jobs before changing the server key." = "更改服务器密钥前，请完成或解决队列中的任务。";
+"Enter a valid nonempty server key." = "请输入有效且非空的服务器密钥。";
+"Active work is running. Wait for it to finish or cancel it in Activity." = "任务正在运行。请等待完成或在活动页面取消。";
+"Console discovery is running. Try again when it finishes." = "正在搜索主机。请在搜索结束后重试。";
+"Finish active transfers before changing the transfer Oracle." = "更改传输 Oracle 前，请完成正在进行的传输。";
+
+// Hosted server queue recovery
+"Finish the current transfer review before changing servers." = "切换服务器前，请完成当前传输确认。";
+"Finish or cancel authorization before changing servers." = "切换服务器前，请完成或取消授权。";
+"Authorization cleanup is pending. Check Diagnostics before switching." = "授权清理尚未完成。切换前请检查诊断页面。";
+"Confirmed failed jobs can be requeued without submitting them." = "已确认失败的任务可以重新加入队列，无需提交。";
+"Resolve the unfinished jobs listed below on the current server before switching." = "切换前，请在当前服务器上处理以下未完成的任务。";
+"Requeue failed saves" = "重新排队失败的存档";
+"Requeue failed saves?" = "重新排队失败的存档？";
+"Original files are kept. No jobs will be submitted until you manually start the queue." = "原始文件将保留。在您手动启动队列之前，不会提交任何任务。";
+
+// Custom server authorization errors
+"The selected server returned HTTP 404 for /api/v1/device/code. Ask its administrator whether device authorization is supported." = "所选服务器的 /api/v1/device/code 返回 HTTP 404。请询问管理员是否支持设备授权。";
+"The selected server returned HTTP 404 for /api/v1/device/token. Request a new code or contact its administrator." = "所选服务器的 /api/v1/device/token 返回 HTTP 404。请申请新代码或联系管理员。";
+
+"Christmas Garlic" = "圣诞大蒜";
+
+"Free queue closed" = "免费队列已关闭";
+"Free queue closed. New free jobs are paused. Your saves and accepted jobs are kept." = "免费队列已关闭。新的免费任务已暂停。你的存档和已接受的任务将保留。";
+
+"Experimental download layout" = "实验性下载布局";
+"Try a simpler save picker with a fixed download button and collapsible PSN profiles. Turn this off to return to the original layout." = "试用更简洁的存档选择界面，包含固定的下载按钮和可折叠的 PSN 资料。关闭此选项即可恢复原有布局。";
+
+
+"Using account default" = "正在使用账户默认模式";
+
+// Release verification
+"Advanced firmware settings" = "高级固件设置";
+"Advanced worker settings" = "高级工作程序设置";
+"Build number" = "构建编号";
+"Latest version unavailable" = "最新版本不可用";
+"Minimum supported version" = "最低支持版本";
+"Open iOS app settings" = "打开 iOS 应用设置";
+"Power confirmation completed" = "电源确认已完成";
+"Preview non-priority user" = "预览非优先用户界面";
+"Visual preview only." = "仅预览界面。";
+"Unknown date" = "日期未知";
+"Unable to verify the saved IPA. Download it again before sharing or opening a signer." = "无法验证已保存的 IPA。请重新下载后再分享或打开签名应用。";
+
+"Previous failed publication reconciled." = "上次失败的发布已核对。";
+
+"Previous failed publication reconciled. No release or tag exists. You may publish an approved IPA." = "上次失败的发布已核对。未发现发行版或标签。你可以发布已批准的 IPA。";
+
+"Signed preflight run ID" = "签名预检运行 ID";
+"Load signed preflight" = "加载签名预检";
+
+"Imported from Files" = "从文件导入";
+"Already-encrypted saves imported from Files. Transferred without resigning." = "从文件导入的已加密存档。传输时不会重新签名。";
+"Processed in GarlicTransfer" = "在 GarlicTransfer 中处理";
+"Saves you encrypted or resigned using GarlicTransfer." = "使用 GarlicTransfer 加密或重新签名的存档。";
+"Originals from PS5" = "PS5 原始存档";
+"Unmodified backups for restoring to their original console and account." = "未修改的备份，用于恢复到原始主机和账号。";
+"Unknown game" = "未知游戏";
+"Choose an encrypted PS5 image or ZIP. The destination title can be checked before transfer." = "选择已加密的 PS5 镜像或 ZIP 文件。传输前可检查目标游戏。";
+
+"The free queue is suspended until further notice. Priority access is required." = "免费队列暂停开放，恢复时间另行通知。仅限优先用户访问。";
+
+"Installed source" = "安装来源";
+"Standalone iOS" = "独立 iOS 版";
+"Upstream GarlicTransfer" = "上游 GarlicTransfer";
+"Unknown distribution" = "未知发行来源";
+"Standalone iOS update available" = "独立 iOS 版有可用更新";
+"Standalone iOS release available" = "独立 iOS 版可供安装";
+"Switch to the standalone iOS release to receive future updates directly." = "切换至独立 iOS 版，即可直接接收后续更新。";
+
+"Build details" = "构建详情";
+"Installed build" = "已安装构建";
+"Available build" = "可用构建";
+"Installed version" = "已安装版本";
+"Latest version" = "最新版本";
+"Available standalone version" = "可用独立版本";
+"Standalone version available" = "独立版可供安装";
+"Switch to Standalone" = "切换至独立版";
+"Download Update" = "下载更新";
+"Development build" = "开发构建";
+"Running a newer version" = "正在运行较新版本";
+"Update status unavailable" = "更新状态不可用";
+"Build numbers are independent between distributions." = "不同发行版本的构建编号独立计算。";
+"Switch to Standalone?" = "切换至独立版？";
+"Switching distributions is optional. Back up your saves and install over the existing app using a compatible signing identity." = "切换发行版本是可选的。请先备份存档，并使用兼容的签名身份覆盖安装现有应用。";
+"This is a separate distribution, not a confirmed upgrade." = "这是另一发行版本，并非已确认的升级。";
+"View standalone version" = "查看独立版";
+
+"Server key could not be verified. The existing key was kept." = "无法验证服务器密钥。已保留原密钥。";
+"$1 · Single use" = "1 美元 · 单次使用";
+"20 successful API jobs, including PPR. Failed jobs do not count toward your allowance." = "20 次成功的 API 任务（含 PPR）。失败任务不扣除额度。";
+"$5 · 30 days" = "5 美元 · 30 天";
+"Unlimited successful API jobs. Process two save jobs at once." = "成功的 API 任务不限次数。可同时处理两个存档任务。";
+"15 API jobs per minute, including PPR. Jobs count as operations, not individual saves." = "每分钟 15 次 API 任务（含 PPR）。任务按操作次数计算，而不是单个存档。";
+"Priority does not fix network, app or save errors." = "优先权限无法修复网络、应用或存档错误。";
+"Single-use priority" = "单次优先权限";
+"Check GarlicSaves for your remaining job allowance." = "请在 GarlicSaves 查看剩余任务额度。";
+"Single-use priority processes one job at a time." = "单次优先权限每次处理一个任务。";
+
+"Single use" = "单次使用";
+"30 days" = "30 天";
+
+"API jobs remaining" = "剩余 API 任务";
+"API jobs used" = "已使用 API 任务";
+"API job allowance" = "API 任务额度";
+"Job allowance used up" = "任务额度已用完";
+"Priority inactive" = "优先权限未激活";
+"Running low on API jobs" = "API 任务额度即将用完";
+"Job allowance unavailable" = "任务额度不可用";
+"Refresh allowance" = "刷新额度";
+"Your single-use allowance is exhausted. Get Priority to continue submitting priority jobs." = "单次使用额度已用完。获取优先权限后可继续提交优先任务。";
+"Only a few successful jobs remain. Renew priority before starting more work." = "剩余成功任务次数不多。开始更多任务前请续订优先权限。";
+"Jobs count as successful API operations, including PPR, not individual saves." = "额度按成功的 API 操作（含 PPR）计算，而不是单个存档。";
+
+"Single-use · 20 jobs" = "单次使用 · 20 次任务";
+"Preview the allowance in Settings and the queue status bar." = "在设置和队列状态栏中预览额度。";
+"20 successful API jobs" = "20 次成功的 API 任务";
+"Unlimited successful API jobs" = "成功的 API 任务不限次数";
+"Failed jobs do not count." = "失败任务不计入额度。";
+"2 save jobs at once" = "同时处理 2 个存档任务";
+"15 API jobs/min, including PPR. Jobs count as operations, not individual saves." = "每分钟 15 次 API 任务（含 PPR），按操作而非单个存档计数。";
+"Priority details" = "优先权限详情";
+
+"Installation" = "安装";
+
+"Resigned & encrypted saves" = "已重签名和加密的存档";
+"Original PS5 backups" = "PS5 原始备份";
+"Select saves you have already resigned or encrypted." = "选择已重签名或加密的存档。";
+"Refresh PS5 accounts" = "刷新 PS5 账户";
+"Checking destination account…" = "正在检查目标账户…";
+"Destination account verified" = "目标账户已验证";
+"Account not found on PS5. Refresh PS5 accounts. If it is still missing, resign or encrypt for the Account ID shown by that PS5." = "PS5 上未找到账户。请刷新 PS5 账户。如果仍未找到，请使用该 PS5 显示的账户 ID 重新签名或加密。";
+"Original account not recorded" = "未记录原始账户";
+"Connect to PS5" = "连接 PS5";
+"PS5 accounts refreshed. Finish and reboot your PS5 before uploading." = "PS5 账户已刷新。上传前请结束会话并重启 PS5。";
+"No saves will be downloaded. Keep your device unlocked and follow the PS5 prompts." = "不会下载存档。请保持设备解锁并按照 PS5 提示操作。";
+"No saves will be downloaded. Your selected saves are kept." = "不会下载存档。已选存档将保留。";
+"PS5 accounts" = "PS5 账户";
+"Account format mismatch. Use the Account ID shown by the destination PS5 and resign or encrypt again." = "账户格式不匹配。请使用目标 PS5 显示的账户 ID 重新签名或加密。";
+"Transfer details" = "传输详情";
+"%lld saves selected" = "已选择 %lld 个存档";
+"Ambiguous or invalid target PS5 user." = "目标 PS5 用户不明确或无效。";
+
+"Smart Import" = "智能导入";
+"Imported decrypted save" = "已导入的解密存档";
+"Resign encrypted save before uploading." = "上传前请重新签名加密存档。";
+
+"Resign all (%lld)" = "全部重新签名（%lld）";
+
+"Prepared for the target account" = "已为目标账户准备";
+"No additional resign is needed for the same account." = "同一账户无需再次签名。";
+"Decrypt encrypted saves to edit them." = "解密加密存档以进行编辑。";
+"Encrypt decrypted saves for the target account. No additional resign is needed." = "为目标账户加密已解密的存档，无需再次签名。";
+"Resign encrypted saves when changing the account. Saves already encrypted for the correct account do not need resigning." = "更换账户时请重新签名加密存档。已为正确账户加密的存档无需重新签名。";
+"Ready to upload" = "可上传";
+"Encrypt or resign for the target account, then upload. No additional resign is needed for the same account." = "为目标账户加密或重新签名后即可上传。同一账户无需再次签名。";
+"Show previous versions" = "显示旧版本";
+"Older linked versions are kept in Saves." = "关联的旧版本保留在存档中。";
+"Previous version" = "旧版本";
+"Select only one version of the same save." = "同一存档只能选择一个版本。";
+"Imported encrypted saves need resigning if the account differs or is unknown." = "如果账户不同或未知，导入的加密存档需要重新签名。";
+
+"Already encrypted or resigned for your account? Upload directly." = "已为你的账户加密或重新签名？直接上传。";
+"Previous versions" = "旧版本";
+"No original PS5 backups" = "没有原始 PS5 备份";
+"Build %lld" = "构建 %lld";
+
+"jxz4y repository" = "jxz4y 仓库";
+"earthonion repository" = "earthonion 仓库";
+
+"jxz4y repository (Recommended)" = "jxz4y 仓库（推荐）";
+
+"Recheck GitHub access" = "重新验证 GitHub 访问权限";
+"Manage your GitHub token in Settings → Updates." = "在设置 → 更新中管理 GitHub 令牌。";
+
+"Free queue open" = "免费队列已开放";
+
+"Preview monthly Priority" = "预览月度 Priority";
+"Preview one-time Priority ($5)" = "预览一次性付款 Priority（$5）";
+"Preview single-use Priority ($1)" = "预览单次使用 Priority（$1）";
+
+"Monthly Priority" = "月度 Priority";
+"One-time Priority" = "一次性付款 Priority";
+"$1 · 20 API jobs" = "$1 · 20 个 API 任务";
+"Account previews" = "账户预览";
+"Choose one preview, then return to Settings. Sample data only." = "选择一种预览，然后返回设置。仅使用示例数据。";
+"Live account API" = "实时账户 API";
+"The live API test reads the authorized account only." = "API 测试仅读取已授权的账户。";
+"Free queue" = "免费队列";

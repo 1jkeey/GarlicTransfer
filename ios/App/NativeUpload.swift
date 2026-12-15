@@ -62,10 +62,24 @@ private final class SourceRecords {
         return records
     }
     func receive(_ end:Date,idleTimeout:TimeInterval?=nil)async throws->Data {
-        let header=try await NativePairing.readAsync(fd,count:24,deadline:end,idleTimeout:idleTimeout)
+        let header:Data
+        if let idleTimeout {
+            header=try await NativePairing.readAsync(fd,count:24,deadline:end,idleTimeout:idleTimeout)
+        } else {
+            // The command channel can legitimately remain quiet while the data
+            // channel transfers images. Bound partial records, not that wait.
+            // Before payload starts, the parent approval/idle watchdog is active.
+            let first=try await NativePairing.readAsync(fd,count:1,deadline:end)
+            do {
+                header=first + (try await NativePairing.readAsync(fd,count:23,deadline:end,idleTimeout:60))
+            } catch let closed as NativePairing.SocketClosed {
+                // EOF after the first byte is not a clean record-boundary EOF.
+                throw NativePairing.SocketClosed(detail:closed.detail)
+            }
+        }
         let count=try PairingWire.recordSize(header,sequence:rx)
         let body:Data
-        do {body=try await NativePairing.readAsync(fd,count:count+16,deadline:end,idleTimeout:idleTimeout)}
+        do {body=try await NativePairing.readAsync(fd,count:count+16,deadline:end,idleTimeout:idleTimeout ?? 60)}
         catch let closed as NativePairing.SocketClosed {throw NativePairing.SocketClosed(detail:closed.detail)}
         let data=try PairingWire.openRecord(header:header,encrypted:body,key:keys.receiveKey,noncePrefix:keys.receiveNonce,sequence:rx)
         rx+=1;return data
@@ -78,7 +92,7 @@ private final class SourceRecords {
         var out=Data()
         while out.count<n {
             let chunk:Data
-            do {chunk=try await receive(end)}
+            do {chunk=try await receive(end,idleTimeout:60)}
             catch let closed as NativePairing.SocketClosed {throw NativePairing.SocketClosed(detail:closed.detail)}
             guard !chunk.isEmpty,chunk.count<=n-out.count else{throw WorkerError.invalid("Upload request length mismatch")}
             out.append(chunk)
@@ -170,7 +184,7 @@ enum NativeUpload {
             try Task.checkCancellation()
             guard let header=PairingWire.hexBytes(item.header),try UploadWire.validateRestoredRecord(header,entry:entry,path:item.path,size:item.size),
                   item.file==item.path.split(separator:"/").last.map(String.init),names.insert(item.file.lowercased()).inserted,
-                  UploadWire.supportsImageSize(item.size),item.size<=512*1024*1024-total,
+                  UploadWire.supportsImageSize(item.size),ConsoleTransferLimits.fitsAggregate(total:total,adding:item.size),
                   let user=UInt32(item.path.split(separator:"/")[2],radix:16),
                   item.path.split(separator:"/")[4]==Substring(package.title) else{throw WorkerError.invalid("Prepared upload file record mismatch")}
             if let uid,uid != user {throw WorkerError.invalid("Prepared upload mixes console users")}
@@ -306,6 +320,8 @@ enum NativeUpload {
                 guard try PairingWire.prefix(body:body,hostID:console.info.hostID)==approval else{throw WorkerError.invalid("Upload approval differs from saved pairing. Pair the selected console again.")}
                 let reply=try info(body,local:local,ipv6:ipv6)
                 await report("[Command] Approval matched, hardware \(DownloadWire.read32(body,44) ?? 0), advertising \(ipv6 == nil ? "IPv4" : "IPv6 available").")
+                let extended = DownloadWire.read32(body,44)==3 && ipv6 != nil
+                await report("[Command] Source response layout: \(extended ? "extended IPv6" : "IPv4 mapped"), \(reply.count) bytes.")
                 if h.cmd==0x91 {
                     try await r.response(h,33,end:end)
                     await report("PS5 requested source power confirmation. Continuing automatically in 1 second, Continue is available as a manual fallback.")
@@ -314,6 +330,7 @@ enum NativeUpload {
                 }
                 await state.authorize()
                 try await r.response(h,0,reply,end:end)
+                await report("[Command] Source authorization response sent.")
                 await report("Paired console authorized. Waiting for save requests.")
             case 0x92:
                 try await r.response(h,0,body,end:end)
@@ -349,7 +366,7 @@ enum NativeUpload {
                 var left=h.size
                 while left>0 {
                     let chunk:Data
-                    do {chunk=try await r.receive(end)}
+                    do {chunk=try await r.receive(end,idleTimeout:60)}
                     catch let closed as NativePairing.SocketClosed {throw NativePairing.SocketClosed(detail:closed.detail)}
                     guard !chunk.isEmpty,chunk.count<=left else{throw WorkerError.invalid("Invalid upload echo")}
                     try await r.send(chunk,end);left-=chunk.count
@@ -401,7 +418,7 @@ enum NativeUpload {
                                 try await r.send(chunk,end);remaining-=n;count+=UInt64(n)
                             }
                             await state.imageSent(item.size)
-                            await report("Sent \(count/1048576) / \(snapshot.bytes/1048576) MiB — \(item.file)")
+                            await report("Sent \(count/1048576) of \(snapshot.bytes/1048576) MiB — \(item.file)")
                         }
                     }
                     guard let final=PairingWire.hexBytes(snapshot.manifest.final_header) else{throw WorkerError.invalid("Missing original transfer end record")}
@@ -464,6 +481,7 @@ enum NativeUpload {
         var local6:Data?,data6:Int32?
         if peer6 != nil,let (address,scope)=localIPv6() {
             data6=try ipv6Listener(address,scope);local6=address
+            await report("[Network] TCP IPv6 data port 1005 listening.")
         }
         defer{if let data6{Darwin.close(data6)}}
         let udp=try listener(local,1006,udp:true);defer{Darwin.close(udp)}
@@ -476,6 +494,8 @@ enum NativeUpload {
         let advertised=local6
         let approvalTimeout:TimeInterval=900
         let approvalEnd=ProcessInfo.processInfo.systemUptime+approvalTimeout
+        // Upstream PR #85 removes the overall upload deadline. Keep approval,
+        // handshake, inactivity and completion safeguards independent of elapsed time.
         let end=Date.distantFuture,state=SourceState()
         await report("Source listening. On PS5 open Settings > System > System Software > Data Transfer, then select GarlicTransfer iOS. "+(advertised != nil ? "IPv4 and verified IPv6 ready." : "IPv4 only, some firmware may require IPv6."))
         try await withThrowingTaskGroup(of:Int.self){group in
