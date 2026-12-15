@@ -62,5 +62,40 @@ class SourceDiscoveryTest {
         }
     }
 
+    // 0.5.2: kernels without ip_unprivileged_port_start (Xo's phone). Root
+    // redirects 1004-1006 to high ports: the answer still names 1004, and it
+    // also leaves from the reply port that root rewrites to UDP 1006.
+    @Test
+    fun `with redirected ports the answer names the stock command port and also leaves from the reply port`() {
+        val cmd = TestPorts.take(); val data = TestPorts.take(); val ddp = TestPorts.take(); val replyPort = TestPorts.take()
+        java.net.DatagramSocket(0, java.net.InetAddress.getByName("127.0.0.1")).use { ps5 ->
+            ps5.soTimeout = 5000
+            val config = UploadConfig(
+                metadataPath = File(tempDir, "metadata.db").absolutePath,
+                assetsPath = tempDir.absolutePath,
+                commandPort = cmd,
+                dataPort = data,
+                discoveryPort = ddp,
+                advertisedCommandPort = 1004,
+                replyPort = replyPort,
+            )
+            UploadServer(config, noDb, Events(), LocalPskDeriver()).use { server ->
+                server.start()
+                val search = "SRCH * HTTP/1.1\n".toByteArray(Charsets.US_ASCII)
+                ps5.send(java.net.DatagramPacket(search, search.size, java.net.InetAddress.getByName("127.0.0.1"), ddp))
+                val ports = mutableSetOf<Int>()
+                repeat(2) {
+                    val packet = java.net.DatagramPacket(ByteArray(2048), 2048)
+                    ps5.receive(packet)
+                    ports += packet.port
+                    val fields = String(packet.data, 0, packet.length, Charsets.US_ASCII).lines().drop(1)
+                        .filter { ":" in it }.associate { it.substringBefore(":") to it.substringAfter(":") }
+                    assertEquals("1004", fields["host-request-port"])
+                }
+                assertEquals(setOf(ddp, replyPort), ports)
+            }
+        }
+    }
+
     private fun ByteArray.toHexLower(): String = joinToString("") { "%02x".format(it) }
 }

@@ -97,8 +97,8 @@
     <string name="root_dialog_continue">Continue with root</string>
     <string name="root_dialog_try">Try without root</string>
     <string name="root_dialog_dont_show">Don\'t show again</string>
-    <string name="root_not_available">Root was refused or not answered. Open Magisk (or KernelSU / APatch) → Superuser, allow GarlicTransfer, then tap Grant root again.</string>
-    <string name="root_open_failed">Root is granted, but the ports could not be opened: this kernel has no ip_unprivileged_port_start setting.</string>
+    <string name="root_not_available">Root was refused or not answered, and no root app was found (Magisk, KernelSU, APatch). If this phone or virtual machine turns root on in its own settings, allow it there for GarlicTransfer, then tap Grant root again. For help, copy the log: it says what su answered.</string>
+    <string name="root_open_failed">Root is granted, but this phone cannot open the PS5 ports: its kernel has no ip_unprivileged_port_start setting, and iptables could not redirect the ports either. Uploads cannot work on this phone (downloads still work): use the PC app to upload, and copy the log (Technical details) for help.</string>
     <string name="cancel">Cancel</string>
 
     <string name="settings_title">Transfer settings</string>
@@ -148,5 +148,7 @@
     <string name="help_upload_title">Upload a save to the PS5 (root)</string>
     <string name="help_upload_body">① Tap Grant root, then allow GarlicTransfer in Magisk (or KernelSU / APatch).\n② Choose the PS5 user and the saves.\n③ Tap Start transfer.\n④ On the PS5: Settings → System → System Software → Data Transfer → Continue → GarlicTransfer.</string>
     <string name="help_trouble_title">Something is wrong?</string>
-    <string name="help_trouble_body">• Stuck on “Waking … for Data Transfer”, then “Retrying”: GarlicSaves is busy, or your free jobs for today are used. Wait, or take the Priority Queue on garlicsaves.com.\n• The PS5 is not found: same Wi-Fi? In a phone VM (Anderium, Waydroid…), type the PS5 IP address.\n• “Port blocked” even with root: tap Grant root on Upload and allow the app in Magisk.\n• Result 0x6: the PS5 user is not signed in to PSN.\n• Asking for help: tick Technical details above the log, then Copy log.</string>
+    <string name="help_trouble_body">• Stuck on “Waking … for Data Transfer”, then “Retrying”: GarlicSaves is busy, or your free jobs for today are used. Wait, or take the Priority Queue on garlicsaves.com.\n• The PS5 is not found: same Wi-Fi? In a phone VM (Anderium, Waydroid…), type the PS5 IP address.\n• “Port blocked” even with root: tap Grant root on Upload and allow the app in Magisk.\n• Result 0x6: the PS5 user is not signed in to PSN.\n• “Root was refused or not answered”: KernelSU and APatch never show a popup, turn the app on in their Superuser tab. In Magisk → Settings, Superuser access must allow apps and Automatic response must be Prompt.\n• Older phones (“no ip_unprivileged_port_start setting”): the app sends the ports through iptables instead. If that fails too, uploads cannot work on this phone: use the PC app.\n• Asking for help: tick Technical details above the log, then Copy log.</string>
+    <string name="root_denied_magisk">Magisk refused or did not answer. In Magisk → Superuser, turn GarlicTransfer on if it is listed. In Magisk → Settings, Superuser access must allow apps, and Automatic response must be Prompt. Then tap Grant root again.</string>
+    <string name="root_denied_manual">%1$s never shows a popup: open %1$s → Superuser, turn GarlicTransfer on, then tap Grant root again.</string>
 </resources>
