@@ -43,7 +43,7 @@
     let last = null, lastAt = 0, checkedAt = '';
     let good = null, panelLoading = false, panelDirty = false, panelSignature = '', badgeText = '';
     let watching = null, panelTimer = null;
-    // Priority Queue membership: the panel shows the free queue (XX/500) or,
+    // Priority Queue membership: the panel shows the free queue (XX/200) or,
     // for members, their queue. Read when the panel opens (once a minute at
     // most) and whenever the Settings card reads it (after a purchase too).
     let priority = null, priorityAt = 0, priorityReading = null;

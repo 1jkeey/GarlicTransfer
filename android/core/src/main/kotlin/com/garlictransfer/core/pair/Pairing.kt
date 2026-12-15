@@ -47,12 +47,14 @@ object Pairing {
         val bindIp = options.bindIp ?: localIpv4For(options.ps5Ip)
         val deadlineNs = System.nanoTime() + options.durationSec.toLong() * 1_000_000_000L
         val discovery = DatagramSocket(null)
+        val reply = options.replyPort?.let { DatagramSocket(null) }
         val server = ServerSocket()
         try {
             bindOrExplain(options.discoveryPort) { discovery.bind(InetSocketAddress("0.0.0.0", options.discoveryPort)) }
+            options.replyPort?.let { port -> bindOrExplain(port) { reply?.bind(InetSocketAddress("0.0.0.0", port)) } }
             server.reuseAddress = true
             bindOrExplain(options.commandPort) { server.bind(InetSocketAddress(bindIp, options.commandPort), 1) }
-            val discoveryThread = Thread({ discoveryLoop(discovery, bindIp, options, ps5, deadlineNs) }, "gt-pair-ddp")
+            val discoveryThread = Thread({ discoveryLoop(discovery, bindIp, options, ps5, deadlineNs, reply) }, "gt-pair-ddp")
             discoveryThread.isDaemon = true
             discoveryThread.start()
             try {
@@ -87,6 +89,7 @@ object Pairing {
                 }
             } finally {
                 runCatching { discovery.close() }
+                runCatching { reply?.close() }
                 discoveryThread.join(2000)
             }
         } catch (e: SocketTimeoutException) {
@@ -214,7 +217,14 @@ object Pairing {
 
     private fun ipv4Mapped(ip: ByteArray): ByteArray = ByteArray(10) + byteArrayOf(0xFF.toByte(), 0xFF.toByte()) + ip
 
-    private fun discoveryLoop(socket: DatagramSocket, bindIp: String, options: PairingOptions, ps5: ByteArray, deadlineNs: Long) {
+    private fun discoveryLoop(
+        socket: DatagramSocket,
+        bindIp: String,
+        options: PairingOptions,
+        ps5: ByteArray,
+        deadlineNs: Long,
+        replySocket: DatagramSocket? = null,
+    ) {
         socket.soTimeout = 500
         val buffer = ByteArray(4096)
         while (System.nanoTime() < deadlineNs && !socket.isClosed) {
@@ -227,9 +237,10 @@ object Pairing {
             val fromConsole = (packet.address as? Inet4Address)?.address?.contentEquals(ps5) == true
             if (!fromConsole) continue
             val verb = String(packet.data, packet.offset, packet.length, Charsets.US_ASCII).substringBefore(' ')
-            val reply = discoveryReply(verb, bindIp, options.systemVersion.uppercase(), options.commandPort) ?: continue
+            val reply = discoveryReply(verb, bindIp, options.systemVersion.uppercase(), options.advertisedCommandPort ?: options.commandPort) ?: continue
             try {
                 socket.send(DatagramPacket(reply, reply.size, packet.address, packet.port))
+                replySocket?.let { runCatching { it.send(DatagramPacket(reply, reply.size, packet.address, packet.port)) } }
             } catch (e: Exception) {
                 if (socket.isClosed) return
             }

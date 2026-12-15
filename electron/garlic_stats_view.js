@@ -8,9 +8,9 @@
   if (root) root.GarlicStatsView = api;
 })(typeof window !== 'undefined' ? window : null, function () {
   const SVG = 'http://www.w3.org/2000/svg';
-  // GarlicSaves takes up to 500 jobs in its free queue: "Jobs waiting" shows
-  // XX/500 and turns red only above it.
-  const FREE_QUEUE_LIMIT = 500;
+  // GarlicSaves takes up to 200 jobs in its free queue: "Jobs waiting" shows
+  // XX/200 and turns red only above it (500 until 16/12/2026).
+  const FREE_QUEUE_LIMIT = 200;
   // 24 × 24 outline icons (stroke only, so they follow the skin's colors).
   const ICONS = {
     queue: 'M4 7h16M4 12h16M4 17h10',
@@ -125,7 +125,7 @@
     const details = shown.details || {};
     const totals = details.totals || {};
     // Priority Queue members see their queue; everyone else sees the free
-    // queue against its 500-job limit. When the priority ends, the free
+    // queue against its 200-job limit. When the priority ends, the free
     // queue comes back (and the other way round when it is bought).
     const priorityActive = priority?.state === 'active';
     const freeWaiting = shown.freeQueued ?? shown.queued;

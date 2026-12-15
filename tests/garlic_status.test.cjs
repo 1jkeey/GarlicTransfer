@@ -109,7 +109,7 @@ test('the statistics panel draws the load, the tiles and the jobs by operation, 
   assert.match(panel.querySelector('.gs-pill').textContent, /Busy/);
   assert.equal(panel.querySelector('.gs-pill').classList.contains('gs-busy'), true);
   assert.match(panel.querySelector('.gs-updated').textContent, /minute ago|minutes ago/);
-  assert.deepEqual([...panel.querySelectorAll('.gs-tile-hero .gs-value')].map(node => node.textContent), ['6/500', '4', '37']);
+  assert.deepEqual([...panel.querySelectorAll('.gs-tile-hero .gs-value')].map(node => node.textContent), ['6/200', '4', '37']);
   const queue = panel.querySelector('.gs-tile-hero');
   assert.equal(queue.classList.contains('gs-over'), false, 'busy, but under the free queue limit: not red');
   assert.match(panel.textContent, /About 1\.5 job\(s\) waiting per worker/);
@@ -196,22 +196,22 @@ test('pushed updates repaint the sidebar and the open panel only when GarlicSave
   }
 });
 
-test('"Jobs waiting" turns red only above the free queue limit of 500, and back', () => {
+test('"Jobs waiting" turns red only above the free queue limit of 200, and back', () => {
   const { render, FREE_QUEUE_LIMIT } = require('../electron/garlic_stats_view.js');
-  assert.equal(FREE_QUEUE_LIMIT, 500);
+  assert.equal(FREE_QUEUE_LIMIT, 200);
   const dom = new JSDOM('<div id="panel"></div>');
   const panel = dom.window.document.getElementById('panel');
   const tiles = () => [...panel.querySelectorAll('.gs-tile-hero')];
-  for (const [queued, over] of [[500, false], [501, true], [1204, true], [12, false]]) {
+  for (const [queued, over] of [[200, false], [201, true], [1204, true], [12, false]]) {
     render(panel, parseStats({ ...FULL, queued, workers_online: 4 }, NOW), { language: 'en', now: NOW });
     const [queue, workers, online] = tiles();
     assert.equal(queue.classList.contains('gs-over'), over, `${queued} waiting`);
-    assert.equal(queue.querySelector('.gs-value').textContent, `${queued.toLocaleString('en')}/500`);
+    assert.equal(queue.querySelector('.gs-value').textContent, `${queued.toLocaleString('en')}/200`);
     assert.equal(Boolean(queue.querySelector('.gs-limit')), over);
     for (const tile of [workers, online]) assert.equal(tile.classList.contains('gs-over'), false, 'only the queue turns red');
   }
   render(panel, parseStats({ ...FULL, queued: 1204, workers_online: 4 }, NOW), { language: 'fr', now: NOW });
-  assert.match(panel.querySelector('.gs-tile-hero .gs-value').textContent, /^1\s204\/500$/);
+  assert.match(panel.querySelector('.gs-tile-hero .gs-value').textContent, /^1\s204\/200$/);
   dom.window.close();
 });
 
@@ -247,14 +247,14 @@ test('without the Priority Queue the panel shows the free queue, closed or over 
     assert.equal(panel.querySelector('.gs-queue-title').textContent, 'Free queue');
     assert.deepEqual([...panel.querySelectorAll('.gs-tile-hero .gs-label')].map(node => node.textContent),
       ['Jobs waiting', 'Jobs running', 'Workers online', 'Users online now']);
-    assert.deepEqual([...panel.querySelectorAll('.gs-tile-hero .gs-value')].map(node => node.textContent), ['123/500', '50', '30', '644']);
+    assert.deepEqual([...panel.querySelectorAll('.gs-tile-hero .gs-value')].map(node => node.textContent), ['123/200', '50', '30', '644']);
     assert.equal(panel.querySelector('.gs-hero-queue').classList.contains('gs-over'), true, 'closed by GarlicSaves: red');
     assert.match(panel.querySelector('.gs-hero-queue .gs-limit').textContent, /closed the free queue/);
     assert.match(panel.querySelector('.gs-queue-closed').textContent, /Closed for now/);
     assert.equal(panel.textContent.includes('Priority jobs'), false, 'no priority figures for a free user');
   }
   render(panel, parseStats({ ...LIVE, free_queue_closed: false }, NOW), { language: 'en', now: NOW });
-  assert.equal(panel.querySelector('.gs-hero-queue').classList.contains('gs-over'), false, 'open and under 500: normal');
+  assert.equal(panel.querySelector('.gs-hero-queue').classList.contains('gs-over'), false, 'open and under 200: normal');
   assert.equal(panel.querySelector('.gs-queue-closed'), null);
   const labels = [...panel.querySelectorAll('.gs-grid .gs-label')].map(node => node.textContent);
   for (const label of ['Jobs waiting in all queues', 'Saves per minute', 'Transfer key requests per minute', 'Save requests per minute'])
@@ -263,7 +263,7 @@ test('without the Priority Queue the panel shows the free queue, closed or over 
   dom.window.close();
 });
 
-test('with the Priority Queue (monthly or 31 days) the panel shows that queue instead of XX/500, and back when it ends', () => {
+test('with the Priority Queue (monthly or 31 days) the panel shows that queue instead of XX/200, and back when it ends', () => {
   const { render } = require('../electron/garlic_stats_view.js');
   const dom = new JSDOM('<div id="panel"></div>');
   const panel = dom.window.document.getElementById('panel');
@@ -275,12 +275,12 @@ test('with the Priority Queue (monthly or 31 days) the panel shows that queue in
     assert.deepEqual([...panel.querySelectorAll('.gs-tile-hero .gs-label')].map(node => node.textContent),
       ['Priority jobs waiting', 'Priority jobs running', 'Workers online', 'Users online now']);
     assert.deepEqual([...panel.querySelectorAll('.gs-tile-hero .gs-value')].map(node => node.textContent), ['4', '3', '30', '644']);
-    assert.equal(panel.querySelector('.gs-hero-queue'), null, 'no XX/500 for a member');
+    assert.equal(panel.querySelector('.gs-hero-queue'), null, 'no XX/200 for a member');
     assert.equal(panel.querySelector('.gs-over'), null, 'the closed free queue does not concern a member');
     assert.equal(panel.querySelector('.gs-queue-closed'), null);
   }
   render(panel, parseStats(LIVE, NOW), { language: 'en', now: NOW, priority: { state: 'expired', plan: 'oneTime' } });
-  assert.equal(panel.querySelector('.gs-hero-queue .gs-value').textContent, '123/500', 'the free queue is back');
+  assert.equal(panel.querySelector('.gs-hero-queue .gs-value').textContent, '123/200', 'the free queue is back');
   dom.window.close();
 });
 

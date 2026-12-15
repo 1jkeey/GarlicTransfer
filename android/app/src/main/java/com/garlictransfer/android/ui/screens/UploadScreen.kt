@@ -1,5 +1,6 @@
 package com.garlictransfer.android.ui.screens
 
+import android.content.Context
 import android.app.Application
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -47,6 +48,7 @@ import com.garlictransfer.android.R
 import com.garlictransfer.android.db.AndroidSqlDbFactory
 import com.garlictransfer.android.root.Ports
 import com.garlictransfer.android.root.RootHelper
+import com.garlictransfer.android.root.RootManager
 import com.garlictransfer.android.root.RootState
 import com.garlictransfer.android.session.Profiles
 import com.garlictransfer.android.settings.AppSettings
@@ -118,7 +120,7 @@ class UploadViewModel(application: Application) : AndroidViewModel(application) 
             }
         }
         val blocked = Ports.lowPortsBlocked()
-        val root = RootHelper.state()
+        val root = RootHelper.state(getApplication())
         update { current ->
             current.copy(
                 profiles = profiles,
@@ -140,11 +142,12 @@ class UploadViewModel(application: Application) : AndroidViewModel(application) 
         viewModelScope.launch(Dispatchers.IO) {
             val granted = RootHelper.requestRoot()
             val context = getApplication<Application>()
+            if (!granted) RootHelper.diagnostics(context).forEach(UploadController::appendLog)
             update {
                 it.copy(
                     requestingRoot = false,
-                    rootState = if (granted) RootState.GRANTED else RootHelper.state(),
-                    message = context.getString(if (granted) R.string.root_granted else R.string.root_not_available),
+                    rootState = if (granted) RootState.GRANTED else RootHelper.state(context),
+                    message = if (granted) context.getString(R.string.root_granted) else rootRefusedMessage(context),
                 )
             }
         }
@@ -185,15 +188,19 @@ class UploadViewModel(application: Application) : AndroidViewModel(application) 
         persistRootNotice(dontShowAgain)
         update { it.copy(showRootDialog = false) }
         viewModelScope.launch(Dispatchers.IO) {
+            val context = getApplication<Application>()
             if (!RootHelper.isRootAvailable()) {
-                update { it.copy(message = getApplication<Application>().getString(R.string.root_not_available)) }
+                RootHelper.diagnostics(context).forEach(UploadController::appendLog)
+                update { it.copy(message = rootRefusedMessage(context)) }
                 return@launch
             }
-            if (!RootHelper.allowLowPorts()) {
-                update { it.copy(message = getApplication<Application>().getString(R.string.root_open_failed)) }
+            // The stock ports when the kernel allows it, else iptables (older kernels).
+            val mode = RootHelper.openPorts(UploadController::appendLog)
+            if (mode == null) {
+                update { it.copy(message = context.getString(R.string.root_open_failed)) }
                 return@launch
             }
-            UploadController.portsOpenedByUs = true
+            UploadController.portMode = mode
             update { it.copy(rootState = RootState.GRANTED, lowPortsBlocked = false) }
             launchService()
         }
@@ -464,4 +471,11 @@ private fun RootBanner(state: RootState, requesting: Boolean, onGrant: () -> Uni
             }
         }
     }
+}
+
+/** Where to allow root, by root manager: KernelSU and APatch never show a popup. */
+internal fun rootRefusedMessage(context: Context): String = when (val manager = RootManager.installed(context)) {
+    RootManager.MAGISK -> context.getString(R.string.root_denied_magisk)
+    null -> context.getString(R.string.root_not_available)
+    else -> context.getString(R.string.root_denied_manual, manager.label)
 }

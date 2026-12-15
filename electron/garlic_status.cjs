@@ -21,7 +21,7 @@ function parseStats(data, now = Date.now()) {
     queued: data.queued,
     workersOnline: data.workers_online,
     onlineNow: count(data.online_now) ? data.online_now : null,
-    // The two queues GarlicSaves runs: the free one (up to 500 waiting jobs,
+    // The two queues GarlicSaves runs: the free one (up to 200 waiting jobs,
     // closed by GarlicSaves when it is full) and the Priority Queue.
     freeQueued: count(data.free_queued) ? data.free_queued : null,
     freeRunning: count(data.free_running) ? data.free_running : null,
