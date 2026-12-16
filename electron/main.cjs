@@ -894,7 +894,7 @@ async function loadInterface(language, page) {
 }
 
 app.whenReady().then(() => {
-  if (process.platform === 'win32' && app.isPackaged) void cleanUpdates(updateRoot, app.getVersion()).catch(console.warn);
+  if (['win32', 'linux'].includes(process.platform) && app.isPackaged) void cleanUpdates(updateRoot, app.getVersion()).catch(console.warn);
   let startup;
   try {
     registerSkinHandler(protocol, url => resolveSkinAsset(path.join(__dirname, 'skins'), skinsFolder(), url));
@@ -1212,10 +1212,21 @@ ipcMain.handle('help:error-lookup', (_event, code) => {
   if (!url) throw new Error('Not a PS5 error code');
   return shell.openExternal(url);
 });
+// Links in the release notes: https on GitHub or GarlicSaves only.
+ipcMain.handle('updates:open-link', (_event, url) => {
+  let parsed;
+  try { parsed = new URL(String(url)); } catch { throw new Error('Invalid link'); }
+  if (parsed.protocol !== 'https:' || parsed.username || parsed.password
+      || !['github.com', 'garlicsaves.com', 'www.garlicsaves.com'].includes(parsed.hostname)) throw new Error('This link is not opened from the release notes.');
+  return shell.openExternal(parsed.href);
+});
 ipcMain.handle('updates:check', () => checkForUpdates(app.getVersion(), { proxyUrl: loadSettings().proxyUrl }));
 ipcMain.handle('updates:open', async (event, downloadUrl) => {
   if (!isUpdateUrl(downloadUrl)) throw new Error('Invalid update download URL');
-  if (process.platform !== 'win32' || !app.isPackaged || process.env.PORTABLE_EXECUTABLE_FILE) return shell.openExternal(downloadUrl);
+  // Setup, portable exe and AppImage install themselves; the rest (macOS,
+  // .deb, unpackaged runs) open the download link.
+  const selfInstall = app.isPackaged && (process.platform === 'win32' || (process.platform === 'linux' && Boolean(process.env.APPIMAGE)));
+  if (!selfInstall) return shell.openExternal(downloadUrl);
   requireNetworkWindow(event);
   if (updatePending) throw new Error('An update is already in progress.');
   const busy = () => active || hasActiveSaveJob() || storageOperations || networkChangePending
@@ -1226,6 +1237,11 @@ ipcMain.handle('updates:open', async (event, downloadUrl) => {
     const proxyUrl = loadSettings().proxyUrl;
     const update = await checkForUpdates(app.getVersion(), { proxyUrl });
     if (update.downloadUrl !== downloadUrl) throw new Error('The available update changed. Check again.');
+    if (!update.backgroundInstall) {
+      // No package this copy can install by itself: open the release page.
+      updatePending = false;
+      return shell.openExternal(downloadUrl);
+    }
     const staged = await stageUpdate(update, updateRoot, { proxyUrl });
     if (busy()) {
       await fs.promises.rm(staged.directory, { recursive: true, force: true });

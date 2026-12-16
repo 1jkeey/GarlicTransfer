@@ -808,6 +808,7 @@
   "Download for": "下载适用于",
   "Choose the package for your system on the official releases page.": "请在官方发布页面选择适合你系统的安装包。",
   "No release notes were provided for this version.": "此版本未提供更新说明。",
+  "Show all release notes": "显示全部发布说明",
   "Opening the official download link…": "正在打开官方下载链接…",
   "The download link is open. Install the update and restart when ready.": "下载链接已打开。请安装更新，并在准备好后重启应用。",
   "Could not open the download link": "无法打开下载链接",

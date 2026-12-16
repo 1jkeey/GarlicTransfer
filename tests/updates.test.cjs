@@ -5,7 +5,7 @@ const os = require('node:os');
 const path = require('node:path');
 const vm = require('node:vm');
 const { createRequire } = require('node:module');
-const { checkForUpdates, compareVersions, isUpdateUrl } = require('../electron/updates.cjs');
+const { installKind, checkForUpdates, compareVersions, isUpdateUrl } = require('../electron/updates.cjs');
 
 function release(tag = 'v0.4.8') {
   return {
@@ -201,7 +201,7 @@ test('update URLs accept only official release pages and asset paths with no red
   await assert.rejects(systemUpdate('win32', 'x64', [], { html_url: 'https://github.com/earthonion/GarlicTransfer/releases/tag/v0.4.14' }), /invalid release/);
 });
 
-test('portable updates select only portable assets and never stage an installer', async () => {
+test('portable updates select only portable assets and install the portable exe, never the setup', async () => {
   const response = release('v0.4.15'), data = await response.json();
   const setup = asset('GarlicTransfer.Setup.0.4.15.exe');
   const portable = asset('GarlicTransfer Portable 0.4.15.exe');
@@ -209,9 +209,27 @@ test('portable updates select only portable assets and never stage an installer'
   const installed = await check(false, [setup, portable]);
   assert.equal(installed.assetName, setup.name);
   assert.equal(installed.backgroundInstall, true);
+  assert.equal(installed.installKind, 'installer');
   const standalone = await check(true, [setup, portable]);
   assert.equal(standalone.assetName, portable.name);
-  assert.equal(standalone.backgroundInstall, false);
+  assert.equal(standalone.backgroundInstall, true);
+  assert.equal(standalone.installKind, 'portable');
   assert.equal((await check(true, [setup])).downloadMatched, false);
   assert.equal((await check(false, [portable])).downloadMatched, false);
+});
+
+test('an AppImage copy installs the new AppImage; .deb and macOS copies open the release page', async () => {
+  const response = release('v0.4.15'), data = await response.json();
+  const appImage = asset('GarlicTransfer-0.4.15.AppImage');
+  const dmg = asset('GarlicTransfer-0.4.15-universal.dmg');
+  const check = (platform, options, assets) => checkForUpdates('0.4.14', { platform, arch: 'x64', ...options, fetchImpl: async () => ({ ...response, json: async () => ({ ...data, assets }) }) });
+  const running = await check('linux', { appImage: true }, [appImage]);
+  assert.equal(running.assetName, appImage.name);
+  assert.deepEqual([running.backgroundInstall, running.installKind], [true, 'appimage']);
+  const deb = await check('linux', { appImage: false }, [appImage]);
+  assert.deepEqual([deb.backgroundInstall, deb.installKind], [false, '']);
+  const mac = await check('darwin', {}, [dmg]);
+  assert.deepEqual([mac.backgroundInstall, mac.installKind], [false, '']);
+  assert.equal(installKind('linux', 'GarlicTransfer-0.4.15.AppImage', { appImage: true }), 'appimage');
+  assert.equal(installKind('win32', 'GarlicTransfer Portable 0.4.15.exe', { portable: true }), 'portable');
 });

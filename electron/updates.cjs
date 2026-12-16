@@ -100,7 +100,16 @@ function releaseAsset(release, platform, arch, latestVersion, portable) {
 }
 
 // Function = Check Updates
-async function checkForUpdates(currentVersion, { proxyUrl = '', fetchImpl = (url, options) => fetchRemote(url, options, proxyUrl), platform = process.platform, arch = systemArch(platform), portable = platform === 'win32' && Boolean(process.env?.PORTABLE_EXECUTABLE_FILE) } = {}) {
+// Function = Install Kind
+// How this copy can replace itself: the Windows setup, the Windows portable
+// exe, or the Linux AppImage. macOS and .deb copies open the release page.
+function installKind(platform, assetName, { portable = false, appImage = false } = {}) {
+  if (platform === 'win32' && /\.exe$/i.test(assetName)) return portable ? 'portable' : 'installer';
+  if (platform === 'linux' && appImage && /\.AppImage$/i.test(assetName)) return 'appimage';
+  return '';
+}
+
+async function checkForUpdates(currentVersion, { proxyUrl = '', fetchImpl = (url, options) => fetchRemote(url, options, proxyUrl), platform = process.platform, arch = systemArch(platform), portable = platform === 'win32' && Boolean(process.env?.PORTABLE_EXECUTABLE_FILE), appImage = platform === 'linux' && Boolean(process.env?.APPIMAGE) } = {}) {
   const response = await fetchImpl(RELEASE_API, {
     headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'GarlicTransfer-Update-Check' },
     signal: AbortSignal.timeout(10000),
@@ -126,10 +135,13 @@ async function checkForUpdates(currentVersion, { proxyUrl = '', fetchImpl = (url
     assetName: asset?.name || '',
     assetDigest: asset?.digest || '',
     assetSize: asset?.size || 0,
-    backgroundInstall: platform === 'win32' && !portable && Boolean(asset && /\.exe$/i.test(asset.name)),
+    // Setup, portable exe and AppImage are downloaded, checked and installed
+    // by the app itself; the other packages open the release page.
+    installKind: installKind(platform, asset?.name || '', { portable, appImage }),
+    backgroundInstall: Boolean(installKind(platform, asset?.name || '', { portable, appImage })),
     systemLabel,
     downloadMatched: Boolean(asset),
   };
 }
 
-module.exports = { checkForUpdates, compareVersions, isUpdateUrl };
+module.exports = { checkForUpdates, compareVersions, isUpdateUrl, installKind };

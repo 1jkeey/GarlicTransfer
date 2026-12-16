@@ -1825,6 +1825,7 @@ const requiredUpdate = window.UpdatePrompt.create(document, {
   canPresent: () => document.readyState !== 'loading' && canReloadLanguage(),
   beforePresent: () => savedAccounts?.waitForChanges(),
   onDownload: url => window.saveTransfer.openUpdate(url),
+  openLink: url => window.saveTransfer.openReleaseLink(url),
   text: uiText,
 });
 let updateDownloadUrl = '';

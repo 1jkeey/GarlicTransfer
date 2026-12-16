@@ -418,3 +418,22 @@ test('a superseded startup reply cannot interrupt pending or completed manual ch
     assert.deepEqual(f.errors, []);
   }
 });
+
+test('release notes are rendered from Markdown, open on "In short", and links go through openLink', t => {
+  const opened = [];
+  const f = fixture(t, { openLink: url => opened.push(url) });
+  f.dom.window.GarlicReleaseNotes = require('../electron/release_notes.js');
+  const notes = [
+    '### In short', '- **Live** free queue status', '- Android APK about 1.5 MB', '',
+    '### Fixes', '- Portable exe updates itself', '', 'See [the release](https://github.com/earthonion/GarlicTransfer/releases/tag/v0.4.16).',
+  ].join('\n');
+  f.api.offer({ ...result, releaseNotes: notes });
+  const box = f.document.getElementById('updateRequiredNotes');
+  assert.deepEqual([...box.querySelectorAll('li')].map(li => li.textContent), ['Live free queue status', 'Android APK about 1.5 MB']);
+  assert.equal(box.querySelector('strong').textContent, 'Live');
+  assert.doesNotMatch(box.textContent, /\*\*|###/, 'no raw Markdown marks');
+  box.querySelector('.release-notes-more').click();
+  assert.match(box.textContent, /Portable exe updates itself/);
+  box.querySelector('a').click();
+  assert.deepEqual(opened, ['https://github.com/earthonion/GarlicTransfer/releases/tag/v0.4.16']);
+});
