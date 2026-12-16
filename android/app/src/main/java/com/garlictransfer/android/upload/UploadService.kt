@@ -15,6 +15,8 @@ import androidx.core.app.ServiceCompat
 import com.garlictransfer.android.MainActivity
 import com.garlictransfer.android.R
 import com.garlictransfer.android.db.AndroidSqlDbFactory
+import com.garlictransfer.android.root.PortMode
+import com.garlictransfer.android.root.Ports
 import com.garlictransfer.android.root.RootHelper
 import com.garlictransfer.android.settings.AppSettings
 import com.garlictransfer.core.UploadConfig
@@ -115,10 +117,18 @@ class UploadService : Service() {
                 uploadManifest,
             )
             UploadController.appendLog("Upload metadata ready: ${entryIds.size} entr${if (entryIds.size == 1) "y" else "ies"} for $userName")
+            // Older kernels: root redirects 1004-1006 to high ports (RootHelper.openPorts).
+            val redirect = UploadController.portMode == PortMode.REDIRECT
             val config = UploadConfig(
                 metadataPath = uploadMetadata.absolutePath,
                 assetsPath = profileDir.absolutePath,
                 manifestPath = uploadManifest.absolutePath,
+                commandPort = if (redirect) RootHelper.REDIRECT_COMMAND_PORT else Ports.COMMAND_PORT,
+                dataPort = if (redirect) RootHelper.REDIRECT_DATA_PORT else Ports.DATA_PORT,
+                discoveryPort = if (redirect) RootHelper.REDIRECT_DISCOVERY_PORT else Ports.DISCOVERY_PORT,
+                // Redirected by iptables: the PS5 still connects to 1004.
+                advertisedCommandPort = if (redirect) Ports.COMMAND_PORT else null,
+                replyPort = if (redirect) RootHelper.REDIRECT_REPLY_PORT else null,
                 oracleHost = settings.oracleHost,
                 oraclePort = settings.oraclePort,
                 systemVersion = settings.systemVersion,
@@ -146,9 +156,9 @@ class UploadService : Service() {
             if (current != null) {
                 UploadController.stopServer()
             }
-            if (UploadController.portsOpenedByUs) {
-                UploadController.portsOpenedByUs = false
-                RootHelper.restoreDefaultPortFloor()
+            UploadController.portMode?.let { mode ->
+                UploadController.portMode = null
+                RootHelper.closePorts(mode)
             }
             ServiceCompat.stopForeground(this@UploadService, ServiceCompat.STOP_FOREGROUND_REMOVE)
             stopSelf()

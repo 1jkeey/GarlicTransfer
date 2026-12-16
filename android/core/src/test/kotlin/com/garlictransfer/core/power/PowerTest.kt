@@ -4,6 +4,7 @@ import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTrue
 
 class PowerTest {
     private fun read32(body: ByteArray, offset: Int): Int =
@@ -25,5 +26,13 @@ class PowerTest {
         assertEquals(0x14400005, read32(body, 76))
         assertEquals(0x14400005, read32(body, 84))
         assertEquals(3, read32(body, 44))
+    }
+
+    @Test
+    fun result6SaysThePs5UserMustBeSignedInToPsn() {
+        // Issues #41 and #95.
+        val hint = powerResultHint(0x6, null)
+        assertTrue(hint.contains("result 0x6"))
+        assertTrue(hint.contains("signed in to PSN"))
     }
 }

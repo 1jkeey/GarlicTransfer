@@ -149,10 +149,12 @@ jobs:
           distribution: temurin
           java-version: '17'
       - uses: gradle/actions/setup-gradle@v5
+      # The release build goes through R8 (about 1.5 MB instead of 16 MB)
+      # and is signed with the debug key, like the debug APK before it.
       - name: Test protocol and build APK
-        run: cd android && ./gradlew :core:test :app:assembleDebug
+        run: cd android && ./gradlew :core:test :app:assembleRelease
       - name: Name APK
-        run: cp android/app/build/outputs/apk/debug/app-debug.apk "GarlicTransfer-${GITHUB_REF_NAME#v}.apk"
+        run: cp android/app/build/outputs/apk/release/app-release.apk "GarlicTransfer-${GITHUB_REF_NAME#v}.apk"
       - uses: actions/upload-artifact@v6
         if: ${{ github.server_url == 'https://github.com' }}
         with:

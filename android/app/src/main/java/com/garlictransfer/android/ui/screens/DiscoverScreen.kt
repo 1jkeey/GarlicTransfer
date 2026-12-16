@@ -17,6 +17,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.HelpOutline
 import androidx.compose.material.icons.outlined.SportsEsports
 import androidx.compose.material.icons.outlined.WifiTethering
 import androidx.compose.material3.Button
@@ -51,6 +52,7 @@ import kotlinx.coroutines.withContext
 
 data class DiscoverUiState(
     val searching: Boolean = false,
+    val sweeping: Boolean = false,
     val consoles: List<DiscoveredConsole> = emptyList(),
     val manualIp: String = "",
     val searchedOnce: Boolean = false,
@@ -65,24 +67,38 @@ class DiscoverViewModel(application: Application) : AndroidViewModel(application
         ui = ui.copy(manualIp = value)
     }
 
+    /**
+     * Broadcast first, plus a unicast probe to every PS5 found before. When nothing answers
+     * (a phone VM behind NAT, a router that drops broadcasts), each address of the local
+     * subnet — and the usual home subnets behind a VM NAT — gets a unicast probe, so the
+     * PS5 is found without typing its IP. A PS5 that answers is remembered for next time.
+     */
     fun discover(target: String? = null) {
         if (ui.searching) return
+        val context = getApplication<Application>()
         viewModelScope.launch {
-            ui = ui.copy(searching = true, error = null)
+            ui = ui.copy(searching = true, sweeping = false, error = null)
             try {
                 val found = withContext(Dispatchers.IO) {
                     withMulticastLock {
-                        if (target.isNullOrBlank()) {
-                            Ddp.discover(timeoutMs = 3000)
-                        } else {
+                        if (!target.isNullOrBlank()) {
                             Ddp.discover(timeoutMs = 3000, routes = listOf("" to target.trim()))
+                        } else {
+                            val known = KnownConsoles.load(context)
+                            val first = (Ddp.discover(timeoutMs = 3000) + Ddp.discoverHosts(known, timeoutMs = 1500))
+                                .distinctBy { it.host }
+                            first.ifEmpty {
+                                ui = ui.copy(sweeping = true)
+                                Ddp.discoverHosts(Ddp.sweepTargets(KnownConsoles.localIpv4()), timeoutMs = 3000)
+                            }
                         }
                     }
                 }
+                KnownConsoles.remember(context, found.map { it.host })
                 val merged = (ui.consoles + found).distinctBy { it.host }
-                ui = ui.copy(searching = false, consoles = merged, searchedOnce = true)
+                ui = ui.copy(searching = false, sweeping = false, consoles = merged, searchedOnce = true)
             } catch (failure: Exception) {
-                ui = ui.copy(searching = false, searchedOnce = true, error = failure.message ?: "discovery failed")
+                ui = ui.copy(searching = false, sweeping = false, searchedOnce = true, error = failure.message ?: "discovery failed")
             }
         }
     }
@@ -100,7 +116,7 @@ class DiscoverViewModel(application: Application) : AndroidViewModel(application
 }
 
 @Composable
-fun DiscoverScreen(onOpenConsole: (DiscoveredConsole) -> Unit, vm: DiscoverViewModel = viewModel()) {
+fun DiscoverScreen(onOpenConsole: (DiscoveredConsole) -> Unit, onOpenHelp: () -> Unit = {}, vm: DiscoverViewModel = viewModel()) {
     val ui = vm.ui
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -125,7 +141,15 @@ fun DiscoverScreen(onOpenConsole: (DiscoveredConsole) -> Unit, vm: DiscoverViewM
                         Icon(Icons.Outlined.WifiTethering, contentDescription = null, modifier = Modifier.size(18.dp))
                     }
                     Spacer(Modifier.width(10.dp))
-                    Text(stringResource(if (ui.searching) R.string.discover_searching else R.string.discover_button))
+                    Text(
+                        stringResource(
+                            when {
+                                ui.sweeping -> R.string.discover_sweeping
+                                ui.searching -> R.string.discover_searching
+                                else -> R.string.discover_button
+                            },
+                        ),
+                    )
                 }
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(
@@ -151,6 +175,15 @@ fun DiscoverScreen(onOpenConsole: (DiscoveredConsole) -> Unit, vm: DiscoverViewM
         }
         items(ui.consoles, key = { it.host }) { console ->
             ConsoleCard(console = console, onClick = { onOpenConsole(console) })
+        }
+        if (ui.consoles.isEmpty()) {
+            item {
+                androidx.compose.material3.TextButton(onClick = onOpenHelp, modifier = Modifier.fillMaxWidth()) {
+                    Icon(androidx.compose.material.icons.Icons.AutoMirrored.Outlined.HelpOutline, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text(stringResource(R.string.help_discover_link))
+                }
+            }
         }
         if (!ui.searching && ui.consoles.isEmpty()) {
             item {
@@ -201,4 +234,29 @@ private fun ConsoleCard(console: DiscoveredConsole, onClick: () -> Unit) {
             }
         }
     }
+}
+
+/** PS5 addresses that answered before, and this device's IPv4 addresses. */
+object KnownConsoles {
+    private const val PREFS = "known_consoles"
+    private const val KEY = "hosts"
+    private const val LIMIT = 8
+
+    fun load(context: Context): List<String> =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY, "")
+            .orEmpty().split(',').map { it.trim() }.filter { it.isNotEmpty() }
+
+    fun remember(context: Context, hosts: List<String>) {
+        if (hosts.isEmpty()) return
+        val merged = (hosts + load(context)).distinct().take(LIMIT)
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY, merged.joinToString(",")).apply()
+    }
+
+    fun localIpv4(): List<String> = runCatching {
+        java.net.NetworkInterface.getNetworkInterfaces().toList()
+            .filter { it.isUp && !it.isLoopback }
+            .flatMap { it.inetAddresses.toList() }
+            .filterIsInstance<java.net.Inet4Address>()
+            .mapNotNull { it.hostAddress }
+    }.getOrDefault(emptyList())
 }

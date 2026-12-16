@@ -200,6 +200,11 @@ class HtosDeriver(
             } catch (failure: Exception) {
                 val status = httpStatus(failure)
                 if (status in setOf(401, 403)) throw DtException(REFUSED_KEY, failure)
+                // 15/12/2026: 50 free jobs a day per user; past it, nothing reopens before tomorrow.
+                if (dailyLimitMessage(failure.message)) {
+                    onDetail("[oracle] GarlicSaves daily limit: ${failure.message}")
+                    throw DtException(FREE_DAILY_LIMIT, failure)
+                }
                 // GarlicSaves busy (429/503, closed free queue) or too slow to answer:
                 // keep the PS5 session and send the job again later.
                 if (status !in setOf(429, 503) && failure !is java.net.SocketTimeoutException) throw failure
@@ -304,7 +309,9 @@ class HtosDeriver(
                 return request()
             } catch (failure: Exception) {
                 val status = httpStatus(failure)
-                val retryable = if (status != null) status in statuses else failure is java.io.IOException && retryIo(failure)
+                // A used daily limit is not a passing error: no quick retries.
+                val retryable = if (status != null) status in statuses && !dailyLimitMessage(failure.message)
+                    else failure is java.io.IOException && retryIo(failure)
                 if (!retryable || attempt >= attempts) throw failure
                 val delay = minOf(1000L shl (attempt - 1), 15000L)
                 val reason = status?.let { "HTTP $it" } ?: "network error"
@@ -341,6 +348,19 @@ class HtosDeriver(
     }
 
     companion object {
+        /** The GarlicSaves free queue allows 50 jobs a day per user (since 15/12/2026). */
+        const val FREE_DAILY_LIMIT = "You have used your free GarlicSaves jobs for today (50 a day per user). " +
+            "Try again tomorrow, or use a Priority Queue subscription or a jailbroken PS5 as local oracle."
+
+        private val DAILY_LIMIT_WORDS = Regex(
+            "\\b(?:daily|per[- ]day|today|24 ?h(?:ours)?)\\b[^\\n]{0,60}\\b(?:limit|quota|jobs?)\\b|" +
+                "\\b(?:limit|quota)\\b[^\\n]{0,60}\\b(?:daily|per[- ]day|today|24 ?h(?:ours)?)\\b",
+            RegexOption.IGNORE_CASE,
+        )
+
+        /** True for a GarlicSaves answer that says the free jobs of the day are used. */
+        fun dailyLimitMessage(text: String?): Boolean = DAILY_LIMIT_WORDS.containsMatchIn(text.orEmpty())
+
         /** Statuses that mean "try again": rate limit, server or gateway trouble. */
         val TRANSIENT_STATUS = setOf(429, 500, 502, 503, 504)
         /** A gateway status means the job server never saw the request: safe to submit again. */

@@ -1,5 +1,6 @@
 package com.garlictransfer.android.upload
 
+import com.garlictransfer.android.root.PortMode
 import com.garlictransfer.core.TransferEvent
 import com.garlictransfer.core.TransferListener
 import com.garlictransfer.core.source.UploadServer
@@ -43,8 +44,9 @@ object UploadController {
     var server: UploadServer? = null
         private set
 
+    /** How root opened the PS5 ports for this upload, or null (not opened by the app). */
     @Volatile
-    var portsOpenedByUs: Boolean = false
+    var portMode: PortMode? = null
 
     @Volatile
     private var transferFinished = false

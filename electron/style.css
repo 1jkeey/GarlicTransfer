@@ -564,7 +564,17 @@ body[data-layout="cmp"] .classic-library-tree.cmp-tree { display: none; }
 .modal h2 { margin: 0 0 12px; font-size: 17px; font-weight: 650; color: var(--text); }
 .modal p { font-size: 14px; line-height: 1.5; margin: 14px 0; }
 .modal-hint { color: var(--text-2); font-size: 12px; }
-.update-release-notes { max-height: 160px; overflow-y: auto; padding: 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--bg-input); color: var(--text-2); white-space: pre-wrap; overflow-wrap: anywhere; font-size: 12px; line-height: 1.55; }
+.update-release-notes { max-height: 220px; overflow-y: auto; padding: 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--bg-input); color: var(--text-2); white-space: normal; overflow-wrap: anywhere; font-size: 12px; line-height: 1.55; }
+/* Release notes rendered from Markdown (release_notes.js). */
+.update-release-notes > :first-child { margin-top: 0; }
+.update-release-notes :is(h3, h4, h5, h6) { margin: 12px 0 6px; font-size: 13px; color: var(--text); }
+.update-release-notes :is(ul, ol) { margin: 4px 0 8px; padding-left: 20px; }
+.update-release-notes li { margin: 2px 0; }
+.update-release-notes p { margin: 4px 0 8px; }
+.update-release-notes code { font-family: ui-monospace, monospace; font-size: 11px; padding: 0 4px; border-radius: 4px; background: rgba(255, 255, 255, 0.06); }
+.update-release-notes pre { white-space: pre-wrap; font-size: 11px; }
+.update-release-notes a { color: var(--accent); }
+.release-notes-more { margin-top: 6px; padding: 0; border: 0; background: none; color: var(--accent); font: inherit; text-decoration: underline; cursor: pointer; }
 .modal ol { line-height: 1.6; padding-left: 22px; font-size: 14px; }
 .modal button { display: block; margin: 18px auto 0; }
 .modal-actions { display: flex; justify-content: center; gap: 10px; margin-top: 18px; }
@@ -1402,3 +1412,340 @@ body[data-layout="cmp"] .classic-library-tree.cmp-tree { display: none; }
 .network-check-item strong {
   font-size: 13px;
 }
+
+/* The GarlicSaves free queue, closed or open, and the jailbroken PS5 assistant. */
+.free-queue-card {
+  display: block;
+  border-left: 3px solid var(--danger, #d64545);
+}
+.free-queue-card.free-queue-open {
+  border-left-color: var(--success, #55d98d);
+}
+.free-queue-card [data-free-queue-when][hidden] {
+  display: none;
+}
+.free-queue-open-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+.free-queue-open-row > div {
+  min-width: 0;
+}
+.free-queue-card .free-queue-open-row .card-hint {
+  margin: 0;
+}
+.free-queue-card .free-queue-open-row button {
+  flex: none;
+  white-space: nowrap;
+}
+.free-queue-status,
+.free-queue-card .free-queue-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+  margin: 10px 0 0;
+  font-size: 12px;
+  color: var(--text-2);
+  font-variant-numeric: tabular-nums;
+}
+.free-queue-status:empty {
+  display: none;
+}
+.faq .free-queue-status {
+  margin: 0 0 10px;
+}
+.free-queue-card .free-queue-status {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border, rgba(255, 255, 255, 0.08));
+}
+.free-queue-status-label {
+  color: var(--text);
+  font-weight: 600;
+}
+.free-queue-status-value {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.free-queue-status-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--text-3, #888);
+  align-self: center;
+  flex: none;
+}
+.free-queue-status[data-state="closed"] .free-queue-status-dot {
+  background: var(--danger-border, #d64545);
+}
+.free-queue-status[data-state="open"] .free-queue-status-dot {
+  background: var(--success, #55d98d);
+}
+.free-queue-status[data-state="full"] .free-queue-status-dot {
+  background: var(--gold, #d6a545);
+}
+.free-queue-card[hidden] {
+  display: none;
+}
+.free-queue-card h3 {
+  margin: 0 0 6px;
+}
+.free-queue-card .card-hint {
+  margin: 0 0 10px;
+}
+.free-queue-options {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+.free-queue-options li {
+  display: grid;
+  grid-template-columns: minmax(110px, max-content) minmax(0, 1fr) auto;
+  gap: 4px 12px;
+  align-items: baseline;
+  font-size: 13px;
+}
+.free-queue-options span {
+  min-width: 0;
+  color: var(--text-2);
+  overflow-wrap: anywhere;
+}
+.free-queue-card .free-queue-options button {
+  justify-self: end;
+  white-space: normal;
+  text-align: right;
+}
+.local-oracle-dialog {
+  width: min(600px, calc(100vw - 40px));
+  max-height: calc(100vh - 40px);
+  overflow-y: auto;
+}
+.lo-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.lo-title h2 {
+  margin: 0;
+}
+.local-oracle-dialog .gs-close {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  margin: 0;
+  padding: 0;
+  border-radius: 50%;
+  font-size: 20px;
+  line-height: 1;
+}
+.local-oracle-dialog .lo-steps {
+  margin: 0 0 12px;
+  font-size: 13px;
+}
+.local-oracle-dialog .network-check-row button,
+.local-oracle-dialog .settings-actions button {
+  display: inline-block;
+  margin: 0;
+}
+.local-oracle-dialog .settings-actions {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 14px;
+}
+.local-oracle-dialog .network-check-item strong {
+  font-size: 13px;
+  font-weight: 600;
+}
+.local-oracle-dialog .network-check-item p {
+  margin: 4px 0 0;
+}
+@media (max-width: 1000px) {
+  .free-queue-options li {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .free-queue-card .free-queue-options button {
+    justify-self: start;
+    text-align: left;
+  }
+}
+
+.free-queue-card .link-button {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: 12px;
+  color: var(--text-2);
+  text-decoration: underline;
+  cursor: pointer;
+}
+.free-queue-card .link-button:hover,
+.free-queue-card .link-button:focus-visible {
+  color: var(--text);
+}
+
+/* Settings: GarlicSaves Priority Queue card (priority_queue_view.js).
+ * Flat CSS on purpose: the jsdom-based tests cannot parse nested rules. */
+.priority-card .priority-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 10px 0 4px;
+}
+
+.priority-card .priority-badge {
+  align-self: flex-start;
+  margin: 0;
+  padding: 3px 10px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-2);
+}
+
+.priority-card .priority-badge-ok {
+  border-color: var(--success);
+  color: var(--success);
+}
+
+.priority-card .priority-badge-warn {
+  border-color: var(--gold);
+  color: var(--gold);
+}
+
+.priority-card .priority-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 18px;
+}
+
+.priority-card .priority-days {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 96px;
+  padding: 10px 14px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg-input);
+}
+
+.priority-card .priority-days strong {
+  font-size: 30px;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+}
+
+.priority-card .priority-days span {
+  font-size: 11px;
+  color: var(--text-2);
+  text-align: center;
+}
+
+.priority-card .priority-rows {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 4px 14px;
+  flex: 1 1 240px;
+  min-width: 0;
+}
+
+.priority-card .priority-row {
+  display: contents;
+}
+
+.priority-card .priority-row-label {
+  font-size: 12px;
+  color: var(--text-2);
+}
+
+.priority-card .priority-row-value {
+  font-size: 12px;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+.priority-card .priority-row.on .priority-row-value {
+  color: var(--success);
+}
+
+.priority-card .priority-note {
+  margin: 0;
+  padding: 8px 10px;
+  border-left: 3px solid var(--primary);
+  border-radius: 6px;
+  background: var(--bg-input);
+  font-size: 12px;
+  color: var(--text-2);
+}
+
+.priority-card .priority-plans {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 10px;
+}
+
+.priority-card .priority-plan {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg-input);
+}
+
+.priority-card .priority-plan-name {
+  font-size: 11px;
+  color: var(--text-2);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.priority-card .priority-plan-price {
+  font-size: 15px;
+  color: var(--text);
+}
+
+.priority-card .priority-plan small {
+  font-size: 11px;
+  color: var(--text-2);
+}
+
+.priority-card .priority-benefits {
+  margin: 0;
+  padding-left: 18px;
+  font-size: 12px;
+  color: var(--text);
+}
+
+.priority-card .priority-benefits.muted {
+  color: var(--text-2);
+}
+
+.priority-card .priority-checked {
+  margin: 0;
+  font-size: 11px;
+  color: var(--text-3);
+}
+
+.priority-card .priority-actions {
+  flex-direction: row;
+  flex-wrap: wrap;
+  margin-top: 12px;
+  gap: 8px;
+}
+

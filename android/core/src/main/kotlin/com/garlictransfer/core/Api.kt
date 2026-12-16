@@ -74,6 +74,19 @@ data class UploadConfig(
     val autoPowerDelayMs: Long? = null,
     val pairingPrefixPath: String? = null,
     val expectedHostId: String? = null,
+    /**
+     * Ports redirected by root (iptables, for kernels without
+     * ip_unprivileged_port_start): the server binds the high ports above, the
+     * search answer still names this command port (the PS5 connects to 1004,
+     * which the kernel sends to [commandPort]).
+     */
+    val advertisedCommandPort: Int? = null,
+    /**
+     * With redirected ports, search answers also leave from this high port,
+     * which root rewrites to come from UDP 1006: an answer to a broadcast
+     * search would otherwise come back from the broadcast address.
+     */
+    val replyPort: Int? = null,
 )
 
 data class PairingOptions(
@@ -87,4 +100,8 @@ data class PairingOptions(
     val bindIp: String? = null,
     val discoveryPort: Int = 1006,
     val commandPort: Int = 1004,
+    /** Same as [UploadConfig.advertisedCommandPort], for pairing. */
+    val advertisedCommandPort: Int? = null,
+    /** Same as [UploadConfig.replyPort], for pairing. */
+    val replyPort: Int? = null,
 )

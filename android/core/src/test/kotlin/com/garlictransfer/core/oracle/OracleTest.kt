@@ -326,4 +326,26 @@ class OracleTest {
             return if (url.endsWith("/result")) resultResponse else getResponses.removeFirst()
         }
     }
+
+    // 15/12/2026: 50 free jobs a day per user; past it, stop at once.
+    @Test
+    fun `htos derive stops at once when the free jobs of the day are used`() {
+        var now = 0L
+        var posts = 0
+        val transport = object : HttpTransport {
+            override fun postMultipart(url: String, headers: Map<String, String>, fields: Map<String, String>): String {
+                posts++
+                throw DtException("HTOS POST $url failed with HTTP 429: {\"error\":\"Daily limit reached: 50 jobs per day\"}")
+            }
+            override fun get(url: String, headers: Map<String, String>): String = error("no stats needed")
+        }
+        val error = assertThrows<DtException> {
+            HtosDeriver("https://htos.example", "worker-123", transport, sleeper = { now += it }, clock = { now })
+                .derive(ByteArray(16), ByteArray(16))
+        }
+        assertEquals(HtosDeriver.FREE_DAILY_LIMIT, error.message)
+        assertEquals(1, posts)
+        assertTrue(!HtosDeriver.dailyLimitMessage("Free submissions are closed"))
+    }
+
 }

@@ -12,6 +12,8 @@ const { pathToFileURL } = require('node:url');
 const { getNetworkStatus, openAdapterProperties, setNetworkProfile, runPowerShell, elevate } = require('./windows_network.cjs');
 const { allowFirewallAccess } = require('./windows_firewall.cjs');
 const { startRemoteOracle, stopRemoteOracle } = require('./remote_oracle.cjs');
+const freeQueue = require('./free_queue.cjs');
+const { checkLocalOracle } = require('./local_oracle_check.cjs');
 const { loadSettings, saveSettings } = require('./config.cjs');
 const { authorizeDevice } = require('./device_auth.cjs');
 const { checkForUpdates, isUpdateUrl } = require('./updates.cjs');
@@ -206,6 +208,12 @@ async function ensureOracle(options, session) {
     if (!options.workerKey) {
       if (window && !window.isDestroyed()) window.webContents.send('device:event', { type: 'required' });
       throw new Error('Authorize the app first!');
+    }
+    // A closed GarlicSaves free queue stops the transfer before the PS5
+    // session opens (Priority Queue members go on).
+    if ((await freeQueueGate.check()).closed) {
+      send('log', { message: `[oracle] ${freeQueue.CLOSED}` });
+      throw Object.assign(new Error(freeQueue.CLOSED), { code: 'FREE_QUEUE_CLOSED' });
     }
     const relay = await startRemoteOracle({
       serverUrl: options.serverUrl,
@@ -886,7 +894,7 @@ async function loadInterface(language, page) {
 }
 
 app.whenReady().then(() => {
-  if (process.platform === 'win32' && app.isPackaged) void cleanUpdates(updateRoot, app.getVersion()).catch(console.warn);
+  if (['win32', 'linux'].includes(process.platform) && app.isPackaged) void cleanUpdates(updateRoot, app.getVersion()).catch(console.warn);
   let startup;
   try {
     registerSkinHandler(protocol, url => resolveSkinAsset(path.join(__dirname, 'skins'), skinsFolder(), url));
@@ -1204,10 +1212,21 @@ ipcMain.handle('help:error-lookup', (_event, code) => {
   if (!url) throw new Error('Not a PS5 error code');
   return shell.openExternal(url);
 });
+// Links in the release notes: https on GitHub or GarlicSaves only.
+ipcMain.handle('updates:open-link', (_event, url) => {
+  let parsed;
+  try { parsed = new URL(String(url)); } catch { throw new Error('Invalid link'); }
+  if (parsed.protocol !== 'https:' || parsed.username || parsed.password
+      || !['github.com', 'garlicsaves.com', 'www.garlicsaves.com'].includes(parsed.hostname)) throw new Error('This link is not opened from the release notes.');
+  return shell.openExternal(parsed.href);
+});
 ipcMain.handle('updates:check', () => checkForUpdates(app.getVersion(), { proxyUrl: loadSettings().proxyUrl }));
 ipcMain.handle('updates:open', async (event, downloadUrl) => {
   if (!isUpdateUrl(downloadUrl)) throw new Error('Invalid update download URL');
-  if (process.platform !== 'win32' || !app.isPackaged || process.env.PORTABLE_EXECUTABLE_FILE) return shell.openExternal(downloadUrl);
+  // Setup, portable exe and AppImage install themselves; the rest (macOS,
+  // .deb, unpackaged runs) open the download link.
+  const selfInstall = app.isPackaged && (process.platform === 'win32' || (process.platform === 'linux' && Boolean(process.env.APPIMAGE)));
+  if (!selfInstall) return shell.openExternal(downloadUrl);
   requireNetworkWindow(event);
   if (updatePending) throw new Error('An update is already in progress.');
   const busy = () => active || hasActiveSaveJob() || storageOperations || networkChangePending
@@ -1218,6 +1237,11 @@ ipcMain.handle('updates:open', async (event, downloadUrl) => {
     const proxyUrl = loadSettings().proxyUrl;
     const update = await checkForUpdates(app.getVersion(), { proxyUrl });
     if (update.downloadUrl !== downloadUrl) throw new Error('The available update changed. Check again.');
+    if (!update.backgroundInstall) {
+      // No package this copy can install by itself: open the release page.
+      updatePending = false;
+      return shell.openExternal(downloadUrl);
+    }
     const staged = await stageUpdate(update, updateRoot, { proxyUrl });
     if (busy()) {
       await fs.promises.rm(staged.directory, { recursive: true, force: true });
@@ -1380,6 +1404,23 @@ const priorityWindow = createPriorityWindow({
   },
 });
 ipcMain.handle('priority:status', () => priorityAccount.read());
+// Is the GarlicSaves free queue closed for this account (free_queue.cjs)?
+const freeQueueGate = freeQueue.createFreeQueueGate({
+  readStats: () => garlicStatus.read(),
+  readPriority: () => priorityAccount.read(),
+});
+// Settings → Oracle → "Set up a jailbroken PS5": sends the helper and checks
+// its key and save services.
+ipcMain.handle('local-oracle:test', async (event, host) => {
+  if (!window || event.sender !== window.webContents) throw new Error('Not allowed.');
+  if (active || hasActiveSaveJob() || storageOperations) throw new Error('Finish the current transfer or save operation first.');
+  const result = await checkLocalOracle(host, {
+    ensureTransfer: (target, port) => localHelper.ensureTransfer(target, port),
+    ensureSave: target => localHelper.ensure(target),
+  });
+  send('log', { message: `[local] Jailbroken PS5 test: ${result.steps.map(step => `${step.id} ${step.state}`).join(', ')}` });
+  return result;
+});
 ipcMain.handle('priority:open', (_event, kind) => {
   if (!['get', 'manage'].includes(kind)) throw new Error('Unknown GarlicSaves page.');
   return priorityWindow.open(kind);

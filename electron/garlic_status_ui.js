@@ -43,13 +43,13 @@
     let last = null, lastAt = 0, checkedAt = '';
     let good = null, panelLoading = false, panelDirty = false, panelSignature = '', badgeText = '';
     let watching = null, panelTimer = null;
-    // Priority Queue membership: the panel shows the free queue (XX/500) or,
+    // Priority Queue membership: the panel shows the free queue (XX/200) or,
     // for members, their queue. Read when the panel opens (once a minute at
     // most) and whenever the Settings card reads it (after a purchase too).
     let priority = null, priorityAt = 0, priorityReading = null;
     const membership = () => (priority?.state === 'ok' ? priority.membership || null : null);
-    const readPriority = async () => {
-      if (typeof api.priorityStatus !== 'function' || Date.now() - priorityAt < 60000) return;
+    const readPriority = async (force = false) => {
+      if (typeof api.priorityStatus !== 'function' || (!force && Date.now() - priorityAt < 60000)) return;
       if (priorityReading) return priorityReading;
       priorityReading = (async () => {
         let status;
@@ -62,7 +62,7 @@
       const before = membership()?.state === 'active';
       priority = event.detail; priorityAt = Date.now();
       const now = membership()?.state === 'active';
-      if (last) paint();
+      if (last) { paint(); void announceFreeQueue(); }
       drawPanel(true);
       // Bought or ended: read the queues again for the new view.
       if (before !== now && dialog?.open) void refreshPanel();
@@ -97,9 +97,36 @@
       }
       paintChecked();
     };
+    // Tell the free-queue cards (free_queue_view.js) whether the free queue
+    // is closed or open, live. The cards for this account (closed without a
+    // Priority Queue) only follow once the Priority Queue status is known.
+    // A change between closed and open is also written in the log.
+    let freeQueueSent = '', freeQueueLogged = '';
+    const announceFreeQueue = async () => {
+      const view = root.GarlicFreeQueueView;
+      if (!view) return;
+      if (view.closedForAccount(last, false) && !priorityAt) await readPriority(true);
+      const state = view.state(last);
+      const closed = view.closedForAccount(last, membership()?.state === 'active');
+      const queued = Number.isSafeInteger(last?.freeQueued) ? last.freeQueued : null;
+      const reopenIn = Number.isSafeInteger(last?.freeQueueReopenIn) ? last.freeQueueReopenIn : 0;
+      const key = `${state}|${closed}|${queued}|${reopenIn}|${checkedAt}`;
+      if (key === freeQueueSent) return;
+      freeQueueSent = key;
+      document.dispatchEvent(new root.CustomEvent('garlic-free-queue', { detail: { state, closed, queued, reopenIn, at: checkedAt } }));
+      if ((state === 'closed' || state === 'open') && state !== freeQueueLogged) {
+        const before = freeQueueLogged;
+        freeQueueLogged = state;
+        // The first reading is only written when the queue is closed.
+        if ((before || state === 'closed') && typeof root.appendLog === 'function') {
+          root.appendLog(state === 'closed' ? uiText('The GarlicSaves free queue is closed.') : uiText('The GarlicSaves free queue is open again.'));
+        }
+      }
+    };
     const apply = (status, at = '') => {
       last = status; lastAt = Date.now(); checkedAt = at || new Date(lastAt).toISOString();
       paint(); drawPanel();
+      void announceFreeQueue();
     };
     const syncWatch = () => {
       badge.hidden = workers ? !workers.checked : false;

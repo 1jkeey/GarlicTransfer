@@ -683,6 +683,15 @@ def approval_rejection(result, prefix, options):
         else:
             hint = (" Check that the decimal PSN account ID belongs to a user"
                     " logged in on this console.")
+    elif result == 0x6:
+        # Issues #41 (14.00) and #95 (14.10): the PS5 answers 0x6 about 20 s
+        # after the request, without a power prompt, with either product code
+        # (0x282 or 0x284). Tested on 14.10: the PS5 user was not signed in to
+        # PSN, and signing in there now asks for a system update.
+        hint = (" The PS5 refused without asking for the power button. This"
+                " happens when the PS5 user is not signed in to PSN (on 14.00"
+                " to 14.21, signing in asks for a system update). Sign the user"
+                " in to PSN on the PS5, then browse again.")
     elif stored:
         hint = " The saved pairing was not accepted; pair this PS5 again."
     return f"client rejected Data Transfer with result {result:#x}.{hint}", stored

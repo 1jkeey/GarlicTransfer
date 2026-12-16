@@ -78,6 +78,7 @@ import com.garlictransfer.core.oracle.HtosDeriver
 import com.garlictransfer.core.oracle.OracleDeriver
 import com.garlictransfer.core.pair.Pairing
 import com.garlictransfer.core.DtException
+import com.garlictransfer.android.root.PortMode
 import com.garlictransfer.android.root.Ports
 import com.garlictransfer.android.root.RootHelper
 import kotlinx.coroutines.Dispatchers
@@ -306,7 +307,7 @@ class ConsoleViewModel(application: Application) : AndroidViewModel(application)
             return
         }
         val prefix = Profiles.pairingPrefix(getApplication(), console.hostId, console.firmware)
-        val options = PairingOptions(
+        val baseOptions = PairingOptions(
             ps5Ip = console.host,
             hostId = console.hostId,
             systemVersion = console.firmware,
@@ -317,18 +318,29 @@ class ConsoleViewModel(application: Application) : AndroidViewModel(application)
         update { it.copy(pairingActive = true, error = null) }
         appendLog("[pair] pairing listener starting; select “GarlicTransfer Pairing” on the PS5")
         pairingJob = viewModelScope.launch(Dispatchers.IO) {
-            var portsOpened = false
+            var portMode: PortMode? = null
+            var options = baseOptions
             try {
                 // The PS5 answers on UDP 1006 and TCP 1004: below 1024, so most
                 // phones need root. Open them with root when it is there; else
                 // stop with a clear message instead of "network error".
                 if (Ports.lowPortsBlocked()) {
-                    if (RootHelper.isRootAvailable() && RootHelper.allowLowPorts()) {
-                        portsOpened = true
-                        appendLog("[pair] root: ports 1004–1006 opened until pairing ends")
-                    } else {
+                    if (!RootHelper.isRootAvailable()) {
+                        RootHelper.diagnostics(getApplication()).forEach { appendLog(it) }
                         throw DtException(getApplication<Application>().getString(R.string.pair_needs_root))
                     }
+                    // The stock ports, or iptables on kernels without ip_unprivileged_port_start.
+                    portMode = RootHelper.openPorts { appendLog(it) }
+                        ?: throw DtException(getApplication<Application>().getString(R.string.root_open_failed))
+                    if (portMode == PortMode.REDIRECT) {
+                        options = baseOptions.copy(
+                            commandPort = RootHelper.REDIRECT_COMMAND_PORT,
+                            discoveryPort = RootHelper.REDIRECT_DISCOVERY_PORT,
+                            advertisedCommandPort = Ports.COMMAND_PORT,
+                            replyPort = RootHelper.REDIRECT_REPLY_PORT,
+                        )
+                    }
+                    appendLog("[pair] root: ports 1004–1006 opened until pairing ends")
                 }
                 val deriver = if (settings.useRemoteOracle && settings.serverUrl.isNotBlank()) {
                     HtosDeriver(settings.serverUrl, settings.workerKey, onLog = { appendLog(it) })
@@ -345,7 +357,7 @@ class ConsoleViewModel(application: Application) : AndroidViewModel(application)
                 appendFailureDetails(failure)
                 if (!message.isNullOrEmpty()) update { it.copy(error = message) }
             } finally {
-                if (portsOpened) RootHelper.restoreDefaultPortFloor()
+                RootHelper.closePorts(portMode)
                 update { it.copy(pairingActive = false) }
             }
         }

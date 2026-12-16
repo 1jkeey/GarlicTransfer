@@ -83,6 +83,8 @@ object Power {
 
 fun powerResultHint(result: Long, hostId: String?): String = when (result) {
     0x11L -> "Request User is not exist on the console; the account ID or pairing prefix belongs to a different PSN user."
+    // Issues #41 / #95: 0x6 with either product code when the PS5 user is not signed in to PSN.
+    0x6L -> "The PS5 refused without asking for the power button (result 0x6). This happens when the PS5 user is not signed in to PSN (on 14.00 to 14.21, signing in asks for a system update). Sign the user in to PSN on the PS5, then browse again."
     0x17L -> "Hardware mismatch for host ${hostId ?: "unknown"}; set the correct hardware ID in settings."
     else -> "power request failed with result 0x${result.toString(16)}"
 }

@@ -4,8 +4,12 @@
   else root.UpdatePrompt = api;
 })(typeof window === 'object' ? window : globalThis, function build() {
   // Function = Update Prompt
+<<<<<<< HEAD
   const plain = (source, ...values) => typeof source === 'string' ? source : String.raw(source, ...values);
   function create(document, { canPresent = () => true, beforePresent, onDownload, storage, text = plain } = {}) {
+=======
+  function create(document, { canPresent = () => true, beforePresent, onDownload, openLink, storage, text = value => value } = {}) {
+>>>>>>> pr-97
     const view = document.defaultView;
     const dialog = document.getElementById('updateRequiredDialog');
     const versions = document.getElementById('updateRequiredVersions');
@@ -29,7 +33,11 @@
           ? text`Download for ${pending.systemLabel}: ${pending.assetName}`
           : `${pending.systemLabel ? pending.systemLabel + '. ' : ''}${text('Choose the package for your system on the official releases page.')}`;
       }
-      if (notes) notes.textContent = pending.releaseNotes || text('No release notes were provided for this version.');
+      if (!notes) return;
+      // Rendered Markdown (release_notes.js), or plain text without it.
+      const renderer = view.GarlicReleaseNotes;
+      if (renderer && pending.releaseNotes) renderer.show(notes, pending.releaseNotes, { text, openLink });
+      else notes.textContent = pending.releaseNotes || text('No release notes were provided for this version.');
     }
     // Function = Update Ready
     function ready() {
