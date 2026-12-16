@@ -61,7 +61,8 @@ test('the AppImage is swapped for the verified one and started again', async t =
   let args;
   launchUpdate(staged, { env: { APPIMAGE: target }, spawnImpl: (...values) => { args = values; return { on() {}, unref() {} }; } });
   assert.deepEqual(await fs.readFile(target), bytes);
-  assert.equal((await fs.stat(target)).mode & 0o111, 0o111, 'the new AppImage can run');
+  // Windows has no execute bits; AppImages only run on Linux anyway.
+  if (process.platform !== 'win32') assert.equal((await fs.stat(target)).mode & 0o111, 0o111, 'the new AppImage can run');
   assert.deepEqual([args[0], args[1][2]], ['/bin/sh', target]);
   await assert.rejects(stageUpdate({ ...appImage, assetName: 'GarlicTransfer-0.4.27.deb' }, root), /verified/);
 });
