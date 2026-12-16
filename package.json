@@ -29,6 +29,12 @@
   "build": {
     "appId": "com.earthonion.garlictransfer",
     "productName": "GarlicTransfer",
+    "compression": "maximum",
+    "afterPack": "build/after_pack.cjs",
+    "electronLanguages": [
+      "en-US",
+      "zh-CN"
+    ],
     "win": {
       "target": [
         {
