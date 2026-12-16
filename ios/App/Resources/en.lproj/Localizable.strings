@@ -847,7 +847,7 @@
 "Save server key" = "Save server key";
 "Cancel editing" = "Cancel editing";
 "Edit server key" = "Edit server key";
-"Finish queued jobs before switching servers or keys." = "Finish queued jobs before switching servers or keys.";
+"Finish active work or resolve unfinished submitted jobs before switching servers or keys." = "Finish active work or resolve unfinished submitted jobs before switching servers or keys.";
 "Refresh" = "Refresh";
 "Retry" = "Retry";
 "Check your connection and try again." = "Check your connection and try again.";
@@ -1420,8 +1420,7 @@
 "Confirm on your PS5 that the worker has stopped. The app also checks that the emergency stop port refuses connections before clearing the session. This does not stop the worker." = "Confirm on your PS5 that the worker has stopped. The app also checks that the emergency stop port refuses connections before clearing the session. This does not stop the worker.";
 
 "App Icon" = "App Icon";
-"Angel Garlic" = "Angel Garlic";
-"Classic Garlic" = "Classic Garlic";
+"Garlic" = "Garlic";
 "Default icon" = "Default icon";
 "Icon switching is unavailable for this installation." = "Icon switching is unavailable for this installation.";
 "Unable to change app icon" = "Unable to change app icon";
@@ -1497,7 +1496,7 @@
 
 "Free queue count unavailable" = "Free queue count unavailable";
 
-"Free queue is full (250 jobs). Wait until the queue drops below 250 or use Priority. Your saves are kept." = "Free queue is full (250 jobs). Wait until the queue drops below 250 or use Priority. Your saves are kept.";
+"Free queue is full (200 jobs). Wait until the queue drops below 200 or use Priority. Your saves are kept." = "Free queue is full (200 jobs). Wait until the queue drops below 200 or use Priority. Your saves are kept.";
 
 "Checking queue…" = "Checking queue…";
 
@@ -1587,9 +1586,231 @@
 "Previous publication must be reconciled in GitHub Actions." = "Previous publication must be reconciled in GitHub Actions.";
 "Public release verified." = "Public release verified.";
 "Check publication result" = "Check publication result";
-"Enter PUBLISH followed by the exact SHA-256. The owner must enable live promotion and the prepared source must be on main." = "Enter PUBLISH followed by the exact SHA-256. The owner must enable live promotion and the prepared source must be on main.";
+"Enter PUBLISH followed by the exact SHA-256. The owner must enable live promotion. Prepared source is synchronized to main during publication." = "Enter PUBLISH followed by the exact SHA-256. The owner must enable live promotion. Prepared source is synchronized to main during publication.";
 "Publication confirmation" = "Publication confirmation";
 "Publish this exact IPA?" = "Publish this exact IPA?";
 "This requests a public release only if every server-side gate passes." = "This requests a public release only if every server-side gate passes.";
 "Developer" = "Developer";
 "Checking developer builds…" = "Checking developer builds…";
+
+"Personal Jailbreak Helper - Experimental" = "Personal Jailbreak Helper - Experimental";
+
+"Personal Jailbreak Helper" = "Personal Jailbreak Helper";
+
+"Personal Jailbreak Helper selected" = "Personal Jailbreak Helper selected";
+"Local worker diagnostics" = "Local worker diagnostics";
+
+// Hosted server and Oracle settings
+"Hosted server" = "Hosted server";
+"Server settings" = "Server settings";
+"Reauthorize GarlicSaves" = "Reauthorize GarlicSaves";
+"Reauthorize server" = "Reauthorize server";
+"Server dashboard" = "Server dashboard";
+"Not configured" = "Not configured";
+"Select your jailbroken PS5 and start the local helper before enabling local processing." = "Select your jailbroken PS5 and start the local helper before enabling local processing.";
+"Decrypt, encrypt and resign using your JB PS5. When off, saves use the selected hosted server." = "Decrypt, encrypt and resign using your JB PS5. When off, saves use the selected hosted server.";
+"Use your JB PS5 for pairing and transfer keys. When off, transfers use the selected hosted server." = "Use your JB PS5 for pairing and transfer keys. When off, transfers use the selected hosted server.";
+"Switch to hosted server?" = "Switch to hosted server?";
+"Interrupted local saves will return to the pending queue. Original files and completed results are kept. Nothing is uploaded until you manually start the queue with the selected server." = "Interrupted local saves will return to the pending queue. Original files and completed results are kept. Nothing is uploaded until you manually start the queue with the selected server.";
+"Use the official GarlicSaves server or a compatible HTTPS server you trust. Enter the server root URL, not the registration page." = "Use the official GarlicSaves server or a compatible HTTPS server you trust. Enter the server root URL, not the registration page.";
+"Server saved." = "Server saved.";
+"Advanced server key" = "Advanced server key";
+"Hide server key" = "Hide server key";
+"Show server key" = "Show server key";
+"Manual server key saved. Not yet verified by the server." = "Manual server key saved. Not yet verified by the server.";
+"Only use a server you trust with your save files. Each server has separate authorization. Your existing key is not sent to another server." = "Only use a server you trust with your save files. Each server has separate authorization. Your existing key is not sent to another server.";
+"Hosted saves are submitted individually on custom servers." = "Hosted saves are submitted individually on custom servers.";
+"Enter a valid HTTPS server root URL." = "Enter a valid HTTPS server root URL.";
+"Finish the current transfer review before changing the transfer Oracle." = "Finish the current transfer review before changing the transfer Oracle.";
+"Authorize this installation on the selected server." = "Authorize this installation on the selected server.";
+"Server changed." = "Server changed.";
+"Finish or resolve queued jobs before changing the server." = "Finish or resolve queued jobs before changing the server.";
+"Finish or resolve queued jobs before changing the server key." = "Finish or resolve queued jobs before changing the server key.";
+"Enter a valid nonempty server key." = "Enter a valid nonempty server key.";
+"Active work is running. Wait for it to finish or cancel it in Activity." = "Active work is running. Wait for it to finish or cancel it in Activity.";
+"Console discovery is running. Try again when it finishes." = "Console discovery is running. Try again when it finishes.";
+"Finish active transfers before changing the transfer Oracle." = "Finish active transfers before changing the transfer Oracle.";
+
+// Hosted server queue recovery
+"Finish the current transfer review before changing servers." = "Finish the current transfer review before changing servers.";
+"Finish or cancel authorization before changing servers." = "Finish or cancel authorization before changing servers.";
+"Authorization cleanup is pending. Check Diagnostics before switching." = "Authorization cleanup is pending. Check Diagnostics before switching.";
+"Confirmed failed jobs can be requeued without submitting them." = "Confirmed failed jobs can be requeued without submitting them.";
+"Resolve the unfinished jobs listed below on the current server before switching." = "Resolve the unfinished jobs listed below on the current server before switching.";
+"Requeue failed saves" = "Requeue failed saves";
+"Requeue failed saves?" = "Requeue failed saves?";
+"Original files are kept. No jobs will be submitted until you manually start the queue." = "Original files are kept. No jobs will be submitted until you manually start the queue.";
+
+// Custom server authorization errors
+"The selected server returned HTTP 404 for /api/v1/device/code. Ask its administrator whether device authorization is supported." = "The selected server returned HTTP 404 for /api/v1/device/code. Ask its administrator whether device authorization is supported.";
+"The selected server returned HTTP 404 for /api/v1/device/token. Request a new code or contact its administrator." = "The selected server returned HTTP 404 for /api/v1/device/token. Request a new code or contact its administrator.";
+
+"Christmas Garlic" = "Christmas Garlic";
+
+"Free queue closed" = "Free queue closed";
+"Free queue closed. New free jobs are paused. Your saves and accepted jobs are kept." = "Free queue closed. New free jobs are paused. Your saves and accepted jobs are kept.";
+
+"Experimental download layout" = "Experimental download layout";
+"Try a simpler save picker with a fixed download button and collapsible PSN profiles. Turn this off to return to the original layout." = "Try a simpler save picker with a fixed download button and collapsible PSN profiles. Turn this off to return to the original layout.";
+
+
+"Using account default" = "Using account default";
+
+// Release verification
+"Advanced firmware settings" = "Advanced firmware settings";
+"Advanced worker settings" = "Advanced worker settings";
+"Build number" = "Build number";
+"Latest version unavailable" = "Latest version unavailable";
+"Minimum supported version" = "Minimum supported version";
+"Open iOS app settings" = "Open iOS app settings";
+"Power confirmation completed" = "Power confirmation completed";
+"Preview non-priority user" = "Preview non-priority user";
+"Visual preview only." = "Visual preview only.";
+"Unknown date" = "Unknown date";
+"Unable to verify the saved IPA. Download it again before sharing or opening a signer." = "Unable to verify the saved IPA. Download it again before sharing or opening a signer.";
+
+"Previous failed publication reconciled." = "Previous failed publication reconciled.";
+
+"Previous failed publication reconciled. No release or tag exists. You may publish an approved IPA." = "Previous failed publication reconciled. No release or tag exists. You may publish an approved IPA.";
+
+"Signed preflight run ID" = "Signed preflight run ID";
+"Load signed preflight" = "Load signed preflight";
+
+"Imported from Files" = "Imported from Files";
+"Already-encrypted saves imported from Files. Transferred without resigning." = "Already-encrypted saves imported from Files. Transferred without resigning.";
+"Processed in GarlicTransfer" = "Processed in GarlicTransfer";
+"Saves you encrypted or resigned using GarlicTransfer." = "Saves you encrypted or resigned using GarlicTransfer.";
+"Originals from PS5" = "Originals from PS5";
+"Unmodified backups for restoring to their original console and account." = "Unmodified backups for restoring to their original console and account.";
+"Unknown game" = "Unknown game";
+"Choose an encrypted PS5 image or ZIP. The destination title can be checked before transfer." = "Choose an encrypted PS5 image or ZIP. The destination title can be checked before transfer.";
+
+"The free queue is suspended until further notice. Priority access is required." = "The free queue is suspended until further notice. Priority access is required.";
+
+"Installed source" = "Installed source";
+"Standalone iOS" = "Standalone iOS";
+"Upstream GarlicTransfer" = "Upstream GarlicTransfer";
+"Unknown distribution" = "Unknown distribution";
+"Standalone iOS update available" = "Standalone iOS update available";
+"Standalone iOS release available" = "Standalone iOS release available";
+"Switch to the standalone iOS release to receive future updates directly." = "Switch to the standalone iOS release to receive future updates directly.";
+
+"Build details" = "Build details";
+"Installed build" = "Installed build";
+"Available build" = "Available build";
+"Installed version" = "Installed version";
+"Latest version" = "Latest version";
+"Available standalone version" = "Available standalone version";
+"Standalone version available" = "Standalone version available";
+"Switch to Standalone" = "Switch to Standalone";
+"Download Update" = "Download Update";
+"Development build" = "Development build";
+"Running a newer version" = "Running a newer version";
+"Update status unavailable" = "Update status unavailable";
+"Build numbers are independent between distributions." = "Build numbers are independent between distributions.";
+"Switch to Standalone?" = "Switch to Standalone?";
+"Switching distributions is optional. Back up your saves and install over the existing app using a compatible signing identity." = "Switching distributions is optional. Back up your saves and install over the existing app using a compatible signing identity.";
+"This is a separate distribution, not a confirmed upgrade." = "This is a separate distribution, not a confirmed upgrade.";
+"View standalone version" = "View standalone version";
+
+"Server key could not be verified. The existing key was kept." = "Server key could not be verified. The existing key was kept.";
+"$1 · Single use" = "$1 · Single use";
+"20 successful API jobs, including PPR. Failed jobs do not count toward your allowance." = "20 successful API jobs, including PPR. Failed jobs do not count toward your allowance.";
+"$5 · 30 days" = "$5 · 30 days";
+"Unlimited successful API jobs. Process two save jobs at once." = "Unlimited successful API jobs. Process two save jobs at once.";
+"15 API jobs per minute, including PPR. Jobs count as operations, not individual saves." = "15 API jobs per minute, including PPR. Jobs count as operations, not individual saves.";
+"Priority does not fix network, app or save errors." = "Priority does not fix network, app or save errors.";
+"Single-use priority" = "Single-use priority";
+"Check GarlicSaves for your remaining job allowance." = "Check GarlicSaves for your remaining job allowance.";
+"Single-use priority processes one job at a time." = "Single-use priority processes one job at a time.";
+
+"Single use" = "Single use";
+"30 days" = "30 days";
+
+"API jobs remaining" = "API jobs remaining";
+"API jobs used" = "API jobs used";
+"API job allowance" = "API job allowance";
+"Job allowance used up" = "Job allowance used up";
+"Priority inactive" = "Priority inactive";
+"Running low on API jobs" = "Running low on API jobs";
+"Job allowance unavailable" = "Job allowance unavailable";
+"Refresh allowance" = "Refresh allowance";
+"Your single-use allowance is exhausted. Get Priority to continue submitting priority jobs." = "Your single-use allowance is exhausted. Get Priority to continue submitting priority jobs.";
+"Only a few successful jobs remain. Renew priority before starting more work." = "Only a few successful jobs remain. Renew priority before starting more work.";
+"Jobs count as successful API operations, including PPR, not individual saves." = "Jobs count as successful API operations, including PPR, not individual saves.";
+
+"Single-use · 20 jobs" = "Single-use · 20 jobs";
+"Preview the allowance in Settings and the queue status bar." = "Preview the allowance in Settings and the queue status bar.";
+"20 successful API jobs" = "20 successful API jobs";
+"Unlimited successful API jobs" = "Unlimited successful API jobs";
+"Failed jobs do not count." = "Failed jobs do not count.";
+"2 save jobs at once" = "2 save jobs at once";
+"15 API jobs/min, including PPR. Jobs count as operations, not individual saves." = "15 API jobs/min, including PPR. Jobs count as operations, not individual saves.";
+"Priority details" = "Priority details";
+
+"Installation" = "Installation";
+
+"Resigned & encrypted saves" = "Resigned & encrypted saves";
+"Original PS5 backups" = "Original PS5 backups";
+"Select saves you have already resigned or encrypted." = "Select saves you have already resigned or encrypted.";
+"Refresh PS5 accounts" = "Refresh PS5 accounts";
+"Checking destination account…" = "Checking destination account…";
+"Destination account verified" = "Destination account verified";
+"Account not found on PS5. Refresh PS5 accounts. If it is still missing, resign or encrypt for the Account ID shown by that PS5." = "Account not found on PS5. Refresh PS5 accounts. If it is still missing, resign or encrypt for the Account ID shown by that PS5.";
+"Original account not recorded" = "Original account not recorded";
+"Connect to PS5" = "Connect to PS5";
+"PS5 accounts refreshed. Finish and reboot your PS5 before uploading." = "PS5 accounts refreshed. Finish and reboot your PS5 before uploading.";
+"No saves will be downloaded. Keep your device unlocked and follow the PS5 prompts." = "No saves will be downloaded. Keep your device unlocked and follow the PS5 prompts.";
+"No saves will be downloaded. Your selected saves are kept." = "No saves will be downloaded. Your selected saves are kept.";
+"PS5 accounts" = "PS5 accounts";
+"Account format mismatch. Use the Account ID shown by the destination PS5 and resign or encrypt again." = "Account format mismatch. Use the Account ID shown by the destination PS5 and resign or encrypt again.";
+"Transfer details" = "Transfer details";
+"%lld saves selected" = "%lld saves selected";
+"Ambiguous or invalid target PS5 user." = "Ambiguous or invalid target PS5 user.";
+
+"Smart Import" = "Smart Import";
+"Imported decrypted save" = "Imported decrypted save";
+"Resign encrypted save before uploading." = "Resign encrypted save before uploading.";
+
+"Resign all (%lld)" = "Resign all (%lld)";
+
+"Prepared for the target account" = "Prepared for the target account";
+"No additional resign is needed for the same account." = "No additional resign is needed for the same account.";
+"Decrypt encrypted saves to edit them." = "Decrypt encrypted saves to edit them.";
+"Encrypt decrypted saves for the target account. No additional resign is needed." = "Encrypt decrypted saves for the target account. No additional resign is needed.";
+"Resign encrypted saves when changing the account. Saves already encrypted for the correct account do not need resigning." = "Resign encrypted saves when changing the account. Saves already encrypted for the correct account do not need resigning.";
+"Ready to upload" = "Ready to upload";
+"Encrypt or resign for the target account, then upload. No additional resign is needed for the same account." = "Encrypt or resign for the target account, then upload. No additional resign is needed for the same account.";
+"Show previous versions" = "Show previous versions";
+"Older linked versions are kept in Saves." = "Older linked versions are kept in Saves.";
+"Previous version" = "Previous version";
+"Select only one version of the same save." = "Select only one version of the same save.";
+"Imported encrypted saves need resigning if the account differs or is unknown." = "Imported encrypted saves need resigning if the account differs or is unknown.";
+
+"Already encrypted or resigned for your account? Upload directly." = "Already encrypted or resigned for your account? Upload directly.";
+"Previous versions" = "Previous versions";
+"No original PS5 backups" = "No original PS5 backups";
+"Build %lld" = "Build %lld";
+
+"jxz4y repository" = "jxz4y repository";
+"earthonion repository" = "earthonion repository";
+
+"jxz4y repository (Recommended)" = "jxz4y repository (Recommended)";
+
+"Recheck GitHub access" = "Recheck GitHub access";
+"Manage your GitHub token in Settings → Updates." = "Manage your GitHub token in Settings → Updates.";
+
+"Free queue open" = "Free queue open";
+
+"Preview monthly Priority" = "Preview monthly Priority";
+"Preview one-time Priority ($5)" = "Preview one-time Priority ($5)";
+"Preview single-use Priority ($1)" = "Preview single-use Priority ($1)";
+
+"Monthly Priority" = "Monthly Priority";
+"One-time Priority" = "One-time Priority";
+"$1 · 20 API jobs" = "$1 · 20 API jobs";
+"Account previews" = "Account previews";
+"Choose one preview, then return to Settings. Sample data only." = "Choose one preview, then return to Settings. Sample data only.";
+"Live account API" = "Live account API";
+"The live API test reads the authorized account only." = "The live API test reads the authorized account only.";
+"Free queue" = "Free queue";

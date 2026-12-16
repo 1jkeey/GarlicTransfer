@@ -67,6 +67,26 @@ final class SaveGameGroupingTests:XCTestCase {
         XCTAssertFalse(empty.canDelete)
         XCTAssertFalse(empty.canQueue)
     }
+    func testUploadVersionsOnlyHideExplicitSameAccountAndRegionParents() {
+        let original=UUID(),resigned=UUID(),newest=UUID(),differentAccount=UUID(),differentRegion=UUID(),unrelated=UUID(),missing=UUID()
+        let a="0123456789abcdef",b="fedcba9876543210"
+        func version(_ id:UUID,_ parent:UUID?,_ operation:GarlicCore.Operation = .resign,_ account:String = "0123456789abcdef",_ region:String? = nil,_ available:Bool = true)->UploadVersionPolicy.Version {
+            .init(id:id,parent:parent,operation:operation,account:account,region:region,available:available)
+        }
+        let links=UploadVersionPolicy.links([
+            version(original,nil,.encrypt,a),version(resigned,original,.resign,a.uppercased()),
+            version(newest,resigned),version(differentAccount,original,.resign,b),
+            version(differentRegion,original,.resign,a,"PPSA00001"),
+            version(unrelated,nil,.encrypt),version(missing,newest,.resign,a,nil,false)
+        ])
+        XCTAssertEqual(links,[resigned:original,newest:resigned])
+        XCTAssertEqual(Set(links.values),[original,resigned])
+        XCTAssertTrue(UploadVersionPolicy.hasConflict([original,newest],links:links))
+        XCTAssertFalse(UploadVersionPolicy.hasConflict([newest,unrelated],links:links))
+        XCTAssertFalse(UploadVersionPolicy.hasConflict([newest,differentAccount,differentRegion],links:links))
+        XCTAssertEqual(UploadVersionPolicy.links([version(resigned,original),version(original,resigned)]),[original:resigned])
+        XCTAssertTrue(UploadVersionPolicy.links([version(original,nil,.encrypt,a,nil,false),version(resigned,original)]).isEmpty)
+    }
     func testTitleLineage() {
         let parent=[3:2,2:1,4:3,5:6,6:5]
         let original=[1:"ppsa00001"]

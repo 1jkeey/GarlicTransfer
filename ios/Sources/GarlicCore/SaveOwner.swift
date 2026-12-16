@@ -669,6 +669,43 @@ extension SaveOwner {
         }
         return result
     }
+    /// Local library imports classify actual archive structure, never the
+    /// filename, selected operation, or selected account. All outputs are
+    /// validated in caller-owned staging before they enter the library.
+    public struct SmartImportEntry:Sendable {
+        public let name:String
+        public let image:URL?
+        public let archive:URL
+        public let owner:String?
+    }
+    public static func prepareSmartImport(_ source:URL,staging:URL)throws->[SmartImportEntry] {
+        let values=try source.resourceValues(forKeys:[.fileSizeKey,.isRegularFileKey,.isSymbolicLinkKey])
+        guard values.isRegularFile==true,values.isSymbolicLink != true,
+              let size=values.fileSize,size>0,size<=WorkerClient.maxRemoteInput else {
+            throw WorkerError.invalid("Choose a nonempty file or ZIP up to 1 GiB.")
+        }
+        let header=try DiskSaveIO.prefix(source,count:4)
+        let zip=source.pathExtension.lowercased()=="zip" || header==Data([80,75,3,4])
+        if zip {
+            let bytes=try Data(contentsOf:source,options:.alwaysMapped)
+            let (entries,_)=try handoffEntries(bytes)
+            let metadata=entries.contains{!$0.directory && $0.name.split(separator:"/").suffix(2).map(String.init)==["sce_sys","param.sfo"]}
+            if metadata {
+                let slots=try importToDisk(source,operation:.encrypt,limit:WorkerClient.maxRemoteInput,staging:staging)
+                return try slots.enumerated().map{index,slot in
+                    try BlockingIO.checkCancellation()
+                    let validation=staging.appendingPathComponent("smart-validation-"+String(index),isDirectory:true)
+                    try FileManager.default.createDirectory(at:validation,withIntermediateDirectories:false)
+                    defer{try? FileManager.default.removeItem(at:validation)}
+                    let owner=try validateSingleResult(at:slot.url,operation:.decrypt,staging:validation)
+                    return SmartImportEntry(name:slot.name,image:nil,archive:slot.url,owner:owner)
+                }
+            }
+        }
+        return try prepareUploadImports(source,staging:staging).map{
+            SmartImportEntry(name:$0.name,image:$0.image,archive:$0.archive,owner:nil)
+        }
+    }
     /// Normalize raw images and encrypted ZIPs into the existing external
     /// restore format. This is a local import, never a worker operation.
     public static func prepareUploadImports(_ source:URL,staging:URL)throws->[(name:String,image:URL,archive:URL)] {
@@ -680,7 +717,7 @@ extension SaveOwner {
             guard size>0,UploadWire.supportsImageSize(UInt64(size)),
                   entry.name.lowercased() != "manifest.json",
                   names.insert(entry.name.lowercased()).inserted,
-                  UInt64(size)<=512*1024*1024-total else {
+                  ConsoleTransferLimits.fitsAggregate(total:total,adding:UInt64(size)) else {
                 throw WorkerError.invalid("Invalid or oversized encrypted save image.")
             }
             // Exercise the same filename/path checks as the native upload.

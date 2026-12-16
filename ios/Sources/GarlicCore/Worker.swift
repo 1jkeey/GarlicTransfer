@@ -374,12 +374,22 @@ public final class WorkerClient: @unchecked Sendable {
         PrivacyText.redact(PrivacyText.redactCredentials(message,known:known+[installationCredential?.installation_id ?? ""]))
     }
     public func accountStatus(key:String,replacement:Credentials?=nil) async throws -> GarlicSavesAccount {
+        try await accountStatus(key:key,replacement:replacement,deadline:ContinuousClock.now.advanced(by:.seconds(12)))
+    }
+    func accountStatus(key:String,replacement:Credentials?=nil,deadline:ContinuousClock.Instant) async throws -> GarlicSavesAccount {
         guard !key.isEmpty else{throw WorkerError.invalid("Authorize GarlicSaves first")}
         var req=request("api/v1/account",key:key,replacement:replacement)
         req.timeoutInterval=12
         req.setValue("application/json",forHTTPHeaderField:"Accept")
         req.cachePolicy = .reloadIgnoringLocalCacheData
-        let (data,http)=try await raw(req)
+        let (data,http):(Data,HTTPURLResponse)
+        do {
+            (data,http)=try await beforeDeadline(req,deadline:deadline) { [self] in
+                try await raw($0)
+            }
+        } catch WorkerError.expired {
+            throw URLError(.timedOut)
+        }
         // Never log the response body or worker key.
         guard (200..<300).contains(http.statusCode) else {
             throw WorkerError.http(http.statusCode,"Account status unavailable")
@@ -393,6 +403,26 @@ public final class WorkerClient: @unchecked Sendable {
             throw WorkerError.invalid("Invalid GarlicSaves account response")
         }
         return result
+    }
+    /// Legacy custom servers may implement authenticated jobs but not account metadata.
+    /// Never use the fallback for the official service or after account rejection.
+    public func hostedAccountStatus(key:String) async throws -> GarlicSavesAccount? {
+        do {return try await accountStatus(key:key)}
+        catch WorkerError.http(let code,_) where origin != OnlineNetworkSettings.defaultOrigin && [404,405,501].contains(code) {
+            var req=request("api/v1/jobs",key:key)
+            req.timeoutInterval=12
+            req.cachePolicy = .reloadIgnoringLocalCacheData
+            req.setValue("application/json",forHTTPHeaderField:"Accept")
+            let (data,http)=try await beforeDeadline(req,deadline:ContinuousClock.now.advanced(by:.seconds(12))) { [self] in
+                try await raw($0,limit:2*1024*1024)
+            }
+            try check(data,http,known:[key])
+            let json=try JSONSerialization.jsonObject(with:data)
+            let jobs=(json as? [[String:Any]]) ?? (json as? [String:Any])?["jobs"] as? [[String:Any]]
+            guard jobs != nil else{throw WorkerError.invalid("Invalid GarlicSaves job endpoint response.")}
+            // A successful authenticated list does not supply account or supporter metadata.
+            return nil
+        }
     }
     public func authorize() async throws -> DeviceCode {
         try await authorize(deadline:ContinuousClock.now.advanced(by:.seconds(15)))
@@ -414,6 +444,9 @@ public final class WorkerClient: @unchecked Sendable {
         if http.statusCode==429 {
             await WorkerAPILimits.shared.throttleDeviceCode(origin:origin,retryAfter:http.value(forHTTPHeaderField:"Retry-After"))
             throw DeviceAuthorizationError.requestLimit
+        }
+        if http.statusCode==404 && origin != OnlineNetworkSettings.defaultOrigin {
+            throw DeviceAuthorizationError.customCodeEndpointNotFound
         }
         if http.statusCode != 200 && http.statusCode != 201 {
             _=try WorkerAuthorizationPolicy.poll(status:http.statusCode,interval:3,retryAfter:nil)
@@ -452,6 +485,9 @@ public final class WorkerClient: @unchecked Sendable {
                 return result
             }
             guard Date()<deadline else{throw DeviceAuthorizationError.expiredCode}
+            if http.statusCode==404 && origin != OnlineNetworkSettings.defaultOrigin {
+                throw DeviceAuthorizationError.customTokenEndpointNotFound
+            }
             switch try WorkerAuthorizationPolicy.poll(status:http.statusCode,interval:interval,retryAfter:http.value(forHTTPHeaderField:"Retry-After")) {
             case .wait(let delay):wait=delay
             case .authorized:
@@ -477,8 +513,8 @@ public final class WorkerClient: @unchecked Sendable {
         for job in jobs where verified.insert(job).inserted {
             do {try await verifyAccess(to:job,key:replacement.worker_key,replacement:replacement)}
             catch WorkerError.http(let status,let reason) where allowMissingJobs && !hasUnidentifiedWork &&
-                (status==404 || (status==403 && previous?.installation_id != replacement.installation_id &&
-                    reason != GarlicSavesAuthorizationState.installationMismatchMessage)) {
+                previous?.installation_id != replacement.installation_id &&
+                (status==404 || (status==403 && reason != GarlicSavesAuthorizationState.installationMismatchMessage)) {
                 // A revoked installation's job may be hidden or forbidden
                 // under a newly approved installation. Keep its ID for review.
                 missing.insert(job)

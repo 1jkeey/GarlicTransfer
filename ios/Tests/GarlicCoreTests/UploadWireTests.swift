@@ -4,10 +4,19 @@ import XCTest
 
 final class UploadWireTests:XCTestCase {
     func testRestoreImageSizeLimit() {
-        let cap:UInt64=80*1024*1024
+        let cap:UInt64=1024*1024*1024
         XCTAssertFalse(UploadWire.supportsImageSize(0))
         XCTAssertTrue(UploadWire.supportsImageSize(cap))
         XCTAssertFalse(UploadWire.supportsImageSize(cap+1))
+    }
+    func testLargeRecordRoundTrip()throws {
+        let path="/user/home/00000001/savedata_prospero/PPSA12345/sdimg_SAVE"
+        let size=UInt64(UploadWire.maxImageSize)
+        let data=try UploadWire.record(entry:1,path:path,size:size)
+        XCTAssertEqual(try DownloadWire.fileRecord(data,entry:1).size,size)
+        XCTAssertEqual(PairingWire.read64(data,32),size)
+        let restored=try UploadWire.restoredRecord(data,originalEntry:1,entry:2,path:path,size:size)
+        XCTAssertTrue(try UploadWire.validateRestoredRecord(restored,entry:2,path:path,size:size))
     }
     func testRecordRoundTrip()throws {
         let path="/user/home/00000001/savedata_prospero/PPSA12345/sdimg_SAVE"

@@ -279,6 +279,43 @@ final class SaveOwnerTests:XCTestCase {
             XCTAssertEqual(try Data(contentsOf:source),bytes)
         }
     }
+    func testSmartImportClassifiesValidatedContentAndPreservesSource()throws {
+        let fm=FileManager.default
+        let root=fm.temporaryDirectory.appendingPathComponent(UUID().uuidString,isDirectory:true)
+        try fm.createDirectory(at:root,withIntermediateDirectories:true)
+        defer{try? fm.removeItem(at:root)}
+        var image=Data(repeating:0,count:8192)
+        image[0]=2
+        image.replaceSubrange(0x800..<0x808,with:"pfsSKKey".utf8)
+        let workspace:[(String,Data)]=[
+            ("slot/sce_sys/param.sfo",sfo([1,2,3,4,5,6,7,8])),
+            ("slot/sce_sys/keystone",Data([1])),
+            ("slot/chives.json",Data("{}".utf8)),
+            ("slot/save.dat",Data([2]))]
+        let fixtures:[(String,Data,Bool?)]=[
+            ("encrypted-name.zip",zip(workspace),false),
+            ("decrypted-name.zip",zip([("a/save.bin",image)]),true),
+            ("invalid.zip",zip([("random.txt",Data([1,2]))]),nil),
+            ("mixed.zip",zip(workspace+[("outside.bin",image)]),nil),
+            ("incomplete.zip",zip(workspace.filter{$0.0 != "slot/chives.json"}),nil)]
+        for (index,fixture) in fixtures.enumerated() {
+            let source=root.appendingPathComponent(fixture.0)
+            let stage=root.appendingPathComponent("stage-"+String(index),isDirectory:true)
+            try fixture.1.write(to:source)
+            try fm.createDirectory(at:stage,withIntermediateDirectories:false)
+            if let encrypted=fixture.2 {
+                let entries=try SaveOwner.prepareSmartImport(source,staging:stage)
+                XCTAssertEqual(entries.count,1)
+                let entry=try XCTUnwrap(entries.first)
+                XCTAssertEqual(entry.image != nil,encrypted)
+                XCTAssertEqual(entry.owner,encrypted ? nil : "0102030405060708")
+                if let imageURL=entry.image {XCTAssertEqual(try Data(contentsOf:imageURL),image)}
+            } else {
+                XCTAssertThrowsError(try SaveOwner.prepareSmartImport(source,staging:stage))
+            }
+            XCTAssertEqual(try Data(contentsOf:source),fixture.1)
+        }
+    }
     func testDiskImportPreservesSingleZIPNameAndContents()throws {
         let fm=FileManager.default
         let folder=fm.temporaryDirectory.appendingPathComponent(UUID().uuidString,isDirectory:true)

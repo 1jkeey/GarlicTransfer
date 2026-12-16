@@ -6,6 +6,32 @@ import FoundationNetworking
 import CryptoKit
 #endif
 
+/// Identifies the build's distribution, not the repository serving updates.
+public enum AppDistribution:Equatable,Sendable {
+    case standalone, upstream, unknown
+
+    public static func resolve(repository:String?,sourceNotice:String?=nil)->Self {
+        func identify(_ repository:String)->Self {
+            switch repository.lowercased() {
+            case "jxz4y/garlictransfer-ios":return .standalone
+            case "earthonion/garlictransfer":return .upstream
+            default:return .unknown
+            }
+        }
+        if let repository,!repository.isEmpty,repository != "unknown" {return identify(repository)}
+        // Older CI builds include a corresponding-source notice. Only accept
+        // the exact generated format, never a URL from a downloaded release.
+        guard let sourceNotice,sourceNotice.utf8.count<=1024 else{return .unknown}
+        let prefix="Corresponding source: https://github.com/"
+        let line=sourceNotice.trimmingCharacters(in:.newlines)
+        guard line.hasPrefix(prefix) else{return .unknown}
+        let fields=line.dropFirst(prefix.count).split(separator:"/",omittingEmptySubsequences:false)
+        guard fields.count==4 || (fields.count==5 && fields[4]=="ios"),
+              fields[2]=="tree",fields[3].range(of:"^[0-9a-f]{40}$",options:.regularExpression) != nil else{return .unknown}
+        return identify(String(fields[0])+"/"+String(fields[1]))
+    }
+}
+
 public struct AppBuildVersion:Comparable,Sendable {
     public let version:String
     public let build:Int
@@ -32,6 +58,9 @@ public struct AppBuildVersion:Comparable,Sendable {
         self.init(version:version,build:build)
         guard self.ipaFilename==ipaFilename else{return nil}
     }
+    public func hasOlderMarketingVersion(than other:Self)->Bool {
+        components.lexicographicallyPrecedes(other.components)
+    }
     public static func <(lhs:Self,rhs:Self)->Bool {
         if lhs.components != rhs.components {return lhs.components.lexicographicallyPrecedes(rhs.components)}
         return lhs.build<rhs.build
@@ -48,8 +77,16 @@ public struct AvailableAppBuild:Sendable {
     public var isPrerelease:Bool = false
     public var isActionsArtifact:Bool = false
     public var rawIPAArtifactID:Int64? = nil
+    public var rawIPAArtifactSize:Int64? = nil
+    public var rawIPAArtifactDigest:String? = nil
     public var isRawPreparedArtifact:Bool = false
     public var supportsDirectSigner:Bool {!isRawPreparedArtifact && (!isActionsArtifact || rawIPAArtifactID != nil)}
+    public var hasVerifiedRawIPAArtifact:Bool {
+        guard isActionsArtifact,!isRawPreparedArtifact,let id=rawIPAArtifactID,id>0,id != artifactID,
+              let size=rawIPAArtifactSize,size>0,size<=128*1024*1024,
+              let digest=rawIPAArtifactDigest,digest.range(of:"^sha256:[0-9a-f]{64}$",options:.regularExpression) != nil else{return false}
+        return true
+    }
     /// Actions build numbers increase independently of marketing version.
     /// Public releases retain semantic version ordering.
     public func isNewer(than installed:AppBuildVersion)->Bool {
@@ -61,22 +98,35 @@ public struct AvailableAppBuild:Sendable {
     }
     public var downloadURL:URL {URL(string:"https://github.com/jxz4y/GarlicTransfer-iOS/releases/download/\(tag)/\(assetName)")!}
 }
-/// Input must come from the signature-verified public update check.
+/// Input must come from the public update check.
 public struct PublicUpdateNotice:Identifiable,Sendable {
     public let installed:AppBuildVersion
     public let latest:AppBuildVersion
-    public var id:String {"\(latest.version):\(latest.build)"}
-    public static func make(installed:AppBuildVersion?,latest:AvailableAppBuild?,lastShown:String)->Self? {
+    public let switchesDistribution:Bool
+    public var id:String {(switchesDistribution ? "standalone:" : "")+"\(latest.version):\(latest.build)"}
+    public static func make(installed:AppBuildVersion?,latest:AvailableAppBuild?,lastShown:String,distribution:AppDistribution = .standalone)->Self? {
         guard let installed,let latest,!latest.isActionsArtifact,!latest.isPrerelease,
-              !latest.tag.hasPrefix("ios-build-"),latest.isNewer(than:installed) else{return nil}
-        let notice=Self(installed:installed,latest:latest.version)
+              !latest.tag.hasPrefix("ios-build-") else{return nil}
+        let status=InstalledReleaseStatus.resolve(installed:installed,latest:latest,distribution:distribution)
+        guard status == .outdated || status == .standaloneAvailable else{return nil}
+        let notice=Self(installed:installed,latest:latest.version,switchesDistribution:status == .standaloneAvailable)
         return notice.id == lastShown ? nil : notice
     }
 }
 public enum InstalledReleaseStatus:Equatable,Sendable {
-    case unknown, newerUnpublished, outdated, prerelease, devBuild, current
-    public static func resolve(installed:AppBuildVersion?,latest:AvailableAppBuild?)->Self {
+    case unknown, newerUnpublished, outdated, prerelease, devBuild, current, standaloneAvailable, standaloneAlternative
+    public static func resolve(installed:AppBuildVersion?,latest:AvailableAppBuild?,distribution:AppDistribution = .standalone)->Self {
         guard let installed,let latest else{return .unknown}
+        if distribution != .standalone {
+            // CI numbers from another repository are not comparable to ours.
+            guard !latest.isActionsArtifact else{return .unknown}
+            if distribution == .upstream && !latest.isPrerelease && !latest.version.hasOlderMarketingVersion(than:installed) {
+                return .standaloneAvailable
+            }
+            // Unknown provenance or a lower marketing version: offer the
+            // standalone release without claiming an upgrade or prompting.
+            return .standaloneAlternative
+        }
         if latest.isNewer(than:installed) {return .outdated}
         if latest.isActionsArtifact {
             if latest.version.build < installed.build {return .newerUnpublished}
@@ -260,12 +310,6 @@ public enum AppUpdateCheck {
         #endif
     }
     public static func latest()async throws->AvailableAppBuild? {
-        guard let keyFile=Bundle.main.url(forResource:"UpdateSigningKeys",withExtension:"txt"),
-              let keyData=try? Data(contentsOf:keyFile) else {
-            throw WorkerError.invalid("Public updates are not available yet.")
-        }
-        let signingKeys=updateSigningKeys(keyData)
-        guard !signingKeys.isEmpty else{throw WorkerError.invalid("Public updates are not available yet.")}
         let config=URLSessionConfiguration.ephemeral
         OnlineNetworkSettings.apply(OnlineNetworkSettings.savedProxy,to:config)
         config.timeoutIntervalForRequest=15;config.timeoutIntervalForResource=30
@@ -282,7 +326,7 @@ public enum AppUpdateCheck {
             throw WorkerError.invalid("GitHub rate limit reached. Try again later.")
         }
         guard http.statusCode==200 else{throw WorkerError.invalid("Public update check failed (HTTP \(http.statusCode)).")}
-        return try latestPublicBuild(data,trustedSigningKeys:signingKeys)
+        return try latestPublicBuild(data)
     }
 }
 
@@ -440,7 +484,7 @@ public enum ActionsUpdateCheck {
                 $0.size_in_bytes>0 && $0.size_in_bytes<=128*1024*1024 &&
                 $0.digest?.lowercased().range(of:"^sha256:[0-9a-f]{64}$",options:.regularExpression) != nil
             }
-            return AvailableAppBuild(version:version,runID:run,artifactID:item.id,digest:digest,size:item.size_in_bytes,assetName:version.ipaFilename,tag:"",isPrerelease:true,isActionsArtifact:true,rawIPAArtifactID:raw?.id)
+            return AvailableAppBuild(version:version,runID:run,artifactID:item.id,digest:digest,size:item.size_in_bytes,assetName:version.ipaFilename,tag:"",isPrerelease:true,isActionsArtifact:true,rawIPAArtifactID:raw?.id,rawIPAArtifactSize:raw?.size_in_bytes,rawIPAArtifactDigest:raw?.digest?.lowercased())
         }
         return nil
     }
@@ -751,8 +795,25 @@ public enum ActionsUpdateCheck {
         let (comparison,cr)=try await s.data(for:apiRequest("compare/\(prepared.source)...main?per_page=1",token:token))
         guard (cr as? HTTPURLResponse)?.statusCode==200,comparison.count<=4*1024*1024,
               let result=try? JSONDecoder().decode(Compare.self,from:comparison),
-              result.base_commit.sha==prepared.source,["ahead","identical"].contains(result.status) else{
+              result.base_commit.sha==prepared.source else{
+            throw WorkerError.invalid("Invalid prepared IPA metadata.")
+        }
+        if ["ahead","identical"].contains(result.status) {return}
+        // Older main workflows cannot synchronize a prepared source. Do not
+        // create a publication journal or dispatch against one of them.
+        let (script,sr)=try await s.data(for:apiRequest("contents/Scripts/PublishingPromotion.py?ref=main",token:token))
+        struct PromotionScript:Decodable {let encoding:String;let content:String}
+        guard (sr as? HTTPURLResponse)?.statusCode==200,script.count<=256*1024,
+              let file=try? JSONDecoder().decode(PromotionScript.self,from:script),
+              file.encoding=="base64",let bytes=Data(base64Encoded:file.content,options:.ignoreUnknownCharacters),
+              let source=String(data:bytes,encoding:.utf8),source.contains("AUTO_SOURCE_SYNC = 1") else{
             throw WorkerError.invalid("Prepared source must be contained in main before publication.")
+        }
+        let (candidate,rr)=try await s.data(for:apiRequest("compare/\(prepared.source)...release-candidate?per_page=1",token:token))
+        guard (rr as? HTTPURLResponse)?.statusCode==200,candidate.count<=4*1024*1024,
+              let ancestry=try? JSONDecoder().decode(Compare.self,from:candidate),
+              ancestry.base_commit.sha==prepared.source,["ahead","identical"].contains(ancestry.status) else{
+            throw WorkerError.invalid("Invalid prepared IPA metadata.")
         }
     }
     public static func dispatchPublicPromotion(_ result:SignedPreparedPreflight,confirmation:String,token:String)async throws->Int64 {
@@ -764,6 +825,94 @@ public enum ActionsUpdateCheck {
             throw WorkerError.invalid("Could not confirm the release request. Check GitHub Actions before retrying.")
         }
         return try dispatchedRunID(data)
+    }
+    /// Reconcile only a known terminal failed run with no release or tag.
+    static func failedPromotionEvidence(run:Data,jobs:Data,runID:Int64)->Bool {
+        struct Outcome:Decodable {let conclusion:String?;let run_attempt:Int}
+        struct Jobs:Decodable {
+            struct Job:Decodable {let name:String;let status:String;let conclusion:String?}
+            let total_count:Int
+            let jobs:[Job]
+        }
+        let failures=["failure","cancelled","timed_out","skipped","startup_failure"]
+        guard let state=try? publishingRunState(run,runID:runID,live:true),
+              state == .failed || state == .passed,
+              let outcome=try? JSONDecoder().decode(Outcome.self,from:run),
+              let conclusion=outcome.conclusion,
+              jobs.count<=4*1024*1024,let list=try? JSONDecoder().decode(Jobs.self,from:jobs),
+              list.total_count==list.jobs.count,list.total_count<100,
+              list.jobs.allSatisfy({$0.status=="completed"}) else{return false}
+        let matches=list.jobs.filter{$0.name=="ipa-release"}
+        guard matches.count==1 else{return false}
+        // GitHub may report success when the only job was skipped by the owner gate.
+        // Only a first attempt with exactly that skipped job can use this path.
+        // The caller must still verify no release, tag or active promotion exists.
+        if state == .passed {
+            return conclusion=="success" && outcome.run_attempt==1 && list.total_count==1 && matches[0].conclusion=="skipped"
+        }
+        return failures.contains(conclusion) && matches[0].conclusion.map{failures.contains($0)}==true
+    }
+    static func recoveryReleaseInventoryClear(_ data:Data,tag:String)->Bool {
+        struct Release:Decodable {let tag_name:String}
+        guard data.count<=4*1024*1024,let releases=try? JSONDecoder().decode([Release].self,from:data),
+              releases.count<100 else{return false}
+        return !releases.contains{$0.tag_name==tag}
+    }
+    public static func verifyFailedPromotionRecovery(_ prepared:PreparedPublicUpdate,signature:String,runID:Int64,token:String)async throws {
+        guard prepared.verifiesWithBundledKeys(signature:signature),runID>0,runID != prepared.runID,
+              !token.isEmpty,token.utf8.count<=512,token.utf8.allSatisfy({(33...126).contains($0)}) else{
+            throw WorkerError.invalid("Previous publication must be reconciled in GitHub Actions.")
+        }
+        let s=session()
+        defer{s.invalidateAndCancel()}
+        func load(_ path:String,expected:Int=200)async throws->Data {
+            var request=apiRequest(path,token:token)
+            if path.isEmpty {request.url=URL(string:"https://api.github.com/repos/"+repo)!}
+            let (data,response)=try await s.data(for:request)
+            guard (response as? HTTPURLResponse)?.statusCode==expected,data.count<=4*1024*1024 else{
+                throw WorkerError.invalid("Previous publication must be reconciled in GitHub Actions.")
+            }
+            return data
+        }
+        let root="actions/runs/\(runID)"
+        let run=try await load(root)
+        let jobs=try await load(root+"/jobs?filter=latest&per_page=100")
+        guard failedPromotionEvidence(run:run,jobs:jobs,runID:runID) else{
+            throw WorkerError.invalid("Previous publication must be reconciled in GitHub Actions.")
+        }
+        struct Repo:Decodable {
+            struct Permissions:Decodable {let push:Bool?}
+            let full_name:String
+            let permissions:Permissions?
+        }
+        let repository=try JSONDecoder().decode(Repo.self,from:try await load(""))
+        guard repository.full_name.lowercased()==repo.lowercased(),repository.permissions?.push==true else{
+            throw WorkerError.invalid("Previous publication must be reconciled in GitHub Actions.")
+        }
+        struct ActiveRuns:Decodable {
+            struct Run:Decodable {let id:Int64}
+            let total_count:Int;let workflow_runs:[Run]
+        }
+        for status in ["queued","in_progress","requested","waiting","pending"] {
+            let active=try JSONDecoder().decode(ActiveRuns.self,from:try await load("actions/workflows/promote-public.yml/runs?status="+status+"&per_page=1"))
+            guard active.total_count==0,active.workflow_runs.isEmpty else{
+                throw WorkerError.invalid("Previous publication must be reconciled in GitHub Actions.")
+            }
+        }
+        let inventory=try await load("releases?per_page=100")
+        guard recoveryReleaseInventoryClear(inventory,tag:prepared.tag) else{
+            throw WorkerError.invalid("Previous publication must be reconciled in GitHub Actions.")
+        }
+        _=try await load("releases/tags/"+prepared.tag,expected:404)
+        _=try await load("git/ref/tags/"+prepared.tag,expected:404)
+        struct Compare:Decodable {struct Commit:Decodable {let sha:String};let base_commit:Commit;let status:String}
+        let comparison=try JSONDecoder().decode(Compare.self,from:try await load("compare/"+prepared.source+"...main?per_page=1"))
+        let finalRun=try await load(root)
+        let finalJobs=try await load(root+"/jobs?filter=latest&per_page=100")
+        guard comparison.base_commit.sha==prepared.source,["ahead","identical","behind","diverged"].contains(comparison.status),
+              failedPromotionEvidence(run:finalRun,jobs:finalJobs,runID:runID) else{
+            throw WorkerError.invalid("Previous publication must be reconciled in GitHub Actions.")
+        }
     }
     public static func verifyPublishedRelease(_ prepared:PreparedPublicUpdate,signature:String)async throws {
         guard prepared.verifiesWithBundledKeys(signature:signature),
@@ -880,33 +1029,48 @@ public enum ActionsUpdateCheck {
             .max{($0.published_at ?? "") < ($1.published_at ?? "")}.flatMap{marker($0.body)}
     }
     public static func editableChangelog(_ messages:[String])->String {
-        let ignored=#"^(docs|ci|chore|merge|test|build)(?:[(: ]|$)|\[skip ci\]|^Trigger (?:candidate|development) build|^(?:Integrate verified|Validate exact public release proof|Record |Cover exact run receipts|Accept only exact candidate-qualified|Route CI |Keep UI fix on dev)"#
-        let rewrites:[(String,String)]=[
-            (#"^(?:Repair candidate routing and reconcile successful promotion reruns|Fix publication recovery)"#,"Fixed release publishing and recovery."),
-            (#"^Omit build number from public release titles"#,"Simplified release titles."),
-            (#"^(?:Rename in-app Actions source to Developer|Use developer branch for Development updates and builds|Route Development builds and updater to dedicated dev branch)"#,"Improved developer updates."),
-            (#"^Remove obsolete duplicate public update button"#,"Cleaned up the publishing screen."),
+        let ignored=#"^(docs|ci|chore|merge|test|build)(?:[(: ]|$)|\[skip ci\]"#
+        let reviewed:[String:String]=[
+            "support native resizing of existing game files in original cow experiment":"Added experimental resizing of original save files.",
+            "add verified official volunteer payload transport and receipt policy":"Added official GarlicSaves volunteer worker support.",
+            "add volunteer consent ui and protect personal jobs from worker conflicts":"Protected personal save jobs from volunteer worker conflicts.",
+            "add dedicated volunteer worker deployment logs":"Added volunteer worker activity logs.",
+            "add volunteer configuration draft and consented export":"Improved volunteer worker setup and configuration.",
+            "add experimental consent-based volunteer ftp configuration":"Improved volunteer worker setup and configuration.",
+            "support first-time volunteer worker setup with generated key":"Improved volunteer worker setup and configuration.",
+            "simplify volunteer setup and verify official payload version":"Improved volunteer worker setup and configuration.",
+            "add volunteer setup guide and in-app official key page":"Improved volunteer worker setup and configuration.",
+            "verify oracle authorization against the server":"Improved GarlicSaves authorization checks.",
+            "hide redundant oracle authorization status":"Simplified GarlicSaves authorization status.",
+            "add validated volunteer configuration text editor":"Improved volunteer worker setup and configuration.",
+            "restore default supporter card for unauthorized accounts":"Fixed supporter card display.",
+            "fix save grouping":"Fixed save grouping.",
         ]
         var lines=[String](),seen=Set<String>()
         for message in messages {
-            var first=String(message.prefix{!$0.isNewline}).trimmingCharacters(in:.whitespacesAndNewlines)
+            let parts=message.split(omittingEmptySubsequences:false,whereSeparator:{$0.isNewline})
+            var first=(parts.first.map(String.init) ?? "").trimmingCharacters(in:.whitespacesAndNewlines)
             guard !first.isEmpty,first.range(of:ignored,options:[.regularExpression,.caseInsensitive]) == nil else{continue}
             first=first.replacingOccurrences(of:#"^(?:feat|fix|perf|refactor)(?:\([^)]*\))?:\s*"#,with:"",options:[.regularExpression,.caseInsensitive])
-            first=first.replacingOccurrences(of:"<!--",with:"").replacingOccurrences(of:"-->",with:"").trimmingCharacters(in:.whitespacesAndNewlines)
-            if let rewrite=rewrites.first(where:{first.range(of:$0.0,options:[.regularExpression,.caseInsensitive]) != nil}) {first=rewrite.1}
-            guard !first.isEmpty else{continue}
-            if first.count>120 {
-                let prefix=String(first.prefix(117))
-                first=(prefix.lastIndex(of:" ").map{String(prefix[..<$0])} ?? prefix)+"..."
+            // Explicit maintainer-written Release-note: trailers or reviewed
+            // user-facing summaries only. Never publish raw commit subjects.
+            var candidates=parts.dropFirst().compactMap { part -> String? in
+                let line=part.trimmingCharacters(in:.whitespacesAndNewlines)
+                guard line.lowercased().hasPrefix("release-note:") else{return nil}
+                return String(line.dropFirst("Release-note:".count)).trimmingCharacters(in:.whitespacesAndNewlines)
             }
-            let key=first.trimmingCharacters(in:CharacterSet(charactersIn:".")).lowercased()
-            guard seen.insert(key).inserted else{continue}
-            let line="- "+first
-            guard (lines+[line]).joined(separator:"\n").utf8.count<=4000 else{break}
-            lines.append(line)
-            if lines.count==6 {break}
+            if candidates.isEmpty,let note=reviewed[first.lowercased()] {candidates=[note]}
+            for note in candidates {
+                guard !note.isEmpty,note.unicodeScalars.count<=120,!note.contains("<!--"),!note.contains("-->") else{continue}
+                let key=note.trimmingCharacters(in:CharacterSet(charactersIn:".")).lowercased()
+                guard seen.insert(key).inserted else{continue}
+                let line="- "+note
+                guard (lines+[line]).joined(separator:"\n").utf8.count<=4000 else{break}
+                lines.append(line)
+                if lines.count==6 {return lines.joined(separator:"\n")}
+            }
         }
-        return lines.isEmpty ? "- Maintenance and stability improvements." : lines.joined(separator:"\n")
+        return lines.isEmpty ? "- No user-facing changes recorded." : lines.joined(separator:"\n")
     }
     public static func generateChangelog(version:String,type:PublicReleaseType,token:String)async throws->String {
         guard let parsed=AppBuildVersion(version:version,build:108),parsed.version==version,version.utf8.count<=29,

@@ -126,6 +126,22 @@ final class ConsoleAccountIdentityTests:XCTestCase {
         XCTAssertThrowsError(try ConsoleAccountIdentity.uniqueUploadUser("0000000000000000",rows:[row("1",nil,"0")]))
         XCTAssertEqual(try ConsoleAccountIdentity.uniqueUploadUser("ffffffffffffffff",rows:[row("7",nil,"18446744073709551615")]).id,"00000007")
     }
+    func testUploadNormalizesCatalogueWhitespaceAndSignedLocalIDs()throws {
+        let row=ConsoleAccountIdentity.CatalogueUser(userID:" -1 ",name:" Example ",uuid:" 0123456789abcdef ",numeric:nil)
+        let user=try ConsoleAccountIdentity.uniqueUploadUser("efcdab8967452301",rows:[row])
+        XCTAssertEqual(user.id,"ffffffff")
+        XCTAssertEqual(user.name,"Example")
+        XCTAssertEqual(ConsoleAccountIdentity.workerID(uuid:nil,numeric:" 81985529216486895 "),"efcdab8967452301")
+    }
+    func testReversedAccountIsDiagnosedButNeverAccepted() {
+        let row=ConsoleAccountIdentity.CatalogueUser(userID:"1",name:"Example",uuid:"0123456789abcdef",numeric:nil)
+        XCTAssertThrowsError(try ConsoleAccountIdentity.uniqueUploadUser("0123456789abcdef",rows:[row])) {error in
+            XCTAssertTrue(error.localizedDescription.contains("Account format mismatch"))
+        }
+        XCTAssertThrowsError(try ConsoleAccountIdentity.uniqueUploadUser("1111111111111111",rows:[row])) {error in
+            XCTAssertTrue(error.localizedDescription.contains("Account not found on PS5"))
+        }
+    }
     func testLocalUserIDFormats() {
         XCTAssertEqual(ConsoleAccountIdentity.localUserID("287454020"),"11223344")
         XCTAssertEqual(ConsoleAccountIdentity.localUserID("-1"),"ffffffff")

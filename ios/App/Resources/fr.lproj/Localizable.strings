@@ -847,7 +847,7 @@
 "Save server key" = "Enregistrer la clé du serveur";
 "Cancel editing" = "Annuler la modification";
 "Edit server key" = "Modifier la clé du serveur";
-"Finish queued jobs before switching servers or keys." = "Terminez les tâches en attente avant de changer de serveur ou de clé.";
+"Finish active work or resolve unfinished submitted jobs before switching servers or keys." = "Terminez les opérations en cours ou résolvez les tâches envoyées non terminées avant de changer de serveur ou de clé.";
 "Refresh" = "Actualiser";
 "Retry" = "Réessayer";
 "Check your connection and try again." = "Vérifiez votre connexion et réessayez.";
@@ -1420,8 +1420,7 @@
 "Confirm on your PS5 that the worker has stopped. The app also checks that the emergency stop port refuses connections before clearing the session. This does not stop the worker." = "Confirmez sur votre PS5 que le worker est arrêté. L’app vérifie aussi que le port d’arrêt d’urgence refuse les connexions avant d’effacer la session. Cela n’arrête pas le worker.";
 
 "App Icon" = "Icône de l’app";
-"Angel Garlic" = "Ail angélique";
-"Classic Garlic" = "Ail classique";
+"Garlic" = "Ail";
 "Default icon" = "Icône par défaut";
 "Icon switching is unavailable for this installation." = "Le changement d’icône n’est pas disponible pour cette installation.";
 "Unable to change app icon" = "Impossible de changer l’icône de l’app";
@@ -1497,7 +1496,7 @@
 
 "Free queue count unavailable" = "Nombre de tâches gratuites indisponible";
 
-"Free queue is full (250 jobs). Wait until the queue drops below 250 or use Priority. Your saves are kept." = "La file gratuite est pleine (250 tâches). Attendez qu’elle passe sous 250 ou utilisez Priority. Vos sauvegardes sont conservées.";
+"Free queue is full (200 jobs). Wait until the queue drops below 200 or use Priority. Your saves are kept." = "La file gratuite est pleine (200 tâches). Attendez qu’elle passe sous 200 ou utilisez Priority. Vos sauvegardes sont conservées.";
 
 "Checking queue…" = "Vérification de la file…";
 
@@ -1587,9 +1586,231 @@
 "Previous publication must be reconciled in GitHub Actions." = "La publication précédente doit être vérifiée dans GitHub Actions.";
 "Public release verified." = "Version publique vérifiée.";
 "Check publication result" = "Vérifier le résultat de publication";
-"Enter PUBLISH followed by the exact SHA-256. The owner must enable live promotion and the prepared source must be on main." = "Saisissez PUBLISH suivi du SHA-256 exact. Le propriétaire doit autoriser la publication et le code préparé doit être dans main.";
+"Enter PUBLISH followed by the exact SHA-256. The owner must enable live promotion. Prepared source is synchronized to main during publication." = "Saisissez PUBLISH suivi du SHA-256 exact. Le propriétaire doit autoriser la publication. Le code préparé est synchronisé avec main pendant la publication.";
 "Publication confirmation" = "Confirmation de publication";
 "Publish this exact IPA?" = "Publier cet IPA exact ?";
 "This requests a public release only if every server-side gate passes." = "Cela demande une publication publique uniquement si tous les contrôles côté serveur sont satisfaits.";
 "Developer" = "Développeur";
 "Checking developer builds…" = "Vérification des builds de développement…";
+
+"Personal Jailbreak Helper - Experimental" = "Assistant de jailbreak personnel - Expérimental";
+
+"Personal Jailbreak Helper" = "Assistant de jailbreak personnel";
+
+"Personal Jailbreak Helper selected" = "Assistant de jailbreak personnel sélectionné";
+"Local worker diagnostics" = "Diagnostic du worker local";
+
+// Hosted server and Oracle settings
+"Hosted server" = "Serveur hébergé";
+"Server settings" = "Réglages du serveur";
+"Reauthorize GarlicSaves" = "Réautoriser GarlicSaves";
+"Reauthorize server" = "Réautoriser le serveur";
+"Server dashboard" = "Tableau de bord du serveur";
+"Not configured" = "Non configuré";
+"Select your jailbroken PS5 and start the local helper before enabling local processing." = "Sélectionnez votre PS5 jailbreakée et démarrez l’assistant local avant d’activer le traitement local.";
+"Decrypt, encrypt and resign using your JB PS5. When off, saves use the selected hosted server." = "Déchiffrez, chiffrez et resignez avec votre PS5 jailbreakée. Si cette option est désactivée, les sauvegardes utilisent le serveur sélectionné.";
+"Use your JB PS5 for pairing and transfer keys. When off, transfers use the selected hosted server." = "Utilisez votre PS5 jailbreakée pour les clés de jumelage et de transfert. Si cette option est désactivée, les transferts utilisent le serveur sélectionné.";
+"Switch to hosted server?" = "Passer au serveur hébergé ?";
+"Interrupted local saves will return to the pending queue. Original files and completed results are kept. Nothing is uploaded until you manually start the queue with the selected server." = "Les sauvegardes locales interrompues retourneront dans la file d’attente. Les fichiers originaux et les résultats terminés sont conservés. Rien ne sera envoyé avant le démarrage manuel de la file avec le serveur sélectionné.";
+"Use the official GarlicSaves server or a compatible HTTPS server you trust. Enter the server root URL, not the registration page." = "Utilisez le serveur officiel GarlicSaves ou un serveur HTTPS compatible de confiance. Saisissez l’URL racine du serveur, pas la page d’inscription.";
+"Server saved." = "Serveur enregistré.";
+"Advanced server key" = "Clé de serveur avancée";
+"Hide server key" = "Masquer la clé du serveur";
+"Show server key" = "Afficher la clé du serveur";
+"Manual server key saved. Not yet verified by the server." = "Clé manuelle enregistrée. Elle n’a pas encore été vérifiée par le serveur.";
+"Only use a server you trust with your save files. Each server has separate authorization. Your existing key is not sent to another server." = "Utilisez uniquement un serveur auquel vous confiez vos sauvegardes. Chaque serveur dispose de sa propre autorisation. Votre clé actuelle n’est pas envoyée à un autre serveur.";
+"Hosted saves are submitted individually on custom servers." = "Les sauvegardes hébergées sont envoyées individuellement aux serveurs personnalisés.";
+"Enter a valid HTTPS server root URL." = "Saisissez une URL racine HTTPS valide.";
+"Finish the current transfer review before changing the transfer Oracle." = "Terminez la vérification du transfert actuel avant de changer l’Oracle de transfert.";
+"Authorize this installation on the selected server." = "Autorisez cette installation sur le serveur sélectionné.";
+"Server changed." = "Serveur modifié.";
+"Finish or resolve queued jobs before changing the server." = "Terminez ou résolvez les tâches en attente avant de changer de serveur.";
+"Finish or resolve queued jobs before changing the server key." = "Terminez ou résolvez les tâches en attente avant de changer la clé du serveur.";
+"Enter a valid nonempty server key." = "Saisissez une clé de serveur valide et non vide.";
+"Active work is running. Wait for it to finish or cancel it in Activity." = "Une tâche est en cours. Attendez sa fin ou annulez-la dans Activité.";
+"Console discovery is running. Try again when it finishes." = "La recherche de consoles est en cours. Réessayez une fois terminée.";
+"Finish active transfers before changing the transfer Oracle." = "Terminez les transferts actifs avant de changer l’Oracle de transfert.";
+
+// Hosted server queue recovery
+"Finish the current transfer review before changing servers." = "Terminez la vérification du transfert actuel avant de changer de serveur.";
+"Finish or cancel authorization before changing servers." = "Terminez ou annulez l’autorisation avant de changer de serveur.";
+"Authorization cleanup is pending. Check Diagnostics before switching." = "Le nettoyage de l’autorisation est en attente. Consultez Diagnostics avant de changer.";
+"Confirmed failed jobs can be requeued without submitting them." = "Les tâches dont l’échec est confirmé peuvent être remises en file sans être envoyées.";
+"Resolve the unfinished jobs listed below on the current server before switching." = "Résolvez les tâches non terminées indiquées ci-dessous sur le serveur actuel avant de changer.";
+"Requeue failed saves" = "Remettre les sauvegardes en échec dans la file";
+"Requeue failed saves?" = "Remettre les sauvegardes en échec dans la file ?";
+"Original files are kept. No jobs will be submitted until you manually start the queue." = "Les fichiers originaux sont conservés. Aucune tâche ne sera envoyée avant le démarrage manuel de la file.";
+
+// Custom server authorization errors
+"The selected server returned HTTP 404 for /api/v1/device/code. Ask its administrator whether device authorization is supported." = "Le serveur sélectionné a renvoyé HTTP 404 pour /api/v1/device/code. Demandez à son administrateur si l’autorisation des appareils est prise en charge.";
+"The selected server returned HTTP 404 for /api/v1/device/token. Request a new code or contact its administrator." = "Le serveur sélectionné a renvoyé HTTP 404 pour /api/v1/device/token. Demandez un nouveau code ou contactez son administrateur.";
+
+"Christmas Garlic" = "Ail de Noël";
+
+"Free queue closed" = "File gratuite fermée";
+"Free queue closed. New free jobs are paused. Your saves and accepted jobs are kept." = "File gratuite fermée. Les nouvelles tâches gratuites sont suspendues. Vos sauvegardes et tâches acceptées sont conservées.";
+
+"Experimental download layout" = "Disposition de téléchargement expérimentale";
+"Try a simpler save picker with a fixed download button and collapsible PSN profiles. Turn this off to return to the original layout." = "Essayez un sélecteur de sauvegardes simplifié avec un bouton de téléchargement fixe et des profils PSN repliables. Désactivez cette option pour revenir à la disposition d’origine.";
+
+
+"Using account default" = "Mode par défaut du compte actif";
+
+// Release verification
+"Advanced firmware settings" = "Réglages avancés du micrologiciel";
+"Advanced worker settings" = "Réglages avancés du worker";
+"Build number" = "Numéro de build";
+"Latest version unavailable" = "Dernière version indisponible";
+"Minimum supported version" = "Version minimale prise en charge";
+"Open iOS app settings" = "Ouvrir les réglages iOS de l’app";
+"Power confirmation completed" = "Confirmation d’alimentation terminée";
+"Preview non-priority user" = "Aperçu pour un utilisateur sans priorité";
+"Visual preview only." = "Aperçu de l’interface uniquement.";
+"Unknown date" = "Date inconnue";
+"Unable to verify the saved IPA. Download it again before sharing or opening a signer." = "Impossible de vérifier l’IPA enregistré. Téléchargez-le à nouveau avant de le partager ou d’ouvrir une app de signature.";
+
+"Previous failed publication reconciled." = "Échec de publication précédent réconcilié.";
+
+"Previous failed publication reconciled. No release or tag exists. You may publish an approved IPA." = "L’échec de publication précédent a été réconcilié. Aucune version ni étiquette n’existe. Vous pouvez publier une IPA approuvée.";
+
+"Signed preflight run ID" = "ID d’exécution de la vérification signée";
+"Load signed preflight" = "Charger la vérification signée";
+
+"Imported from Files" = "Importées depuis Fichiers";
+"Already-encrypted saves imported from Files. Transferred without resigning." = "Sauvegardes déjà chiffrées importées depuis Fichiers. Transférées sans nouvelle signature.";
+"Processed in GarlicTransfer" = "Traitées dans GarlicTransfer";
+"Saves you encrypted or resigned using GarlicTransfer." = "Sauvegardes chiffrées ou resignées avec GarlicTransfer.";
+"Originals from PS5" = "Originaux de PS5";
+"Unmodified backups for restoring to their original console and account." = "Copies non modifiées à restaurer sur leur console et compte d’origine.";
+"Unknown game" = "Jeu inconnu";
+"Choose an encrypted PS5 image or ZIP. The destination title can be checked before transfer." = "Choisissez une image PS5 chiffrée ou un ZIP. Le titre de destination peut être vérifié avant le transfert.";
+
+"The free queue is suspended until further notice. Priority access is required." = "La file d’attente gratuite est suspendue jusqu’à nouvel ordre. Un accès prioritaire est requis.";
+
+"Installed source" = "Source installée";
+"Standalone iOS" = "iOS autonome";
+"Upstream GarlicTransfer" = "GarlicTransfer d’origine";
+"Unknown distribution" = "Distribution inconnue";
+"Standalone iOS update available" = "Mise à jour iOS autonome disponible";
+"Standalone iOS release available" = "Version iOS autonome disponible";
+"Switch to the standalone iOS release to receive future updates directly." = "Passez à la version iOS autonome pour recevoir directement les prochaines mises à jour.";
+
+"Build details" = "Détails de compilation";
+"Installed build" = "Build installé";
+"Available build" = "Build disponible";
+"Installed version" = "Version installée";
+"Latest version" = "Dernière version";
+"Available standalone version" = "Version autonome disponible";
+"Standalone version available" = "Version autonome disponible";
+"Switch to Standalone" = "Passer à la version autonome";
+"Download Update" = "Télécharger la mise à jour";
+"Development build" = "Build de développement";
+"Running a newer version" = "Vous utilisez une version plus récente";
+"Update status unavailable" = "État de mise à jour indisponible";
+"Build numbers are independent between distributions." = "Les numéros de build sont indépendants entre les distributions.";
+"Switch to Standalone?" = "Passer à la version autonome ?";
+"Switching distributions is optional. Back up your saves and install over the existing app using a compatible signing identity." = "Changer de distribution est facultatif. Sauvegardez vos données de jeu et installez par-dessus l’application existante avec une identité de signature compatible.";
+"This is a separate distribution, not a confirmed upgrade." = "Il s’agit d’une autre distribution, pas d’une mise à niveau confirmée.";
+"View standalone version" = "Voir la version autonome";
+
+"Server key could not be verified. The existing key was kept." = "Impossible de vérifier la clé du serveur. La clé existante a été conservée.";
+"$1 · Single use" = "1 $ · Usage unique";
+"20 successful API jobs, including PPR. Failed jobs do not count toward your allowance." = "20 tâches API réussies, dont PPR. Les échecs ne réduisent pas votre quota.";
+"$5 · 30 days" = "5 $ · 30 jours";
+"Unlimited successful API jobs. Process two save jobs at once." = "Tâches API réussies illimitées. Traitez deux tâches de sauvegarde à la fois.";
+"15 API jobs per minute, including PPR. Jobs count as operations, not individual saves." = "15 tâches API par minute, dont PPR. Les tâches comptent comme des opérations, pas comme des sauvegardes individuelles.";
+"Priority does not fix network, app or save errors." = "La priorité ne résout pas les erreurs de réseau, d’application ou de sauvegarde.";
+"Single-use priority" = "Priorité à usage unique";
+"Check GarlicSaves for your remaining job allowance." = "Consultez GarlicSaves pour connaître votre quota restant.";
+"Single-use priority processes one job at a time." = "La priorité à usage unique traite une tâche à la fois.";
+
+"Single use" = "Usage unique";
+"30 days" = "30 jours";
+
+"API jobs remaining" = "Tâches API restantes";
+"API jobs used" = "Tâches API utilisées";
+"API job allowance" = "Quota de tâches API";
+"Job allowance used up" = "Quota de tâches épuisé";
+"Priority inactive" = "Priorité inactive";
+"Running low on API jobs" = "Il reste peu de tâches API";
+"Job allowance unavailable" = "Quota de tâches indisponible";
+"Refresh allowance" = "Actualiser le quota";
+"Your single-use allowance is exhausted. Get Priority to continue submitting priority jobs." = "Votre quota à usage unique est épuisé. Obtenez la priorité pour continuer à envoyer des tâches prioritaires.";
+"Only a few successful jobs remain. Renew priority before starting more work." = "Il ne reste que quelques tâches réussies. Renouvelez la priorité avant de lancer d’autres tâches.";
+"Jobs count as successful API operations, including PPR, not individual saves." = "Le quota compte les opérations API réussies, dont PPR, et non les sauvegardes individuelles.";
+
+"Single-use · 20 jobs" = "Usage unique · 20 tâches";
+"Preview the allowance in Settings and the queue status bar." = "Aperçu du quota dans les réglages et la barre d’état de la file.";
+"20 successful API jobs" = "20 tâches API réussies";
+"Unlimited successful API jobs" = "Tâches API réussies illimitées";
+"Failed jobs do not count." = "Les tâches échouées ne comptent pas.";
+"2 save jobs at once" = "2 tâches de sauvegarde à la fois";
+"15 API jobs/min, including PPR. Jobs count as operations, not individual saves." = "15 tâches API/min, dont PPR. Le quota compte les opérations, pas les sauvegardes.";
+"Priority details" = "Détails de la priorité";
+
+"Installation" = "Installation";
+
+"Resigned & encrypted saves" = "Sauvegardes resignées et chiffrées";
+"Original PS5 backups" = "Sauvegardes PS5 originales";
+"Select saves you have already resigned or encrypted." = "Sélectionnez les sauvegardes déjà resignées ou chiffrées.";
+"Refresh PS5 accounts" = "Actualiser les comptes PS5";
+"Checking destination account…" = "Vérification du compte de destination…";
+"Destination account verified" = "Compte de destination vérifié";
+"Account not found on PS5. Refresh PS5 accounts. If it is still missing, resign or encrypt for the Account ID shown by that PS5." = "Compte introuvable sur la PS5. Actualisez les comptes PS5. S’il reste introuvable, resignez ou chiffrez avec l’identifiant affiché par cette PS5.";
+"Original account not recorded" = "Compte d’origine non enregistré";
+"Connect to PS5" = "Se connecter à la PS5";
+"PS5 accounts refreshed. Finish and reboot your PS5 before uploading." = "Comptes PS5 actualisés. Terminez la session et redémarrez la PS5 avant le transfert.";
+"No saves will be downloaded. Keep your device unlocked and follow the PS5 prompts." = "Aucune sauvegarde ne sera téléchargée. Gardez votre appareil déverrouillé et suivez les instructions de la PS5.";
+"No saves will be downloaded. Your selected saves are kept." = "Aucune sauvegarde ne sera téléchargée. Votre sélection est conservée.";
+"PS5 accounts" = "Comptes PS5";
+"Account format mismatch. Use the Account ID shown by the destination PS5 and resign or encrypt again." = "Format de compte incompatible. Utilisez l’identifiant affiché par la PS5 de destination et resignez ou chiffrez à nouveau.";
+"Transfer details" = "Détails du transfert";
+"%lld saves selected" = "%lld sauvegardes sélectionnées";
+"Ambiguous or invalid target PS5 user." = "Utilisateur PS5 de destination ambigu ou invalide.";
+
+"Smart Import" = "Importation intelligente";
+"Imported decrypted save" = "Sauvegarde déchiffrée importée";
+"Resign encrypted save before uploading." = "Resignez la sauvegarde chiffrée avant de la transférer.";
+
+"Resign all (%lld)" = "Resigner toutes (%lld)";
+
+"Prepared for the target account" = "Préparée pour le compte cible";
+"No additional resign is needed for the same account." = "Aucune nouvelle signature n’est nécessaire pour le même compte.";
+"Decrypt encrypted saves to edit them." = "Déchiffrez les sauvegardes chiffrées pour les modifier.";
+"Encrypt decrypted saves for the target account. No additional resign is needed." = "Chiffrez les sauvegardes déchiffrées pour le compte cible. Aucune nouvelle signature n’est nécessaire.";
+"Resign encrypted saves when changing the account. Saves already encrypted for the correct account do not need resigning." = "Resignez les sauvegardes chiffrées pour changer de compte. Les sauvegardes déjà chiffrées pour le bon compte ne nécessitent pas de nouvelle signature.";
+"Ready to upload" = "Prêtes à transférer";
+"Encrypt or resign for the target account, then upload. No additional resign is needed for the same account." = "Chiffrez ou resignez pour le compte cible, puis transférez. Aucune nouvelle signature n’est nécessaire pour le même compte.";
+"Show previous versions" = "Afficher les versions précédentes";
+"Older linked versions are kept in Saves." = "Les anciennes versions liées sont conservées dans Sauvegardes.";
+"Previous version" = "Version précédente";
+"Select only one version of the same save." = "Sélectionnez une seule version de la même sauvegarde.";
+"Imported encrypted saves need resigning if the account differs or is unknown." = "Les sauvegardes chiffrées importées doivent être resignées si le compte est différent ou inconnu.";
+
+"Already encrypted or resigned for your account? Upload directly." = "Déjà chiffrée ou resignée pour votre compte ? Transférez-la directement.";
+"Previous versions" = "Versions précédentes";
+"No original PS5 backups" = "Aucune sauvegarde PS5 originale";
+"Build %lld" = "Build %lld";
+
+"jxz4y repository" = "Dépôt jxz4y";
+"earthonion repository" = "Dépôt earthonion";
+
+"jxz4y repository (Recommended)" = "Dépôt jxz4y (Recommandé)";
+
+"Recheck GitHub access" = "Revérifier l’accès à GitHub";
+"Manage your GitHub token in Settings → Updates." = "Gérez votre jeton GitHub dans Réglages → Mises à jour.";
+
+"Free queue open" = "File gratuite ouverte";
+
+"Preview monthly Priority" = "Aperçu Priority mensuel";
+"Preview one-time Priority ($5)" = "Aperçu Priority à paiement unique ($5)";
+"Preview single-use Priority ($1)" = "Aperçu Priority à usage unique ($1)";
+
+"Monthly Priority" = "Priority mensuel";
+"One-time Priority" = "Priority à paiement unique";
+"$1 · 20 API jobs" = "1 $ · 20 tâches API";
+"Account previews" = "Aperçus de compte";
+"Choose one preview, then return to Settings. Sample data only." = "Choisissez un aperçu, puis revenez aux réglages. Données fictives uniquement.";
+"Live account API" = "API de compte réelle";
+"The live API test reads the authorized account only." = "Le test API consulte uniquement le compte autorisé.";
+"Free queue" = "File gratuite";

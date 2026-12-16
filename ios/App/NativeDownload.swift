@@ -334,8 +334,8 @@ enum NativeDownload {
         return regions
     }
     private static func download(_ entry:ConsoleSaveEntry,channel:DownloadChannel,root:URL,selectionID:UUID,selectedAt:Date,sourceHostID:String,sourceAccountID:String?,report:@escaping @Sendable (String) async -> Void) async throws->[DownloadedFile] {
-        let limit:UInt64=512*1024*1024
-        guard UInt64(entry.size)<=limit else {throw WorkerError.invalid("Entry exceeds the 512 MiB download preview limit")}
+        let limit=ConsoleTransferLimits.maxEntryBytes
+        guard ConsoleTransferLimits.supportsEntry(entry.size) else {throw WorkerError.invalid("Entry exceeds the 1 GiB console download limit")}
         let batch=UUID(),folder=root.appendingPathComponent(batch.uuidString,isDirectory:true)
         try FileManager.default.createDirectory(at:folder,withIntermediateDirectories:false,attributes:[.protectionKey:FileProtectionType.completeUntilFirstUserAuthentication])
         var committed=false
@@ -377,7 +377,7 @@ enum NativeDownload {
                         let received=total+record.size-remaining
                         let expected=max(UInt64(entry.size),total+record.size)
                         let progress=TransferEstimate(received:received,expected:expected,elapsed:now-started)
-                        let amount=String(format:"%.1f / %.1f MiB",Double(received)/1048576,Double(expected)/1048576)
+                        let amount=String(format:"%.1f of %.1f MiB",Double(received)/1048576,Double(expected)/1048576)
                         let rate=progress.mibPerSecond.map{String(format:"%.1f MiB/s",$0)} ?? "Measuring speed"
                         let eta=progress.secondsRemaining.map{seconds in
                             seconds>=3600 ? "ETA > 1 hr" : String(format:"ETA %d:%02d",seconds/60,seconds%60)

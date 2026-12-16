@@ -27,9 +27,9 @@ struct AppIconSettingsView: View {
     var body: some View {
         List {
             Section {
-                iconRow("Angel Garlic", preview: "AngelIconPreview", name: nil, isDefault: true)
+                iconRow("Christmas Garlic", preview: "ChristmasIconPreview", name: nil, isDefault: true)
+                iconRow("Garlic", preview: "AngelIconPreview", name: "AngelIcon")
                 iconRow("Enhanced Garlic", preview: "EnhancedIconPreview", name: "EnhancedIcon")
-                iconRow("Classic Garlic", preview: "ClassicIconPreview", name: "ClassicIcon")
                 if changing {
                     HStack {
                         ProgressView()
@@ -75,7 +75,7 @@ struct AppIconSettingsView: View {
             change(to: name)
         } label: {
             HStack(spacing: 12) {
-                Image(preview)
+                iconPreview(preview)
                     .resizable()
                     .aspectRatio(contentMode: .fit)
                     .frame(width: 48, height: 48)
@@ -102,10 +102,28 @@ struct AppIconSettingsView: View {
         .accessibilityAddTraits(selected ? .isSelected : [])
     }
 
+    // Reuse the verified native icon files already required for sideloading.
+    // No second image catalogue or network request is needed for these previews.
+    private func iconPreview(_ preview: String) -> Image {
+        let prefix: String
+        switch preview {
+        case "ChristmasIconPreview": prefix = "GarlicChristmas"
+        case "AngelIconPreview": prefix = "GarlicAngel"
+        case "EnhancedIconPreview": prefix = "GarlicEnhanced"
+        default: return Image(systemName: "app")
+        }
+        if let url = Bundle.main.url(forResource: prefix + "60@3x", withExtension: "png"),
+           let image = UIImage(contentsOfFile: url.path) {
+            return Image(uiImage: image)
+        }
+        return Image(systemName: "app")
+    }
+
     private func refresh() {
         let app = UIApplication.shared
         installedName = app.alternateIconName
         supported = app.supportsAlternateIcons
+        if acceptedRequest == "ClassicIcon" {acceptedRequest="";pendingCheck=nil}
         if !acceptedRequest.isEmpty,
            installedName == (acceptedRequest=="default" ? nil : acceptedRequest) {
             pendingCheck=nil

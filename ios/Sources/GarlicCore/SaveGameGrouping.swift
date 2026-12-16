@@ -80,6 +80,50 @@ public enum SaveGameGrouping {
     }
 }
 
+/// Presentation-only version links. A completed resign can supersede its
+/// exact encrypted input, but not a separate save, account or region.
+public enum UploadVersionPolicy {
+    public struct Version {
+        public let id:UUID
+        public let parent:UUID?
+        public let operation:Operation
+        public let account:String
+        public let region:String?
+        public let available:Bool
+        public init(id:UUID,parent:UUID?,operation:Operation,account:String,region:String?,available:Bool) {
+            self.id=id;self.parent=parent;self.operation=operation
+            self.account=account;self.region=region;self.available=available
+        }
+    }
+    public static func links(_ versions:[Version])->[UUID:UUID] {
+        var seen:[UUID:Version]=[:],result:[UUID:UUID]=[:]
+        for version in versions {
+            // Queue entries are appended in dependency order. Requiring the
+            // earlier parent also prevents malformed cyclic ancestry.
+            if version.available,version.operation == .resign,
+               let id=version.parent,let parent=seen[id],parent.available,
+               parent.operation != .decrypt,
+               AccountID.valid(version.account),version.account != "0000000000000000",
+               version.account.lowercased()==parent.account.lowercased(),
+               version.region?.uppercased()==parent.region?.uppercased() {
+                result[version.id]=id
+            }
+            seen[version.id]=version
+        }
+        return result
+    }
+    public static func hasConflict(_ selected:Set<UUID>,links:[UUID:UUID])->Bool {
+        for id in selected {
+            var next=links[id],visited:Set<UUID>=[id]
+            while let parent=next,visited.insert(parent).inserted {
+                if selected.contains(parent) {return true}
+                next=links[parent]
+            }
+        }
+        return false
+    }
+}
+
 /// Identity and permissions for a native save-group context menu. A row must
 /// not retain a previous group's actions when the list changes after deletion.
 public struct SaveGroupActionState:Hashable {

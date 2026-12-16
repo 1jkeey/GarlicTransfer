@@ -179,7 +179,7 @@ jobs:
           echo "GARLIC_BUILD_NUMBER=$((offset + GITHUB_RUN_NUMBER))" >> "$GITHUB_ENV"
       - name: Build device app without signing
         run: |
-          xcodebuild -project GarlicTransferIOS.xcodeproj -scheme GarlicTransferIOS -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY='' ARCHS=arm64 MARKETING_VERSION="$GARLIC_MARKETING_VERSION" CURRENT_PROJECT_VERSION="$GARLIC_BUILD_NUMBER" build
+          xcodebuild -project GarlicTransferIOS.xcodeproj -scheme GarlicTransferIOS -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY='' ARCHS=arm64 MARKETING_VERSION="$GARLIC_MARKETING_VERSION" CURRENT_PROJECT_VERSION="$GARLIC_BUILD_NUMBER" GARLIC_BUILD_REPOSITORY="$GITHUB_REPOSITORY" build
       - name: Restore standard PNG icon resources and verify before packaging
         run: |
           python3 Scripts/VerifyAppIcons.py --prepare-app build/Build/Products/Release-iphoneos/GarlicTransferIOS.app
@@ -196,6 +196,7 @@ jobs:
           number="$(/usr/libexec/PlistBuddy -c 'Print :GarlicBuildNumber' "$plist")"
           [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ && "$number" =~ ^[0-9]+$ ]]
           [[ "$version" == "$GARLIC_MARKETING_VERSION" && "$number" == "$GARLIC_BUILD_NUMBER" ]]
+          [[ "$(/usr/libexec/PlistBuddy -c 'Print :GarlicBuildRepository' "$plist")" == "$GITHUB_REPOSITORY" ]]
           artifact="GarlicTransfer-iOS-${version}"
           if [[ -n "$(find Payload -type l -print)" ]]; then
             echo "::error::Application contains symbolic links before packaging"
@@ -207,7 +208,7 @@ jobs:
             echo "::error::Unexpected private data or credential file in IPA"
             exit 1
           fi
-          python3 Scripts/IPADistribution.py "${artifact}.ipa" --version "$version" --build "$number"
+          python3 Scripts/IPADistribution.py "${artifact}.ipa" --version "$version" --build "$number" --diagnostic-catalog App/Resources/DiagnosticCatalog.json
           python3 Scripts/VerifyAppIcons.py --ipa "${artifact}.ipa"
           echo "artifact=${artifact}" >> "$GITHUB_OUTPUT"
           echo "build_number=${number}" >> "$GITHUB_OUTPUT"
