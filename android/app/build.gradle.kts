@@ -18,7 +18,15 @@ android {
 
     buildTypes {
         release {
-            isMinifyEnabled = false
+            // R8 removes the library code the app never uses (most of the
+            // Compose, Material icons, coroutines and libsu weight): about
+            // 16 MB down to under 2 MB. The app's own classes stay whole
+            // (proguard-rules.pro). Signed with the debug key, like the
+            // debug APK released so far.
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            signingConfig = signingConfigs.getByName("debug")
         }
     }
 
