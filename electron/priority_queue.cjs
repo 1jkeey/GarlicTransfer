@@ -48,6 +48,32 @@ function parseDate(value) {
   return Number.isFinite(time) ? new Date(time).toISOString() : undefined;
 }
 
+// Function = Plan Of
+// The plans GarlicSaves sells since 16/12/2026 (24-hour pass, 30 days
+// unlimited, 65-day Supporter), plus the older monthly / one-time names and
+// the single-use packs some accounts still have.
+function planOf(raw) {
+  const type = typeof raw === 'string' ? raw.toLowerCase().replace(/[-\s]/g, '_') : '';
+  if (type === 'monthly') return 'monthly';
+  if (['one_time', 'onetime', 'one_off', 'oneoff'].includes(type)) return 'oneTime';
+  if (['day_pass', 'daypass', '24h', '24_hour', '24_hour_pass', 'pass_24h'].includes(type)) return 'dayPass';
+  if (['supporter', 'supporter_65', 'supporter_65_days'].includes(type)) return 'supporter';
+  if (/^(?:single(?:_use)?|pack|\d+_jobs?|jobs?_pack)$/.test(type)) return 'singleUse';
+  return 'unknown';
+}
+
+// Function = Parse Allowance
+// limits.single_use_job_limit / _jobs_used / _jobs_remaining, sent for the
+// 24-hour pass and the single-use packs. Only successful API jobs count, PPR
+// included. Anything inconsistent is left out (iOS SingleUseJobAllowance).
+function parseAllowance(limits) {
+  if (!limits || typeof limits !== 'object') return null;
+  const limit = limits.single_use_job_limit, used = limits.single_use_jobs_used, remaining = limits.single_use_jobs_remaining;
+  if (![limit, used, remaining].every(Number.isSafeInteger)) return null;
+  if (limit <= 0 || used < 0 || remaining < 0 || remaining > limit || used !== limit - remaining) return null;
+  return { limit, used, remaining };
+}
+
 // Function = Parse Account
 // The fields GarlicSaves sends (iOS GarlicSavesAccount). Billing fields may be
 // null. Never guess a renewal or a period start from the expiry.
@@ -64,29 +90,43 @@ function parseAccount(data) {
     username,
     supporter: data.supporter,
     supporterUntil,
-    plan: type === 'monthly' ? 'monthly' : ['one_time', 'onetime', 'one_off', 'oneoff'].includes(type) ? 'oneTime'
-      : type === 'day_pass' ? 'dayPass' : type === 'supporter' ? 'supporter'
-      : /^(?:single(?:_use)?|pack|50_jobs?|jobs?_pack)$/.test(type) ? 'singleUse' : 'unknown',
+    plan: planOf(type),
     autoRenew: typeof data.auto_renew === 'boolean' ? data.auto_renew : null,
     nextRenewal,
+    allowance: parseAllowance(data.limits),
   };
 }
 
+// Length of each plan, for the time bar (days).
+const PLAN_DAYS = Object.freeze({ monthly: 30, oneTime: 30, dayPass: 1, supporter: 65 });
+// Plans that never renew by themselves.
+const NO_RENEWAL = ['oneTime', 'singleUse', 'dayPass', 'supporter'];
+
 // Function = Membership
 // What the card shows: "active" (priority now), "expired" (a past expiry the
-// server sent) or "none" (never taken, or no date to show).
+// server sent, or a job allowance used up) or "none" (never taken, or no date
+// to show). Also the time or the jobs left, for the bar.
 function membership(account, now = Date.now()) {
   if (!account) return { state: 'none' };
   const expires = account.supporterUntil ? Date.parse(account.supporterUntil) : null;
-  const active = account.supporter && (expires === null || expires > now);
-  if (!active && !(expires !== null && expires <= now)) return { state: 'none', plan: account.plan };
-  const days = expires === null ? null : Math.max(0, Math.ceil((expires - now) / DAY_MS));
+  const allowance = ['singleUse', 'dayPass'].includes(account.plan) ? account.allowance || null : null;
+  const usedUp = allowance?.remaining === 0;
+  const active = account.supporter && (expires === null || expires > now) && !usedUp;
+  if (!active && !usedUp && !(expires !== null && expires <= now)) return { state: 'none', plan: account.plan };
+  const left = expires === null ? null : Math.max(0, expires - now);
+  const span = PLAN_DAYS[account.plan] ? PLAN_DAYS[account.plan] * DAY_MS : null;
   return {
     state: active ? 'active' : 'expired',
     plan: account.plan,
     expiresAt: account.supporterUntil,
-    daysLeft: days,
-    autoRenew: ['oneTime', 'singleUse', 'dayPass', 'supporter'].includes(account.plan) ? false : account.autoRenew,
+    daysLeft: left === null ? null : Math.ceil(left / DAY_MS),
+    // A 24-hour pass counts in hours.
+    hoursLeft: left === null ? null : Math.ceil(left / (60 * 60 * 1000)),
+    // Share of the plan's time still left, when its length is known.
+    timeFraction: left === null || !span || !active ? null : Math.max(0, Math.min(1, left / span)),
+    allowance,
+    usedUp,
+    autoRenew: NO_RENEWAL.includes(account.plan) ? false : account.autoRenew,
     nextRenewal: active && account.autoRenew === true ? account.nextRenewal : null,
   };
 }
@@ -186,6 +226,7 @@ function createPriorityWindow({ BrowserWindow, session, shell, parent, settings,
 }
 
 module.exports = {
+  planOf, parseAllowance,
   PAGES, serverOrigin, priorityPage, windowAllows, parseAccount, membership,
   createAccountReader, createPriorityWindow,
 };

@@ -31,7 +31,7 @@ test('the priority window only shows GarlicSaves and Stripe', () => {
 
 test('account answers are checked like the iOS port', () => {
   const parsed = parseAccount(account({ supporter: true, supporter_until: '2026-12-20T00:00:00Z', subscription_type: 'Monthly', auto_renew: true, next_renewal: '2026-12-20T00:00:00.000Z' }));
-  assert.deepEqual(parsed, { username: 'tester', supporter: true, supporterUntil: '2026-12-20T00:00:00.000Z', plan: 'monthly', autoRenew: true, nextRenewal: '2026-12-20T00:00:00.000Z' });
+  assert.deepEqual(parsed, { username: 'tester', supporter: true, supporterUntil: '2026-12-20T00:00:00.000Z', plan: 'monthly', autoRenew: true, nextRenewal: '2026-12-20T00:00:00.000Z', allowance: null });
   assert.equal(parseAccount(account({ subscription_type: 'one-time' })).plan, 'oneTime');
   assert.equal(parseAccount(account({ subscription_type: 'lifetime' })).plan, 'unknown');
   for (const bad of [null, [], account({ username: ' ' }), account({ supporter: 'yes' }), account({ supporter_until: 'soon' }), account({ next_renewal: 12 }), account({ username: 'x'.repeat(513) })]) {
@@ -158,7 +158,9 @@ test('the card shows every state with the right buttons', () => {
   const text = () => el.querySelector('#priorityBody').textContent;
   const get = el.querySelector('#priorityGetBtn'), manage = el.querySelector('#priorityManageBtn');
   view.render(el, { state: 'unauthorized' }, { language: 'en-US' });
-  assert.match(text(), /Not signed in.*Authorize this installation.*\$3 one time.*\$5 for 30 days.*\$10 for 65 days/);
+  assert.match(text(), /Not signed in.*Authorize this installation.*Good.*24-hour pass.*\$3.*Better.*Most popular.*\$5.*Best.*Supporter for 65 days.*\$10/);
+  assert.equal(el.querySelectorAll('.priority-plan').length, 3);
+  assert.equal(el.querySelectorAll('.priority-plan.featured').length, 1, 'only the 30-day plan is highlighted');
   assert.deepEqual([get.textContent, get.hidden, manage.hidden], ['Get priority', false, true]);
   view.render(el, { state: 'ok', username: 'tester', membership: { state: 'none' } });
   assert.match(text(), /Not taken.*free queue/);
@@ -166,6 +168,7 @@ test('the card shows every state with the right buttons', () => {
   view.render(el, { state: 'ok', username: 'tester', membership: active, checked: '2026-12-08T12:00:00.000Z' }, { language: 'en-US' });
   assert.match(text(), /Priority active/);
   assert.match(text(), /12days left/);
+  assert.equal(el.querySelector('.priority-meter').dataset.level, 'ok');
   assert.match(text(), /PlanMonthly plan/);
   assert.match(text(), /Ends onDec 20, 2026/);
   assert.match(text(), /Automatic renewalOn/);
@@ -175,6 +178,7 @@ test('the card shows every state with the right buttons', () => {
   assert.deepEqual([get.hidden, manage.hidden, el.dataset.priority], [true, false, 'active']);
   view.render(el, { state: 'ok', membership: { ...active, plan: 'oneTime', autoRenew: false, nextRenewal: null, daysLeft: 1 } });
   assert.match(text(), /1day left/);
+  assert.equal(el.querySelector('.priority-meter').dataset.level, 'low', 'a plan that ends soon shows in gold');
   assert.doesNotMatch(text(), /Automatic renewal/);
   assert.deepEqual([get.textContent, get.hidden], ['Renew priority', false]);
   view.render(el, { state: 'ok', membership: { ...active, state: 'expired', daysLeft: 0, autoRenew: false, nextRenewal: null } });
@@ -221,8 +225,8 @@ test('opening GarlicSaves reads the status again when the window closes', async 
   assert.match(el.querySelector('#priorityStatus').textContent, /Could not open GarlicSaves: no window/);
 });
 
-test('a 50-job single-use pack is its own plan and never renews', () => {
-  for (const type of ['single_use', 'Single use', 'single-use', 'pack', '50_jobs']) {
+test('a single-use pack is its own plan and never renews', () => {
+  for (const type of ['single_use', 'Single use', 'single-use', 'pack', '50_jobs', '20_jobs']) {
     const parsed = parseAccount(account({ supporter: true, supporter_until: '2027-01-12T00:00:00Z', subscription_type: type, auto_renew: null }));
     assert.equal(parsed.plan, 'singleUse', type);
   }
@@ -231,12 +235,54 @@ test('a 50-job single-use pack is its own plan and never renews', () => {
   assert.equal(info.autoRenew, false);
 });
 
-test('day pass and supporter plans are parsed distinctly', () => {
-  const day = parseAccount(account({ supporter: true, supporter_until: '2026-12-14T00:00:00Z', subscription_type: 'day_pass', auto_renew: true }));
-  const supporter = parseAccount(account({ supporter: true, supporter_until: '2027-02-19T00:00:00Z', subscription_type: 'supporter', auto_renew: true }));
-  assert.equal(day.plan, 'dayPass');
-  assert.equal(day.autoRenew, true);
-  assert.equal(membership(day).autoRenew, false);
-  assert.equal(supporter.plan, 'supporter');
-  assert.equal(membership(supporter).autoRenew, false);
+test('the 24-hour pass and the 65-day Supporter plan (16/12/2026) never renew', () => {
+  const { membership, planOf } = require('../electron/priority_queue.cjs');
+  assert.deepEqual(['day_pass', 'Day pass', 'supporter', 'Supporter', 'monthly', 'one_time'].map(planOf),
+    ['dayPass', 'dayPass', 'supporter', 'supporter', 'monthly', 'oneTime']);
+  const now = Date.parse('2026-12-16T12:00:00Z');
+  const pass = membership(parseAccount(account({ supporter: true, supporter_until: '2026-12-17T03:00:00Z', subscription_type: 'day_pass', auto_renew: true,
+    limits: { single_use_job_limit: 100, single_use_jobs_used: 37, single_use_jobs_remaining: 63 } })), now);
+  assert.deepEqual([pass.state, pass.plan, pass.autoRenew, pass.hoursLeft, pass.allowance], ['active', 'dayPass', false, 15, { limit: 100, used: 37, remaining: 63 }]);
+  assert.equal(Math.round(pass.timeFraction * 100), 63);
+  const supporter = membership(parseAccount(account({ supporter: true, supporter_until: '2027-02-09T12:00:00Z', subscription_type: 'supporter', auto_renew: null })), now);
+  assert.deepEqual([supporter.plan, supporter.autoRenew, supporter.daysLeft, supporter.allowance], ['supporter', false, 55, null]);
+  assert.equal(Math.round(supporter.timeFraction * 65), 55);
+});
+
+test('a used-up job allowance ends priority before the end date', () => {
+  const { membership, parseAllowance } = require('../electron/priority_queue.cjs');
+  assert.equal(parseAllowance({ single_use_job_limit: 100, single_use_jobs_used: 30, single_use_jobs_remaining: 60 }), null, 'inconsistent figures are left out');
+  assert.equal(parseAllowance({ single_use_job_limit: '100' }), null);
+  const now = Date.parse('2026-12-16T12:00:00Z');
+  const info = membership(parseAccount(account({ supporter: true, supporter_until: '2026-12-17T03:00:00Z', subscription_type: 'day_pass',
+    limits: { single_use_job_limit: 100, single_use_jobs_used: 100, single_use_jobs_remaining: 0 } })), now);
+  assert.deepEqual([info.state, info.usedUp], ['expired', true]);
+  const monthly = membership(parseAccount(account({ supporter: true, supporter_until: '2027-01-10T00:00:00Z', subscription_type: 'monthly',
+    limits: { single_use_job_limit: 100, single_use_jobs_used: 100, single_use_jobs_remaining: 0 } })), now);
+  assert.deepEqual([monthly.state, monthly.allowance], ['active', null], 'only passes and packs count jobs');
+});
+
+test('the card counts the jobs of a 24-hour pass and says when they run out', () => {
+  const el = card();
+  const text = () => el.querySelector('#priorityBody').textContent;
+  const get = el.querySelector('#priorityGetBtn');
+  const pass = { state: 'active', plan: 'dayPass', expiresAt: '2026-12-17T03:00:00.000Z', daysLeft: 1, hoursLeft: 15, timeFraction: 0.63, autoRenew: false, nextRenewal: null,
+    allowance: { limit: 100, used: 37, remaining: 63 }, usedUp: false };
+  view.render(el, { state: 'ok', membership: pass }, { language: 'en-US' });
+  assert.match(text(), /63API jobs left.*37 of 100 used/);
+  assert.match(text(), /Plan24-hour pass/);
+  assert.match(text(), /Up to 100 successful API jobs, PPR included/);
+  assert.doesNotMatch(text(), /Automatic renewal/);
+  assert.equal(el.querySelector('.priority-bar').getAttribute('aria-valuenow'), '63');
+  assert.deepEqual([get.textContent, get.hidden], ['Renew priority', false]);
+  view.render(el, { state: 'ok', membership: { ...pass, allowance: { limit: 100, used: 98, remaining: 2 } } });
+  assert.equal(el.querySelector('.priority-meter').dataset.level, 'low');
+  view.render(el, { state: 'ok', membership: { ...pass, allowance: null } });
+  assert.match(text(), /15hours left/);
+  view.render(el, { state: 'ok', membership: { ...pass, state: 'expired', usedUp: true, allowance: { limit: 100, used: 100, remaining: 0 } } });
+  assert.match(text(), /Jobs used up.*0API jobs left.*Every job of this plan is used/);
+  assert.equal(el.querySelector('.priority-meter').dataset.level, 'out');
+  const supporter = { state: 'active', plan: 'supporter', expiresAt: '2027-02-09T12:00:00.000Z', daysLeft: 55, timeFraction: 0.85, autoRenew: false, nextRenewal: null };
+  view.render(el, { state: 'ok', membership: supporter }, { language: 'en-US' });
+  assert.match(text(), /55days left.*PlanSupporter for 65 days.*does not renew/);
 });
