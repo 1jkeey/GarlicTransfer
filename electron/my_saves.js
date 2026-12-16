@@ -601,7 +601,9 @@ async function releaseSaveTemporary(id) {
 
 // Function = Empty Source
 function emptyLocalMessage() {
-  return storageInventory.root ? 'No saves found in this view. Put mixed saves in Saves\\LocalFolder, then refresh.' : 'Choose Save storage to get started.';
+  return storageInventory.root
+    ? uiText('No saves found in this view. Put mixed saves in Saves\\LocalFolder, then refresh.')
+    : uiText('Choose Save storage to get started.');
 }
 
 // Function = Source Users
@@ -2080,7 +2082,7 @@ async function encryptExternalToStorage(accountOptions) {
     return encryptExternalToStorage({ ...accountOptions, replace: true });
   }
   if (!result || cancellation !== myCancellationSequence || accountClosing) return null;
-  if (result.needsLocalFolder) throw new Error('Save storage changed or is unavailable. Choose Save storage again and retry.');
+  if (result.needsLocalFolder) throw new Error(uiText('Save storage changed or is unavailable. Choose Save storage again and retry.'));
   workspaceModified = false;
   try { await refreshMySaves(); }
   catch (error) { myLog(`Could not refresh Save storage: ${error.message}`); }

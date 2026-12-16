@@ -1,4 +1,5 @@
 (() => {
+  const { t: uiText } = window.GarlicI18n;
   const assistant = document.getElementById('saveAssistantPanel');
   const answer = document.getElementById('saveAssistantAnswer');
   const question = document.getElementById('saveAssistantQuestion');
@@ -12,7 +13,7 @@
     event.preventDefault();
     if (!selected || pendingQuestion || !question.value.trim()) return;
     const request = pendingQuestion = {};
-    answer.textContent = 'Waiting for Ollama…';
+    answer.textContent = uiText('Waiting for Ollama…');
     try {
       const result = await window.saveEditor.askAssistant({ ...selected, question: question.value });
       if (pendingQuestion === request) answer.textContent = result;
@@ -39,14 +40,14 @@
       fragment.append(tr);
     }
     table.replaceChildren(fragment);
-    status.textContent = `${visible.length} of ${rows.length} item stacks`;
+    status.textContent = uiText`${visible.length} of ${rows.length} item stacks`;
   }
 
   search.addEventListener('input', renderRows);
   inventory.addEventListener('toggle', async () => {
     if (!inventory.open || !selected || rows || pendingInventory) return;
     const request = pendingInventory = {};
-    status.textContent = 'Reading inventory…';
+    status.textContent = uiText('Reading inventory…');
     try {
       const result = await window.saveEditor.wildsInventory(selected);
       if (pendingInventory !== request) return;

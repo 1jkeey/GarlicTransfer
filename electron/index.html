@@ -12,7 +12,7 @@
 </head>
 <body data-ui-page="console">
   <aside class="sidebar">
-    <div class="brand"><span class="classic-brand">Garlic<strong>Transfer</strong></span><span class="cmp-brand cmp-only"><img alt="Spicy Garlic mascot"><span>Spicy<br>Garlic<small>GarlicTransfer</small></span></span></div>
+    <div class="brand"><span class="classic-brand" data-i18n-skip>Garlic<strong>Transfer</strong></span><span class="cmp-brand cmp-only"><img alt="Spicy Garlic mascot"><span data-i18n-skip>Spicy<br>Garlic<small>GarlicTransfer</small></span></span></div>
     <nav class="nav">
       <button class="nav-item active" data-page="console" type="button">Console</button>
       <button class="nav-item" data-page="download" type="button">Download</button>
@@ -32,7 +32,7 @@
     </div>
     <div id="sidebarSkinPanel" class="skin-sidebar">
       <label for="uiLayout">SKIN</label>
-      <select id="uiLayout" aria-label="Choose skin"><option value="classic">Garlic Classic</option></select>
+      <select id="uiLayout" aria-label="Choose skin"><option value="classic" data-i18n-skip>Garlic Classic</option></select>
       <div class="skin-sidebar-actions">
         <button id="openSkinsFolder" type="button" title="Open Skins Folder" aria-label="Open Skins Folder">Open</button>
         <button id="reloadSkins" type="button" title="Reload Skins" aria-label="Reload Skins">Reload</button>
@@ -388,7 +388,7 @@
         </div>
 
         <section class="card status-panel"><p id="mySavesStatus" aria-live="polite">Select a save to get started.</p></section>
-        <details class="card log-panel" data-i18n-skip><summary>Save activity</summary><pre id="mySavesLog" aria-live="polite"></pre></details>
+        <details class="card log-panel"><summary>Save activity</summary><pre id="mySavesLog" aria-live="polite" data-i18n-skip></pre></details>
       </section>
 
       <section id="cryptoPage" class="page" data-layout-theme-only hidden>
@@ -935,7 +935,7 @@
     <h2>Pair this PS5</h2>
     <ol>
       <li>On the PS5, open <strong>Settings → System → System Software → Data Transfer</strong>.</li>
-      <li>Select <strong>GarlicTransfer Pairing</strong> when it appears.</li>
+      <li>When you see <strong data-i18n-skip>GarlicTransfer Pairing</strong>, select it.</li>
       <li>"Can't transfer data" is expected. Wait here while pairing completes.</li>
     </ol>
     <p>The modal will close automatically when the PS5 is paired.</p>
@@ -945,7 +945,7 @@
     <h2>Upload save</h2>
     <ol>
       <li>If replacing an existing save, delete it on the PS5. New external saves do not need this step.</li>
-      <li>Open <strong>Settings → System → System Software → Data Transfer</strong> and select <strong>GarlicTransfer</strong>.</li>
+      <li>Open <strong>Settings → System → System Software → Data Transfer</strong> and select <strong data-i18n-skip>GarlicTransfer</strong>.</li>
       <li>Follow the on-screen prompts to import the data.</li>
     </ol>
     <button id="uploadModalCloseBtn" type="button">Close instructions</button>

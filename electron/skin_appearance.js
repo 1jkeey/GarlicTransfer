@@ -93,7 +93,7 @@
       brandingKey = key;
       const name = theme?.brandName || skin?.name || 'Spicy Garlic';
       document.title = theme?.brandName || originalTitle;
-      image.alt = theme?.logo ? `${name} logo` : `${name} mascot`;
+      image.alt = theme?.logo ? uiText`${name} logo` : uiText`${name} mascot`;
       const title = brand.querySelector('span'); title.textContent = name;
       const subtitle = document.createElement('small'); subtitle.textContent = 'GarlicTransfer'; title.appendChild(subtitle);
       if (classicBrand && originalClassic) {
@@ -102,7 +102,7 @@
           classicBrand.replaceChildren();
           if (theme.logo) {
             const logo = document.createElement('img');
-            logo.className = 'theme-brand-logo'; logo.alt = `${name} logo`;
+            logo.className = 'theme-brand-logo'; logo.alt = uiText`${name} logo`;
             logo.style.visibility = 'hidden';
             logo.onload = () => { if (logo.isConnected) logo.style.visibility = 'visible'; };
             logo.onerror = () => {
@@ -178,7 +178,7 @@
         // Function = Skin Groups
         const regular = catalog.filter(skin => skin.isMod !== true);
         const mods = catalog.filter(skin => skin.isMod === true);
-        const groups = [option(uiText('Garlic Classic'), 'classic'), ...regular.map(skin => option(skin.name, skin.id))];
+        const groups = [option('Garlic Classic', 'classic'), ...regular.map(skin => option(skin.name, skin.id))];
         if (mods.length) {
           const group = document.createElement('optgroup'); group.label = '--MOD--';
           group.append(...mods.map(skin => option(skin.name, skin.id))); groups.push(group);

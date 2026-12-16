@@ -114,8 +114,8 @@
       const summary = el(document, 'div', 'priority-summary');
       if (info.daysLeft !== null && info.daysLeft !== undefined) {
         const days = el(document, 'div', 'priority-days');
-        days.append(el(document, 'strong', '', String(info.daysLeft)),
-          el(document, 'span', '', active ? (info.daysLeft === 1 ? t('day left') : t('days left')) : t('Access has ended')));
+        if (active) days.append(el(document, 'strong', '', String(info.daysLeft)));
+        days.append(el(document, 'span', '', active ? (info.daysLeft === 1 ? t('day left') : t('days left')) : t('Access has ended')));
         summary.append(days);
       }
       const rows = el(document, 'div', 'priority-rows');

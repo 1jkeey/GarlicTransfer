@@ -332,13 +332,13 @@
 "Color appearance" = "颜色外观";
 "Custom Theme Color" = "自定义主题颜色";
 "Reset to theme color" = "恢复主题颜色";
-"Garlic Classic" = "经典大蒜";
-"Spicy Garlic" = "辛辣大蒜";
-"Chill Onion" = "清凉洋葱";
-"Evil Onion" = "邪恶洋葱";
-"Green Onion" = "青葱";
-"Onion" = "洋葱";
-"Neon Green" = "荧光绿";
+"Garlic Classic" = "Garlic Classic";
+"Spicy Garlic" = "Spicy Garlic";
+"Chill Onion" = "Chill Onion";
+"Evil Onion" = "Evil Onion";
+"Green Onion" = "Green Onion";
+"Onion" = "Onion";
+"Neon Green" = "Neon Green";
 "Light & Dark · Native layout" = "浅色与深色 · 原生布局";
 "Native colors" = "原生配色";
 "Background work" = "后台任务";
@@ -1421,6 +1421,8 @@
 
 "App Icon" = "应用图标";
 "Garlic" = "大蒜";
+"Angel Garlic" = "Angel Garlic";
+"Classic Garlic" = "Classic Garlic";
 "Default icon" = "默认图标";
 "Icon switching is unavailable for this installation." = "此安装不支持切换图标。";
 "Unable to change app icon" = "无法更改应用图标";
@@ -1458,7 +1460,7 @@
 
 "Processed saves" = "已处理的存档";
 
-"Enhanced Garlic" = "增强版大蒜";
+"Enhanced Garlic" = "Enhanced Garlic";
 
 "Imported encrypted saves" = "已导入的加密存档";
 

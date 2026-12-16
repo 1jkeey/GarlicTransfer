@@ -4,7 +4,8 @@
   else root.UpdatePrompt = api;
 })(typeof window === 'object' ? window : globalThis, function build() {
   // Function = Update Prompt
-  function create(document, { canPresent = () => true, beforePresent, onDownload, storage, text = value => value } = {}) {
+  const plain = (source, ...values) => typeof source === 'string' ? source : String.raw(source, ...values);
+  function create(document, { canPresent = () => true, beforePresent, onDownload, storage, text = plain } = {}) {
     const view = document.defaultView;
     const dialog = document.getElementById('updateRequiredDialog');
     const versions = document.getElementById('updateRequiredVersions');
@@ -22,10 +23,10 @@
 
     // Function = Update Display
     function display() {
-      versions.textContent = `${text('Installed')}: ${pending.currentVersion} · ${text('Available')}: ${pending.latestVersion}`;
+      versions.textContent = text`Installed: ${pending.currentVersion} · Available: ${pending.latestVersion}`;
       if (packageInfo) {
         packageInfo.textContent = pending.downloadMatched
-          ? `${text('Download for')} ${pending.systemLabel}: ${pending.assetName}`
+          ? text`Download for ${pending.systemLabel}: ${pending.assetName}`
           : `${pending.systemLabel ? pending.systemLabel + '. ' : ''}${text('Choose the package for your system on the official releases page.')}`;
       }
       if (notes) notes.textContent = pending.releaseNotes || text('No release notes were provided for this version.');
@@ -74,7 +75,7 @@
         const result = await onDownload(offered.downloadUrl);
         if (!disposed && pending === offered) message.textContent = text(result?.staged ? 'Update verified. Restarting…' : 'The download link is open. Install the update and restart when ready.');
       } catch (error) {
-        if (!disposed && pending === offered) message.textContent = `${text('Could not open the download link')}: ${error.message}`;
+        if (!disposed && pending === offered) message.textContent = text`Could not open the download link: ${error.message}`;
       } finally {
         downloading = false;
         if (!disposed) download.disabled = false;
