@@ -70,7 +70,7 @@ jobs:
         run: bash .github/scripts/publish-forgejo.sh dist/*.exe dist/*.blockmap
 
   build-macos:
-    runs-on: macos-latest
+    runs-on: macos-26
     timeout-minutes: 35
     steps:
       - uses: actions/checkout@v5
