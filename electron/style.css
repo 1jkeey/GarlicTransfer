@@ -1631,28 +1631,65 @@ body[data-layout="cmp"] .classic-library-tree.cmp-tree { display: none; }
   gap: 18px;
 }
 
-.priority-card .priority-days {
+/* The big figure of an active plan (days, hours or jobs left) and its bar. */
+.priority-card .priority-meter {
   display: flex;
   flex-direction: column;
   align-items: center;
-  min-width: 96px;
-  padding: 10px 14px;
+  gap: 2px;
+  min-width: 118px;
+  padding: 12px 16px 10px;
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: 12px;
   background: var(--bg-input);
 }
 
-.priority-card .priority-days strong {
-  font-size: 30px;
-  line-height: 1.1;
+.priority-card .priority-meter-value {
+  font-size: 32px;
+  font-weight: 700;
+  line-height: 1.05;
   font-variant-numeric: tabular-nums;
-  color: var(--text);
+  color: var(--success);
 }
 
-.priority-card .priority-days span {
+.priority-card .priority-meter[data-level="low"] .priority-meter-value {
+  color: var(--gold);
+}
+
+.priority-card .priority-meter[data-level="out"] .priority-meter-value {
+  color: var(--danger-border);
+}
+
+.priority-card .priority-meter-label {
   font-size: 11px;
   color: var(--text-2);
   text-align: center;
+}
+
+.priority-card .priority-meter-sub {
+  font-size: 10px;
+  color: var(--text-3);
+  font-variant-numeric: tabular-nums;
+}
+
+.priority-card .priority-bar {
+  width: 100%;
+  height: 5px;
+  margin-top: 6px;
+  border-radius: 999px;
+  background: var(--border);
+  overflow: hidden;
+}
+
+.priority-card .priority-bar-fill {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--success);
+}
+
+.priority-card .priority-meter[data-level="low"] .priority-bar-fill {
+  background: var(--gold);
 }
 
 .priority-card .priority-rows {
@@ -1683,45 +1720,122 @@ body[data-layout="cmp"] .classic-library-tree.cmp-tree { display: none; }
 }
 
 .priority-card .priority-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
   margin: 0;
-  padding: 8px 10px;
+  padding: 9px 11px;
+  border: 1px solid var(--border);
   border-left: 3px solid var(--primary);
-  border-radius: 6px;
+  border-radius: 8px;
   background: var(--bg-input);
   font-size: 12px;
+  line-height: 1.45;
   color: var(--text-2);
 }
 
+.priority-card .priority-note[data-level="low"] {
+  border-left-color: var(--gold);
+}
+
+.priority-card .priority-note-icon {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  margin-top: 1px;
+  border-radius: 50%;
+  background: var(--primary);
+  font-size: 10px;
+  font-weight: 700;
+  font-style: italic;
+  color: #fff;
+}
+
+/* The three plans, as on garlicsaves.com/donate/priority: Good, Better
+ * (highlighted, the most popular), Best. */
 .priority-card .priority-plans {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(178px, 1fr));
   gap: 10px;
 }
 
 .priority-card .priority-plan {
+  position: relative;
   display: flex;
   flex-direction: column;
-  gap: 2px;
-  padding: 10px 12px;
+  gap: 4px;
+  padding: 12px 13px 13px;
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: 12px;
   background: var(--bg-input);
 }
 
-.priority-card .priority-plan-name {
-  font-size: 11px;
-  color: var(--text-2);
+.priority-card .priority-plan.featured {
+  border-color: var(--gold);
+  box-shadow: 0 0 0 1px var(--gold) inset;
+}
+
+.priority-card .priority-plan-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.priority-card .priority-plan-tier {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
-  letter-spacing: 0.04em;
+  color: var(--text-3);
+}
+
+.priority-card .priority-plan.featured .priority-plan-tier {
+  color: var(--gold);
+}
+
+.priority-card .priority-plan-tag {
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--gold);
+  font-size: 10px;
+  font-weight: 700;
+  color: #1a1400;
+}
+
+.priority-card .priority-plan-name {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.priority-card .priority-plan-cost {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 5px;
+  margin: 2px 0 1px;
 }
 
 .priority-card .priority-plan-price {
-  font-size: 15px;
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1.1;
   color: var(--text);
+}
+
+.priority-card .priority-plan-period {
+  font-size: 11px;
+  color: var(--text-2);
 }
 
 .priority-card .priority-plan small {
   font-size: 11px;
+  line-height: 1.4;
   color: var(--text-2);
 }
 

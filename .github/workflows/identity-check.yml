@@ -9,7 +9,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        # macos-latest is arm64 and often waits for a runner; Intel is found quickly.
+        os: [ubuntu-latest, windows-latest, macos-15-intel]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -43,4 +44,18 @@ jobs:
           java-version: '17'
       - uses: gradle/actions/setup-gradle@v4
       - name: Android JVM protocol tests
-        run: cd android && ./gradlew :core:test --no-daemon --max-workers=2
+        shell: bash
+        run: |
+          # Download errors from Maven Central (429) are tried again, like in build.yml.
+          set -uo pipefail
+          cd android
+          for attempt in 1 2 3; do
+            ./gradlew :core:test --no-daemon --max-workers=2 2>&1 | tee "$RUNNER_TEMP/gradle.log"
+            status=${PIPESTATUS[0]}
+            [ "$status" -eq 0 ] && exit 0
+            if ! grep -qE 'Could not (resolve|GET|HEAD|download)|status code (429|5[0-9][0-9])|Read timed out|Connection reset' "$RUNNER_TEMP/gradle.log"; then exit "$status"; fi
+            [ "$attempt" -lt 3 ] || break
+            echo "::warning::Dependency download failed (attempt $attempt of 3), trying again in $((attempt * 60)) s"
+            sleep $((attempt * 60))
+          done
+          exit 1

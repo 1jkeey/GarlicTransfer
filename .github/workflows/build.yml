@@ -70,7 +70,11 @@ jobs:
         run: bash .github/scripts/publish-forgejo.sh dist/*.exe dist/*.blockmap
 
   build-macos:
-    runs-on: macos-26
+    # Intel runner: the universal build downloads both Python runtimes, and
+    # GitHub's arm64 macOS runners (macos-26, macos-latest) are often out of
+    # capacity: "The job was not acquired by Runner of type hosted even after
+    # multiple attempts".
+    runs-on: macos-15-intel
     timeout-minutes: 35
     steps:
       - uses: actions/checkout@v5
@@ -111,12 +115,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
+        # The relocated app is checked on the Intel runner only, for the same
+        # reason; its arm64 slice is still in the universal DMG.
         include:
-          - runner: macos-26
-            arch: arm64
           - runner: macos-15-intel
             arch: x64
     runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v6
@@ -152,7 +157,23 @@ jobs:
       # The release build goes through R8 (about 1.5 MB instead of 16 MB)
       # and is signed with the debug key, like the debug APK before it.
       - name: Test protocol and build APK
-        run: cd android && ./gradlew :core:test :app:assembleRelease
+        shell: bash
+        run: |
+          # Maven Central sometimes answers 429 Too Many Requests while Gradle
+          # downloads dependencies (lint of v0.4.28). Only such download errors
+          # are tried again, after a pause; a failing test or build fails at once.
+          set -uo pipefail
+          cd android
+          for attempt in 1 2 3; do
+            ./gradlew :core:test :app:assembleRelease 2>&1 | tee "$RUNNER_TEMP/gradle.log"
+            status=${PIPESTATUS[0]}
+            [ "$status" -eq 0 ] && exit 0
+            if ! grep -qE 'Could not (resolve|GET|HEAD|download)|status code (429|5[0-9][0-9])|Read timed out|Connection reset' "$RUNNER_TEMP/gradle.log"; then exit "$status"; fi
+            [ "$attempt" -lt 3 ] || break
+            echo "::warning::Dependency download failed (attempt $attempt of 3), trying again in $((attempt * 60)) s"
+            sleep $((attempt * 60))
+          done
+          exit 1
       - name: Name APK
         run: cp android/app/build/outputs/apk/release/app-release.apk "GarlicTransfer-${GITHUB_REF_NAME#v}.apk"
       - uses: actions/upload-artifact@v6
