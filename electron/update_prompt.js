@@ -4,12 +4,8 @@
   else root.UpdatePrompt = api;
 })(typeof window === 'object' ? window : globalThis, function build() {
   // Function = Update Prompt
-<<<<<<< HEAD
   const plain = (source, ...values) => typeof source === 'string' ? source : String.raw(source, ...values);
-  function create(document, { canPresent = () => true, beforePresent, onDownload, storage, text = plain } = {}) {
-=======
-  function create(document, { canPresent = () => true, beforePresent, onDownload, openLink, storage, text = value => value } = {}) {
->>>>>>> pr-97
+  function create(document, { canPresent = () => true, beforePresent, onDownload, openLink, storage, text = plain } = {}) {
     const view = document.defaultView;
     const dialog = document.getElementById('updateRequiredDialog');
     const versions = document.getElementById('updateRequiredVersions');

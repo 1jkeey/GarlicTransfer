@@ -64,9 +64,9 @@ function parseAccount(data) {
     username,
     supporter: data.supporter,
     supporterUntil,
-    // The 20-job single-use pack GarlicSaves sells since December 2026.
     plan: type === 'monthly' ? 'monthly' : ['one_time', 'onetime', 'one_off', 'oneoff'].includes(type) ? 'oneTime'
-      : /^(?:single(?:_use)?|pack|20_jobs?|jobs?_pack)$/.test(type) ? 'singleUse' : 'unknown',
+      : type === 'day_pass' ? 'dayPass' : type === 'supporter' ? 'supporter'
+      : /^(?:single(?:_use)?|pack|50_jobs?|jobs?_pack)$/.test(type) ? 'singleUse' : 'unknown',
     autoRenew: typeof data.auto_renew === 'boolean' ? data.auto_renew : null,
     nextRenewal,
   };
@@ -86,7 +86,7 @@ function membership(account, now = Date.now()) {
     plan: account.plan,
     expiresAt: account.supporterUntil,
     daysLeft: days,
-    autoRenew: ['oneTime', 'singleUse'].includes(account.plan) ? false : account.autoRenew,
+    autoRenew: ['oneTime', 'singleUse', 'dayPass', 'supporter'].includes(account.plan) ? false : account.autoRenew,
     nextRenewal: active && account.autoRenew === true ? account.nextRenewal : null,
   };
 }

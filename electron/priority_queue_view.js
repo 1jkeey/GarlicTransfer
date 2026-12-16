@@ -46,7 +46,7 @@
   }
 
   // Function = Offer
-  // The two GarlicSaves plans, as the priority page shows them.
+  // The three GarlicSaves plans, as the priority page shows them.
   function offer(document, t) {
     const plans = el(document, 'div', 'priority-plans');
     const plan = (name, price, detail) => {
@@ -54,11 +54,10 @@
       box.append(el(document, 'span', 'priority-plan-name', name), el(document, 'strong', 'priority-plan-price', price), el(document, 'small', '', detail));
       return box;
     };
-    // The GarlicSaves page offers a 20-job pack and 30 days of
-    // unlimited jobs (December 2026).
     plans.append(
-      plan(t('Single use'), t('$1 one time'), t('Up to 20 successful jobs, transfer keys included. Not refundable.')),
+      plan(t('24-hour pass'), t('$3 one time'), t('Up to 100 successful jobs in 24 hours. Not refundable.')),
       plan(t('Unlimited for 30 days'), t('$5 for 30 days'), t('Unlimited successful jobs for 30 days, as a subscription or once')),
+      plan(t('Supporter for 65 days'), t('$10 for 65 days'), t('60 days plus 5 bonus days, with a Supporter Discord role.')),
     );
     return plans;
   }
@@ -67,7 +66,9 @@
   function renewalNote(t, info) {
     if (info.state === 'expired') return t('Priority has ended. Renew it on GarlicSaves to get priority again.');
     if (info.plan === 'oneTime') return t('This plan does not renew. Renew it before the end date to keep priority.');
-    if (info.plan === 'singleUse') return t('A single-use pack ends after 20 successful jobs. Get another one on GarlicSaves when it runs out.');
+    if (info.plan === 'dayPass') return t('This 24-hour pass does not renew. Get another pass when it expires.');
+    if (info.plan === 'supporter') return t('This 65-day Supporter plan does not renew. Renew manually to continue priority access.');
+    if (info.plan === 'singleUse') return t('A single-use pack ends after 50 successful jobs. Get another one on GarlicSaves when it runs out.');
     if (info.autoRenew === true) return t('Your plan renews automatically. Manage or cancel opens your GarlicSaves account, where you can cancel it; priority stays until the end date.');
     if (info.autoRenew === false) return t('Automatic renewal is off. Priority stays until the end date.');
     return t('GarlicSaves did not say whether the plan renews. Check it in your GarlicSaves account.');
@@ -116,7 +117,8 @@
       const active = state === 'active';
       parts.push(badge(active ? t('Priority active') : t('Priority expired'), active ? 'ok' : 'warn'));
       const plan = info.plan === 'monthly' ? t('Monthly plan') : info.plan === 'oneTime' ? t('One-time plan')
-        : info.plan === 'singleUse' ? t('Single use (20 jobs)') : t('Priority plan');
+        : info.plan === 'dayPass' ? t('24-hour pass') : info.plan === 'supporter' ? t('65-day Supporter plan')
+        : info.plan === 'singleUse' ? t('Single use (50 jobs)') : t('Priority plan');
       const summary = el(document, 'div', 'priority-summary');
       if (info.daysLeft !== null && info.daysLeft !== undefined) {
         const days = el(document, 'div', 'priority-days');

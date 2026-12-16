@@ -5,7 +5,9 @@ public enum SupporterPreviewPlan:String,CaseIterable,Sendable {
     case oneTime="One-time · 30 days"
     case canceled="Monthly · renewal off"
     case unknown="Monthly · renewal unknown"
-    case singleUse="Single-use · 20 jobs"
+    case singleUse="Single-use · 50 jobs"
+    case dayPass="24-hour pass · 100 jobs"
+    case supporter="Supporter · 65 days"
 }
 
 /// The server counts successful API operations, not individual saves.
@@ -23,7 +25,7 @@ public struct SingleUseJobAllowance:Equatable,Sendable {
 }
 
 public struct SupporterMembership:Sendable {
-    public enum Plan:Sendable {case monthly,oneTime,singleUse,unknown}
+    public enum Plan:Sendable {case monthly,oneTime,singleUse,dayPass,supporter,unknown}
     public let plan:Plan
     public let expiresAt:Date?
     public let automaticRenewal:Bool?
@@ -49,7 +51,7 @@ public struct SupporterMembership:Sendable {
     }
     public func expired(at now:Date)->Bool {expiresAt.map{$0<=now} ?? false}
     public var renewalLabel:String {
-        if plan == .oneTime || plan == .singleUse {return "Not applicable"}
+        if plan == .oneTime || plan == .singleUse || plan == .dayPass || plan == .supporter {return "Not applicable"}
         switch automaticRenewal {case true?:return "On";case false?:return "Off";case nil:return "Not verified"}
     }
     public static func preview(plan:SupporterPreviewPlan,days:Int,now:Date=Date(),jobsRemaining:Int=20)->Self {
@@ -61,9 +63,15 @@ public struct SupporterMembership:Sendable {
         case .canceled:return .init(plan:.monthly,expiresAt:end,automaticRenewal:false,periodStart:start)
         case .unknown:return .init(plan:.monthly,expiresAt:end,automaticRenewal:nil,periodStart:start)
         case .singleUse:
-            let remaining=max(0,min(20,jobsRemaining))
+            let remaining=max(0,min(50,jobsRemaining))
             return .init(plan:.singleUse,expiresAt:nil,automaticRenewal:false,confirmedActive:remaining>0,
-                         jobAllowance:SingleUseJobAllowance(limit:20,used:20-remaining,remaining:remaining))
+                         jobAllowance:SingleUseJobAllowance(limit:50,used:50-remaining,remaining:remaining))
+        case .dayPass:
+            let remaining=max(0,min(100,jobsRemaining))
+            return .init(plan:.dayPass,expiresAt:now.addingTimeInterval(86400),automaticRenewal:false,periodStart:now,confirmedActive:remaining>0,
+                         jobAllowance:SingleUseJobAllowance(limit:100,used:100-remaining,remaining:remaining))
+        case .supporter:
+            return .init(plan:.supporter,expiresAt:now.addingTimeInterval(65*86400),automaticRenewal:false,periodStart:now)
         }
     }
 }
@@ -112,7 +120,7 @@ public struct GarlicSavesAccount:Decodable,Sendable {
         return formatter.date(from:raw)
     }
     public func activePriority(at now:Date=Date())->Bool {
-        guard supporter,!(isSingleUse && singleUseAllowance?.exhausted == true) else{return false}
+        guard supporter,!((isSingleUse || isDayPass) && singleUseAllowance?.exhausted == true) else{return false}
         guard let expiration=supporter_until else{return true}
         return Self.date(expiration).map{$0>now} ?? false
     }
@@ -121,14 +129,21 @@ public struct GarlicSavesAccount:Decodable,Sendable {
     }
     public var isSingleUse:Bool {
         if ["single_use","singleuse"].contains(normalizedSubscriptionType ?? "") {return true}
+        if isDayPass || isSupporter {return false}
         // Positive, consistent single-use limits also identify quota accounts
         // when older responses omit the subscription type. Explicit timed plans
         // take precedence so historical quota fields cannot disable paid time.
         if ["monthly","one_time","onetime","one_off","oneoff"].contains(normalizedSubscriptionType ?? "") {return false}
         return singleUseAllowance != nil
     }
+    public var isDayPass:Bool {
+        normalizedSubscriptionType == "day_pass"
+    }
+    public var isSupporter:Bool {
+        normalizedSubscriptionType == "supporter"
+    }
     public func allowsParallelSaveJobs(at now:Date=Date())->Bool {
-        activePriority(at:now) && !isSingleUse
+        activePriority(at:now) && !isSingleUse && !isDayPass
     }
     public func membership(at now:Date=Date())->SupporterMembership? {
         let expiry=Self.date(supporter_until)
@@ -136,6 +151,8 @@ public struct GarlicSavesAccount:Decodable,Sendable {
         guard activePriority(at:now) || expiry.map({$0<=now})==true || (isSingleUse && singleUseAllowance != nil) else{return nil}
         let plan:SupporterMembership.Plan
         if isSingleUse {plan = .singleUse}
+        else if isDayPass {plan = .dayPass}
+        else if isSupporter {plan = .supporter}
         else {
             switch normalizedSubscriptionType {
             case "monthly":plan = .monthly
@@ -145,6 +162,6 @@ public struct GarlicSavesAccount:Decodable,Sendable {
         }
         return .init(plan:plan,expiresAt:expiry,automaticRenewal:auto_renew,
                      nextRenewal:Self.date(next_renewal),confirmedActive:activePriority(at:now),
-                     jobAllowance:isSingleUse ? singleUseAllowance : nil)
+                     jobAllowance:(isSingleUse || isDayPass) ? singleUseAllowance : nil)
     }
 }

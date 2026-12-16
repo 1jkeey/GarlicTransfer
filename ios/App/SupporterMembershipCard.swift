@@ -17,10 +17,17 @@ struct SupporterMembershipCard:View {
     private var allowanceColor:Color {
         if allowanceExhausted {return .red}
         if membership.jobAllowance?.runningLow == true {return .orange}
-        return membership.plan == .singleUse ? .green : accent
+        return membership.jobAllowance != nil ? .green : accent
     }
     private var planLabel:String {
-        switch membership.plan {case .monthly:return "Monthly supporter";case .oneTime:return "One-time supporter";case .singleUse:return "Single-use priority";case .unknown:return "Supporter"}
+        switch membership.plan {
+        case .monthly:return "Monthly supporter"
+        case .oneTime:return "One-time supporter"
+        case .singleUse:return "Single-use priority"
+        case .dayPass:return "24-hour Priority Pass"
+        case .supporter:return "65-day Supporter"
+        case .unknown:return "Supporter"
+        }
     }
     private var dateLabel:String {
         if isExpired{return "Expired"}
@@ -39,7 +46,7 @@ struct SupporterMembershipCard:View {
                 Text(LocalizedStringKey(allowanceExhausted ? "Job allowance used up" : (isExpired ? "Priority expired" : (isActive ? "Priority active" : (membership.confirmedActive == false ? "Priority inactive" : "Status unavailable")))))
             }.garlicFont(.subheadline,weight:.semibold).foregroundStyle(allowanceExhausted ? Color.red : (isExpired ? Color.orange : accent))
             Text(LocalizedStringKey(planLabel)).garlicFont(.subheadline).foregroundStyle(.secondary)
-            if membership.plan == .singleUse {
+            if membership.jobAllowance != nil {
                 allowanceView
             } else if let days=membership.daysRemaining(at:now) {
                 Group { if days==0 {Text("0 days")} else if days==1 {Text("\(days) day")} else {Text("\(days) days")} }
@@ -75,13 +82,13 @@ struct SupporterMembershipCard:View {
                 Text(LocalizedStringKey(isExpired || !isActive ? "Supporter benefits" : "Your priority benefits")).garlicFont(.subheadline,weight:.semibold)
                 benefit("Priority queue",symbol:"bolt.fill")
                 benefit("Faster decryption & encryption",symbol:"timer")
-                if membership.plan == .singleUse {
-                    benefit("20 successful API jobs, including PPR. Failed jobs do not count toward your allowance.",symbol:"ticket.fill")
+                if let allowance=membership.jobAllowance {
+                    benefit("\(allowance.limit) successful API jobs, including PPR. Failed jobs do not count toward your allowance.",symbol:"ticket.fill")
                 } else {
                     benefit("Service capacity and limits may vary.",symbol:"infinity")
                 }
             }.frame(maxWidth:.infinity,alignment:.leading)
-            if membership.plan == .oneTime || membership.plan == .singleUse || membership.automaticRenewal==false || isExpired {
+            if membership.plan == .oneTime || membership.plan == .singleUse || membership.plan == .dayPass || membership.plan == .supporter || membership.automaticRenewal==false || isExpired {
                 Link(destination:URL(string:"https://garlicsaves.com/donate/priority")!) {
                     Text(LocalizedStringKey(allowanceExhausted ? "Get Priority" : "Renew support")).garlicFont(.subheadline,weight:.semibold).frame(maxWidth:.infinity).frame(minHeight:32)
                 }.buttonStyle(.borderedProminent).tint(palette.button ?? accent).controlSize(.small).buttonBorderShape(.roundedRectangle(radius:10)).disabled(preview)
@@ -126,6 +133,8 @@ struct SupporterMembershipCard:View {
             if membership.jobAllowance != nil {return "Jobs count as successful API operations, including PPR, not individual saves."}
             return "Check GarlicSaves for your remaining job allowance."
         }
+        if membership.plan == .dayPass {return "This 24-hour pass does not renew. Get another pass when it expires."}
+        if membership.plan == .supporter {return "This 65-day Supporter plan does not renew. Renew manually to continue priority access."}
         if membership.plan == .oneTime{return "This plan does not renew automatically. Renew manually to continue priority access."}
         switch membership.automaticRenewal {
         case true?:return "Your plan renews automatically. Manage billing on GarlicSaves."

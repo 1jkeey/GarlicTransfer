@@ -158,7 +158,7 @@ test('the card shows every state with the right buttons', () => {
   const text = () => el.querySelector('#priorityBody').textContent;
   const get = el.querySelector('#priorityGetBtn'), manage = el.querySelector('#priorityManageBtn');
   view.render(el, { state: 'unauthorized' }, { language: 'en-US' });
-  assert.match(text(), /Not signed in.*Authorize this installation.*\$1 one time.*\$5 for 30 days/);
+  assert.match(text(), /Not signed in.*Authorize this installation.*\$3 one time.*\$5 for 30 days.*\$10 for 65 days/);
   assert.deepEqual([get.textContent, get.hidden, manage.hidden], ['Get priority', false, true]);
   view.render(el, { state: 'ok', username: 'tester', membership: { state: 'none' } });
   assert.match(text(), /Not taken.*free queue/);
@@ -221,12 +221,22 @@ test('opening GarlicSaves reads the status again when the window closes', async 
   assert.match(el.querySelector('#priorityStatus').textContent, /Could not open GarlicSaves: no window/);
 });
 
-test('a 20-job single-use pack is its own plan and never renews', () => {
-  for (const type of ['single_use', 'Single use', 'single-use', 'pack']) {
+test('a 50-job single-use pack is its own plan and never renews', () => {
+  for (const type of ['single_use', 'Single use', 'single-use', 'pack', '50_jobs']) {
     const parsed = parseAccount(account({ supporter: true, supporter_until: '2027-01-12T00:00:00Z', subscription_type: type, auto_renew: null }));
     assert.equal(parsed.plan, 'singleUse', type);
   }
   const { membership } = require('../electron/priority_queue.cjs');
   const info = membership(parseAccount(account({ supporter: true, supporter_until: '2027-01-12T00:00:00Z', subscription_type: 'single_use', auto_renew: true })), Date.parse('2026-12-13T00:00:00Z'));
   assert.equal(info.autoRenew, false);
+});
+
+test('day pass and supporter plans are parsed distinctly', () => {
+  const day = parseAccount(account({ supporter: true, supporter_until: '2026-12-14T00:00:00Z', subscription_type: 'day_pass', auto_renew: true }));
+  const supporter = parseAccount(account({ supporter: true, supporter_until: '2027-02-19T00:00:00Z', subscription_type: 'supporter', auto_renew: true }));
+  assert.equal(day.plan, 'dayPass');
+  assert.equal(day.autoRenew, true);
+  assert.equal(membership(day).autoRenew, false);
+  assert.equal(supporter.plan, 'supporter');
+  assert.equal(membership(supporter).autoRenew, false);
 });

@@ -36,6 +36,25 @@ final class GarlicSavesAccountTests:XCTestCase {
         let malformed=try decode(#"{"username":"bad","supporter":true,"supporter_until":"bad"}"#)
         XCTAssertFalse(malformed.activePriority(at:now))
     }
+    func testDayPassAndSupporterUseTheirOwnEntitlements()throws {
+        let now=try XCTUnwrap(GarlicSavesAccount.date("2026-12-16T00:00:00Z"))
+        let dayPass=try decode(#"{"username":"day","supporter":true,"supporter_until":"2026-12-17T00:00:00Z","subscription_type":"day_pass","limits":{"single_use_job_limit":100,"single_use_jobs_used":60,"single_use_jobs_remaining":40}}"#)
+        XCTAssertTrue(dayPass.activePriority(at:now))
+        XCTAssertFalse(dayPass.isSingleUse)
+        XCTAssertEqual(dayPass.membership(at:now)?.plan,.dayPass)
+        XCTAssertEqual(dayPass.membership(at:now)?.jobAllowance?.remaining,40)
+        XCTAssertFalse(dayPass.allowsParallelSaveJobs(at:now))
+        let exhausted=try decode(#"{"username":"day","supporter":true,"supporter_until":"2026-12-17T00:00:00Z","subscription_type":"day_pass","limits":{"single_use_job_limit":100,"single_use_jobs_used":100,"single_use_jobs_remaining":0}}"#)
+        XCTAssertFalse(exhausted.activePriority(at:now))
+        let template=#"{"username":"paid","supporter":true,"supporter_until":"2027-02-19T00:00:00Z","subscription_type":"TYPE","limits":{"single_use_job_limit":100,"single_use_jobs_used":100,"single_use_jobs_remaining":0}}"#
+        for type in ["monthly","one_time","supporter"] {
+            let account=try decode(template.replacingOccurrences(of:"TYPE",with:type))
+            XCTAssertTrue(account.activePriority(at:now),type)
+            XCTAssertNil(account.membership(at:now)?.jobAllowance,type)
+            XCTAssertTrue(account.allowsParallelSaveJobs(at:now),type)
+            if type == "supporter" {XCTAssertEqual(account.membership(at:now)?.plan,.supporter)}
+        }
+    }
     func testSingleUsePriorityRequiresServerEntitlement()throws {
         let active=try decode(#"{"username":"single","supporter":true,"supporter_until":null,"subscription_type":"single_use"}"#)
         XCTAssertTrue(active.activePriority())
