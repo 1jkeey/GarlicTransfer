@@ -46,6 +46,8 @@ final class GarlicSavesAccountTests:XCTestCase {
         XCTAssertFalse(dayPass.allowsParallelSaveJobs(at:now))
         let exhausted=try decode(#"{"username":"day","supporter":true,"supporter_until":"2026-12-17T00:00:00Z","subscription_type":"day_pass","limits":{"single_use_job_limit":100,"single_use_jobs_used":100,"single_use_jobs_remaining":0}}"#)
         XCTAssertFalse(exhausted.activePriority(at:now))
+        XCTAssertEqual(exhausted.membership(at:now)?.plan,.dayPass)
+        XCTAssertTrue(try XCTUnwrap(exhausted.membership(at:now)?.jobAllowance).exhausted)
         let template=#"{"username":"paid","supporter":true,"supporter_until":"2027-02-19T00:00:00Z","subscription_type":"TYPE","limits":{"single_use_job_limit":100,"single_use_jobs_used":100,"single_use_jobs_remaining":0}}"#
         for type in ["monthly","one_time","supporter"] {
             let account=try decode(template.replacingOccurrences(of:"TYPE",with:type))

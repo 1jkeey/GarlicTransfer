@@ -148,7 +148,7 @@ public struct GarlicSavesAccount:Decodable,Sendable {
     public func membership(at now:Date=Date())->SupporterMembership? {
         let expiry=Self.date(supporter_until)
         // Show a previous supporter only if the server supplies an actual past expiry.
-        guard activePriority(at:now) || expiry.map({$0<=now})==true || (isSingleUse && singleUseAllowance != nil) else{return nil}
+        guard activePriority(at:now) || expiry.map({$0<=now})==true || ((isSingleUse || isDayPass) && singleUseAllowance != nil) else{return nil}
         let plan:SupporterMembership.Plan
         if isSingleUse {plan = .singleUse}
         else if isDayPass {plan = .dayPass}
