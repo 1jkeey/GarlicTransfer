@@ -143,3 +143,11 @@ test('remote oracle stops at once when the free jobs of the day are used', async
   await new Promise(resolve => socket.once('close', resolve));
   assert.match(logs.join('\n'), /\[oracle\] You have used your free GarlicSaves jobs for today \(50 a day per user\)/);
 });
+
+
+test('pairing preserves the local relay host and port in the original options', () => {
+  const fs = require('node:fs');
+  const source = fs.readFileSync(require.resolve('../electron/main.cjs'), 'utf8');
+  assert.match(source, /await ensureOracle\(Object\.assign\(options, \{ oracleWaitMs: pairWaitSeconds\(options\) \* 1000 \}\), session\)/);
+  assert.doesNotMatch(source, /await ensureOracle\(\{ \.\.\.options, oracleWaitMs:/);
+});

@@ -419,7 +419,7 @@ function startPairing(options) {
   const session = active;
   send('pairingStarted');
   (async () => {
-    await ensureOracle({ ...options, oracleWaitMs: pairWaitSeconds(options) * 1000 }, session);
+    await ensureOracle(Object.assign(options, { oracleWaitMs: pairWaitSeconds(options) * 1000 }), session);
     if (active !== session) {
       if (!active) stopOracle();
       return;
