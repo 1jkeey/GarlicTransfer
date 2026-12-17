@@ -91,6 +91,32 @@
     return item;
   }
 
+  // Function = History Queue
+  // An upload queue (Send one by one) as one item, its transfers inside.
+  function historyQueueItem(group, document = root.document) {
+    const item = document.createElement('li');
+    item.className = 'history-item history-queue';
+    item.dataset.kind = 'upload';
+    const sent = group.entries.filter(entry => entry.outcome === 'done').length;
+    item.dataset.outcome = sent === group.entries.length ? 'done' : 'error';
+    const head = document.createElement('div');
+    head.className = 'history-head';
+    const title = document.createElement('strong');
+    const size = Math.max(group.queue.size, group.entries.length);
+    title.textContent = uiText`Upload queue · ${size} saves`;
+    const facts = document.createElement('span');
+    facts.className = 'history-queue-facts';
+    facts.textContent = uiText`${sent} sent, ${group.entries.length - sent} failed`;
+    head.append(title, facts);
+    const inner = document.createElement('ol');
+    inner.className = 'history-queue-list';
+    const children = group.entries.map(entry => historyItem(entry, document));
+    inner.append(...children);
+    item.append(head, inner);
+    item.dataset.search = children.map(child => child.dataset.search || '').join(' ');
+    return item;
+  }
+
   // Function = History Filter
   // Text (game, PS5 or user name) and kind; returns how many items show.
   function filterHistory(list, { query = '', kind = 'all' } = {}) {
@@ -173,7 +199,8 @@
     search?.addEventListener('input', applyFilter);
     kind?.addEventListener('change', applyFilter);
     const render = entries => {
-      list.replaceChildren(...entries.map(entry => historyItem(entry, document)));
+      const grouped = root.GarlicUploadQueue ? root.GarlicUploadQueue.groupHistory(entries) : entries;
+      list.replaceChildren(...grouped.map(item => (item.queue ? historyQueueItem(item, document) : historyItem(item, document))));
       empty.hidden = entries.length > 0;
       clear.disabled = entries.length === 0;
       const saves = entries.filter(entry => entry.outcome === 'done').reduce((sum, entry) => sum + (Number(entry.count) || 0), 0);
@@ -204,7 +231,7 @@
     return true;
   }
 
-  const api = { historyItem, filterHistory, historyStats, wireHistory, readableSize, duration };
+  const api = { historyItem, historyQueueItem, filterHistory, historyStats, wireHistory, readableSize, duration };
   if (typeof module === 'object' && module.exports) module.exports = api;
   if (root?.document) {
     root.GarlicHistory = api;

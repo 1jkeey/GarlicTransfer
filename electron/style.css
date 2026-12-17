@@ -1863,3 +1863,118 @@ body[data-layout="cmp"] .classic-library-tree.cmp-tree { display: none; }
   gap: 8px;
 }
 
+/* Library filters and sort. */
+.library-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px 14px;
+  margin: 4px 0 10px;
+}
+.library-filters > label:not(.checkbox) {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 12px;
+  color: var(--text-2);
+}
+.library-filters select {
+  min-width: 128px;
+}
+
+/* An upload queue in History, its transfers inside. */
+.history-queue-facts {
+  color: var(--text-3);
+  font-size: 12px;
+}
+.history-queue-list {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+.history-queue-list .history-item {
+  background: var(--bg-input);
+}
+.upload-queue-toggle {
+  margin: 10px 0 4px;
+}
+
+/* The network check in five steps. */
+.network-check-steps {
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+.network-step {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--text-3);
+  background: var(--bg-input);
+}
+.network-step.is-ok {
+  border-left-color: #2f9e6a;
+}
+.network-step.is-warn {
+  border-left-color: #c98a1b;
+}
+.network-step.is-fail {
+  border-left-color: #d64545;
+}
+.network-step-number {
+  flex: 0 0 26px;
+  height: 26px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+  font-size: 13px;
+  color: #fff;
+  background: var(--text-3);
+}
+.network-step.is-ok .network-step-number {
+  background: #2f9e6a;
+}
+.network-step.is-warn .network-step-number {
+  background: #c98a1b;
+}
+.network-step.is-fail .network-step-number {
+  background: #d64545;
+}
+.network-step-body {
+  min-width: 0;
+  flex: 1;
+}
+.network-step-head {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+}
+.network-step-state {
+  font-size: 12px;
+  color: var(--text-2);
+}
+.network-step-body p {
+  margin: 4px 0 0;
+  font-size: 12px;
+  color: var(--text-2);
+  overflow-wrap: anywhere;
+}
+.network-step-action {
+  margin-top: 8px;
+  font-size: 12px;
+  padding: 4px 10px;
+}
+.network-check-details {
+  margin-top: 10px;
+}
+

@@ -227,7 +227,88 @@ function serviceActive(name, run = childProcess.execFile) {
   });
 }
 
+// Function = Port Free
+// GarlicTransfer Enhanced 0.5.5 (A3): can the app listen on this port now?
+// 'free', 'busy' (another program has it: often the official GarlicTransfer
+// or a second copy) or 'denied' (the system asks for administrator rights).
+function portState(port, protocol = 'tcp', { createServer = net.createServer, createSocket = require('node:dgram').createSocket } = {}) {
+  return new Promise(resolve => {
+    const done = (state, close) => { try { close?.(); } catch {} resolve(state); };
+    const failed = error => resolve(error?.code === 'EADDRINUSE' ? 'busy' : error?.code === 'EACCES' || error?.code === 'EPERM' ? 'denied' : 'free');
+    try {
+      if (protocol === 'udp') {
+        const socket = createSocket('udp4');
+        socket.once('error', error => { try { socket.close(); } catch {} failed(error); });
+        socket.bind(port, '0.0.0.0', () => done('free', () => socket.close()));
+      } else {
+        const server = createServer();
+        server.once('error', failed);
+        server.listen(port, '0.0.0.0', () => done('free', () => server.close()));
+      }
+    } catch (error) {
+      failed(error);
+    }
+  });
+}
+
+// Function = Port Checks
+// ports: [{ port, protocol, state }]; skipped while a transfer uses them.
+function portChecks(ports, { transferRunning = false } = {}) {
+  if (transferRunning) return [check('ports', 'info', t('Ports not checked: a transfer is running'))];
+  const busy = ports.filter(item => item.state === 'busy');
+  const denied = ports.filter(item => item.state === 'denied');
+  const name = item => `${item.protocol.toUpperCase()} ${item.port}`;
+  if (busy.length) {
+    return [check('ports', 'fail', t`Another program uses ${busy.map(name).join(', ')}`,
+      t('The PS5 can only reach one app on these ports. Close the official GarlicTransfer, a second copy of this app or the program that uses them, then check again.'))];
+  }
+  if (denied.length) {
+    return [check('ports', 'info', t`${denied.map(name).join(', ')} need administrator rights`,
+      t('Ports under 1024 need them on this system: the app asks for them when a transfer starts.'))];
+  }
+  return [check('ports', 'ok', t`Ports free: ${ports.map(name).join(', ')}`)];
+}
+
+// Function = IPv6 Checks
+// The PC app reaches the PS5 over IPv4; link-local IPv6 (fe80::) is only
+// listed, so a report shows it. Several cards with it are fine.
+function ipv6Checks(interfaces = os.networkInterfaces()) {
+  const linkLocal = [];
+  for (const [name, addresses] of Object.entries(interfaces || {})) {
+    if ((addresses || []).some(item => !item.internal && (item.family === 'IPv6' || item.family === 6)
+      && String(item.address).toLowerCase().startsWith('fe80'))) linkLocal.push(name);
+  }
+  if (!linkLocal.length) return [check('ipv6', 'ok', t('IPv6 not used: the app talks to the PS5 over IPv4'))];
+  return [check('ipv6', 'ok', t`Link-local IPv6 on: ${linkLocal.join(', ')}`,
+    t('Not a problem: the app talks to the PS5 over IPv4, whatever IPv6 does.'))];
+}
+
+// Function = Steps
+// A3 (0.5.5): the results in five steps, each green, orange or red, with the
+// action that fixes it. A step without a result is "not checked".
+const STEPS = [
+  { id: 'network', title: 'Same network as the PS5', checks: ['ipv4', 'chromeos', 'cards', 'subnet', 'reach'] },
+  { id: 'firewall', title: 'Firewall', checks: ['blocked', 'firewall', 'stale', 'profile', 'mac-local', 'mac-firewall', 'linux-firewall', 'system'] },
+  { id: 'ports', title: 'Ports free', checks: ['ports'] },
+  { id: 'ipv6', title: 'IPv6 link-local', checks: ['ipv6'] },
+  { id: 'vpn', title: 'VPN and virtual cards', checks: ['virtual'] },
+];
+const RANK = { fail: 3, warn: 2, info: 1, ok: 0 };
+function steps(results, { platform = process.platform } = {}) {
+  return STEPS.map(step => {
+    const items = results.filter(item => step.checks.includes(item.id));
+    const worst = items.reduce((state, item) => (RANK[item.state] > RANK[state] ? item.state : state), 'ok');
+    const state = !items.length ? (step.id === 'vpn' ? 'ok' : 'skip') : worst === 'info' ? 'ok' : worst;
+    let action = '';
+    if (step.id === 'firewall' && platform === 'win32' && items.some(item => item.fix === 'repair' && item.state !== 'ok')) action = 'repair';
+    if (step.id === 'firewall' && platform !== 'win32' && state !== 'ok' && state !== 'skip') action = 'firewall-settings';
+    if (step.id === 'vpn' && state !== 'ok') action = 'vpn-settings';
+    if (step.id === 'ipv6' && state === 'warn') action = 'ipv6-off';
+    return { id: step.id, title: step.title, state, action, items };
+  });
+}
+
 module.exports = {
   cards, cardChecks, reachChecks, windowsChecks, windowsRepairScript, macChecks, linuxChecks, ping, serviceActive,
-  sameSubnet, isAppPython, WINDOWS_READ, RULE_NAME,
+  sameSubnet, isAppPython, WINDOWS_READ, RULE_NAME, portState, portChecks, ipv6Checks, steps, STEPS,
 };

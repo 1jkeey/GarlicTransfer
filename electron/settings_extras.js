@@ -35,6 +35,23 @@
     return true;
   }
 
+  // Function = Pairing Window
+  // How long pairing waits (Settings, 5 to 30 minutes), kept on this PC.
+  function wirePairWait(storage) {
+    const select = document.getElementById('pairWaitMinutes');
+    if (!select || select.dataset.wired) return false;
+    select.dataset.wired = '1';
+    let store = storage;
+    try { store ||= root.localStorage; } catch { store = null; }
+    let saved = null;
+    try { saved = store?.getItem('gte.pairWaitMinutes'); } catch { saved = null; }
+    if (['5', '10', '15', '20', '25', '30'].includes(saved)) select.value = saved;
+    select.addEventListener('change', () => {
+      try { store?.setItem('gte.pairWaitMinutes', select.value); } catch { /* private window: not kept */ }
+    });
+    return true;
+  }
+
   // Function = Priority Queue Card
   // The status is read when Settings opens (at most once a minute) and after
   // each GarlicSaves window closes.
@@ -85,9 +102,10 @@
     renderSupport().catch(() => {});
     wirePriority();
     wireClearPairings();
+    wirePairWait();
   }
 
-  root.GarlicSettingsExtras = { renderSupport, wirePriority, wireClearPairings };
+  root.GarlicSettingsExtras = { renderSupport, wirePriority, wireClearPairings, wirePairWait };
   if (typeof module === 'object' && module.exports) module.exports = root.GarlicSettingsExtras;
   if (document?.readyState === 'loading') document.addEventListener('DOMContentLoaded', start, { once: true });
   else if (document) start();

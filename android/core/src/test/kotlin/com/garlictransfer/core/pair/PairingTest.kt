@@ -96,7 +96,7 @@ class PairingTest {
         base.copy(prefixPath = "").let { assertThrows(DtException::class.java) { Pairing.pair(it, LocalPskDeriver()) } }
         base.copy(prefixPath = "relative-prefix.bin").let { assertThrows(DtException::class.java) { Pairing.pair(it, LocalPskDeriver()) } }
         base.copy(durationSec = 0).let { assertThrows(DtException::class.java) { Pairing.pair(it, LocalPskDeriver()) } }
-        base.copy(durationSec = 601).let { assertThrows(DtException::class.java) { Pairing.pair(it, LocalPskDeriver()) } }
+        base.copy(durationSec = 1801).let { assertThrows(DtException::class.java) { Pairing.pair(it, LocalPskDeriver()) } }
     }
 
     @Test

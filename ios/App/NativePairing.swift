@@ -197,7 +197,8 @@ enum NativePairing {
             let host=PairingWire.hexBytes(console.info.hostID),host.count==6,
             console.info.firmware.utf8.count==8,PairingWire.hexBytes(console.info.firmware) != nil else { throw WorkerError.invalid("Console identity or firmware is invalid. Locate PS5 again.") }
         let local=try localRoute(peer), localIP=IPv4DiscoveryScope.text(local)
-        let deadline=Date().addingTimeInterval(180)
+        // GarlicTransfer Enhanced 0.5.5: Settings → pairing window, 5 to 30 minutes (the GarlicSaves keys wait in the queue too).
+        let deadline=Date().addingTimeInterval(TimeInterval(PairingWindow.minutes*60))
         let udp=try socket(true);defer{Darwin.close(udp)}
         let tcp=try socket(false);defer{Darwin.close(tcp)}
         try bind(udp,ip:0,port:1006)
@@ -260,5 +261,15 @@ enum ConsoleApprovalStore {
         if code==errSecDuplicateItem {
             guard SecItemUpdate(q as CFDictionary,[kSecValueData as String:data] as CFDictionary)==errSecSuccess else {throw WorkerError.invalid("Could not update console approval in Keychain")}
         } else if code != errSecSuccess {throw WorkerError.invalid("Could not save console approval in Keychain")}
+    }
+}
+
+/// GarlicTransfer Enhanced 0.5.5: how long pairing waits, chosen in Settings (5 to 30 minutes, 5 by default).
+enum PairingWindow {
+    static let key="pairWaitMinutes"
+    static let choices=[5,10,15,20,25,30]
+    static var minutes:Int {
+        let stored=UserDefaults.standard.integer(forKey:key)
+        return choices.contains(stored) ? stored : 5
     }
 }

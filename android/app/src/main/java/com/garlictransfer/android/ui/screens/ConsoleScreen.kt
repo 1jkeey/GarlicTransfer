@@ -314,6 +314,8 @@ class ConsoleViewModel(application: Application) : AndroidViewModel(application)
             oracleHost = settings.oracleHost,
             oraclePort = settings.oraclePort,
             prefixPath = prefix.absolutePath,
+            // GarlicTransfer Enhanced 0.5.5: Settings → pairing window (5 to 30 minutes).
+            durationSec = settings.pairWaitMinutes * 60,
         )
         update { it.copy(pairingActive = true, error = null) }
         appendLog("[pair] pairing listener starting; select “GarlicTransfer Pairing” on the PS5")

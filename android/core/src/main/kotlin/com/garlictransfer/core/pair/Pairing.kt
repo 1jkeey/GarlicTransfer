@@ -174,7 +174,7 @@ object Pairing {
         if (!VERSION_REGEX.matches(options.systemVersion)) throw DtException("systemVersion must be eight hexadecimal digits from discovery")
         if (options.oracleHost.isBlank() || options.oraclePort !in 1..65535) throw DtException("invalid oracle address or port")
         if (options.prefixPath.isEmpty() || !File(options.prefixPath).isAbsolute) throw DtException("prefixPath must be an absolute private file path")
-        if (options.durationSec !in 1..600) throw DtException("duration must be between 1 and 600 seconds")
+        if (options.durationSec !in 1..1800) throw DtException("duration must be between 1 and 1800 seconds")
     }
 
     private fun parseIpv4(text: String): ByteArray? {
@@ -288,7 +288,9 @@ object Pairing {
     private fun refreshTimeout(socket: Socket, deadlineNs: Long) {
         val remainingMs = (deadlineNs - System.nanoTime()) / 1_000_000L
         if (remainingMs <= 0) throw SocketTimeoutException("pairing timed out")
-        socket.soTimeout = remainingMs.coerceAtMost(30_000L).toInt()
+        // GarlicTransfer Enhanced 0.5.5: no 30 s limit per read; the GarlicSaves
+        // keys can wait minutes in the queue, the pairing window is the limit.
+        socket.soTimeout = remainingMs.coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
     }
 
     private fun setPosix(file: File, permissions: String) {
