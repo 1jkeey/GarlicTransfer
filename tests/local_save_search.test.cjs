@@ -23,7 +23,7 @@ test('local library search filters both layouts with the download matcher', () =
   assert.match(saves, /const searched = searchedMySaves\(\);/);
   assert.match(saves, /libraryTree\.render\(\{ saves: searched,/);
   // The tree shows a search-specific message instead of "no downloaded saves".
-  assert.match(saves, /emptyText: query && mySaves\.length \? uiText`No saves match “\$\{query\}”\.` : undefined/);
+  assert.match(saves, /emptyText: filteredEmpty \|\| \(query && mySaves\.length \? uiText`No saves match “\$\{query\}”\.` : undefined\)/);
   const bridge = fs.readFileSync(path.join(root, 'electron', 'tree_bridge.js'), 'utf8');
   const skin = fs.readFileSync(path.join(root, 'electron', 'cmp_skin.js'), 'utf8');
   assert.match(bridge, /function render\(\{\s*saves\b/);

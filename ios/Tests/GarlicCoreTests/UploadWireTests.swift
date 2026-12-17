@@ -28,7 +28,17 @@ final class UploadWireTests:XCTestCase {
         XCTAssertFalse(parsed.final)
         XCTAssertTrue(try DownloadWire.fileRecord(UploadWire.final(entry:65536),entry:65536).final)
     }
-    func testInvalidDestination() {
+    func testRecordCarriesFileTimes()throws {
+        // GarlicTransfer Enhanced 0.5.5: without times the PS5 showed 1/1/1970.
+        let path="/user/home/00000001/savedata_prospero/PPSA12345/sdimg_SAVE"
+        let saved=Date(timeIntervalSince1970:1_765_000_000)
+        let data=try UploadWire.record(entry:1,path:path,size:10,modified:saved)
+        XCTAssertEqual(PairingWire.read64(data,0xD0),1_765_000_000)
+        XCTAssertEqual(PairingWire.read64(data,0xF8),1_765_000_000)
+        XCTAssertGreaterThan(PairingWire.read64(data,0xC0) ?? 0,1_765_000_000)
+        XCTAssertEqual(try DownloadWire.fileRecord(data,entry:1).size,10)
+    }
+        func testInvalidDestination() {
         for path in ["/user/home/00000001/savedata_prospero/PPSA12345/../foo","/user/home/not-user/savedata_prospero/PPSA12345/save","/user/home/00000001/savedata_prospero/PPSA12345/.."] {
             XCTAssertThrowsError(try UploadWire.record(entry:1,path:path,size:1))
         }

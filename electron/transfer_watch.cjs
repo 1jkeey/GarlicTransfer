@@ -88,14 +88,23 @@ function createTransferWatch({ history, window = () => null, notify = () => {}, 
     setProgress(-1);
   }
 
+  // Function = Clean Queue
+  function cleanQueue(queue) {
+    if (!queue || typeof queue !== 'object' || !/^[a-z0-9]{1,24}$/i.test(String(queue.id || ''))) return null;
+    const index = Number(queue.index), size = Number(queue.size);
+    if (!Number.isSafeInteger(index) || !Number.isSafeInteger(size) || index < 1 || size < index || size > 500) return null;
+    return { id: String(queue.id), index, size };
+  }
+
   // Function = Begin
   // kind: 'download' | 'upload'. names: save names already known (upload).
   // consoleName / userName: the names shown in the app (no address or ID).
-  function begin(kind, { names: saveNames = [], count = 0, consoleName = '', userName = '' } = {}) {
+  // queue: { id, index, size } when the upload is part of a queue (Send one by one).
+  function begin(kind, { names: saveNames = [], count = 0, consoleName = '', userName = '', queue = null } = {}) {
     clearProgress();
     current = { kind, started: now(), count: Math.max(0, Number(count) || 0), bytes: 0,
       names: saveNames.map(name => cleanText(name, 120)).filter(Boolean).slice(0, NAME_LIMIT), fileBytes: new Map(),
-      consoleName: cleanText(consoleName, 80), userName: cleanText(userName, 80) };
+      consoleName: cleanText(consoleName, 80), userName: cleanText(userName, 80), queue: cleanQueue(queue) };
     if (kind === 'upload') setProgress(2, { mode: 'indeterminate' });
   }
 
@@ -116,6 +125,7 @@ function createTransferWatch({ history, window = () => null, notify = () => {}, 
     };
     if (session.consoleName) entry.consoleName = session.consoleName;
     if (session.userName) entry.userName = session.userName;
+    if (session.queue) entry.queue = session.queue;
     try {
       history?.add(entry);
     } catch (error) {

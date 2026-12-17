@@ -641,10 +641,20 @@ const classicLibraryTree = window.SaveTreeBridge.library({
 // Function = Search Saves
 function searchedMySaves() {
   const query = myControls.mySavesSearch.value;
-  if (!query.trim()) return mySaves;
-  return mySaves.filter((save) => window.DownloadSearch.matches(
+  const found = !query.trim() ? mySaves : mySaves.filter((save) => window.DownloadSearch.matches(
     { ...save.entry, files: [save.file] }, query, cmpLocalUsers,
   ));
+  // Platform, size and sort (library_filters.js).
+  const filters = window.GarlicLibraryFilters;
+  if (!filters) return found;
+  const choice = filters.read();
+  return filters.active(choice) || choice.sort !== 'default' ? filters.apply(found, choice) : found;
+}
+
+// Function = Library Filtered
+// True when the search or a filter hides saves.
+function libraryNarrowed() {
+  return Boolean(myControls.mySavesSearch.value.trim()) || Boolean(window.GarlicLibraryFilters?.active(window.GarlicLibraryFilters.read()));
 }
 
 // Function = Count Titles
@@ -764,13 +774,15 @@ function renderMySaves() {
   goToLibraryStep(currentWizardStep);
   const query = myControls.mySavesSearch.value.trim();
   const searched = searchedMySaves();
-  myControls.mySavesSearchCount.hidden = !query || !mySaves.length;
-  myControls.mySavesSearchCount.textContent = query
+  const narrowed = libraryNarrowed();
+  myControls.mySavesSearchCount.hidden = !narrowed || !mySaves.length;
+  myControls.mySavesSearchCount.textContent = narrowed
     ? uiText`· ${searched.length} of ${mySaves.length} saves in ${myTitleCount(searched)} titles` : '';
+  const filteredEmpty = !query && narrowed && mySaves.length && !searched.length ? uiText('No saves match these filters.') : '';
   if (cmpLayout.active) {
     libraryTree.render({ saves: searched, allSaves: mySaves, users: cmpLocalUsers,
       filter: myControls.localUserSelect.value.toLowerCase(), busy: saveControlsBlocked(), selected: selectedLocalSave,
-      emptyText: query && mySaves.length ? uiText`No saves match “${query}”.` : undefined });
+      emptyText: filteredEmpty || (query && mySaves.length ? uiText`No saves match “${query}”.` : undefined) });
     return;
   }
   renderClassicMySaves(searched, query);
@@ -785,11 +797,13 @@ function renderClassicMySaves(saves, query) {
     filter: myControls.localUserSelect.value.toLowerCase(),
     busy: saveControlsBlocked(),
     selected: selectedLocalSave,
-    emptyText: query && mySaves.length ? uiText`No saves match “${query}”.` : emptyLocalMessage(),
+    emptyText: (!query && libraryNarrowed() && mySaves.length ? uiText('No saves match these filters.') : '')
+      || (query && mySaves.length ? uiText`No saves match “${query}”.` : emptyLocalMessage()),
   });
 }
 
 myControls.mySavesSearch.addEventListener('input', () => renderMySaves());
+window.GarlicLibraryFilters?.wire(document, () => renderMySaves());
 myControls.mySavesSearch.addEventListener('keydown', (event) => {
   if (event.key === 'Escape' && myControls.mySavesSearch.value) {
     event.preventDefault();

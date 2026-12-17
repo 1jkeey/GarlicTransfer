@@ -3,6 +3,8 @@ import GarlicCore
 
 @MainActor struct RemoteOracleSettingsView:View {
     @AppStorage("privacyMode") private var privacyMode=false
+    // GarlicTransfer Enhanced 0.5.5: pairing window (NativePairing.swift, PairingWindow).
+    @AppStorage(PairingWindow.key) private var pairWaitMinutes=5
     @ObservedObject var model:Model
     @State private var server=""
     @State private var message=""
@@ -13,6 +15,10 @@ import GarlicCore
     @State private var showingKey=false
     @State private var verifyingKey=false
     var body:some View {
+        Picker("Pairing waits up to",selection:$pairWaitMinutes) {
+            ForEach(PairingWindow.choices,id:\.self) { minutes in Text("\(minutes) min").tag(minutes) }
+        }
+        Text("Pairing waits for your approval on the PS5 and for the GarlicSaves keys, which also wait in the queue. Raise it when the queue is long.").garlicFont(.caption).foregroundStyle(.secondary)
         Text("Use the official GarlicSaves server or a compatible HTTPS server you trust. Enter the server root URL, not the registration page.").garlicFont(.caption).foregroundStyle(.secondary)
         if !model.officialHostedQueue {
             Text("Hosted saves are submitted individually on custom servers.").garlicFont(.caption).foregroundStyle(.secondary)

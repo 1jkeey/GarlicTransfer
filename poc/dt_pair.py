@@ -40,7 +40,10 @@ class DeadlineReader:
         remaining = self.deadline - time.monotonic()
         if remaining <= 0:
             raise TimeoutError("pairing timed out while reading a connection")
-        self.sock.settimeout(min(30, remaining))
+        # GarlicTransfer Enhanced 0.5.5: no 30 s limit per read. The GarlicSaves
+        # keys can wait minutes in the queue; the pairing window (5 to 30
+        # minutes) is the only limit.
+        self.sock.settimeout(remaining)
         return self.sock.recv(size)
 
 

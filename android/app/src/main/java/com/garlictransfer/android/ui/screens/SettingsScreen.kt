@@ -2,6 +2,8 @@ package com.garlictransfer.android.ui.screens
 
 import android.app.Application
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -9,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
@@ -47,6 +50,7 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
     var oraclePort by mutableStateOf("")
     var hardware by mutableStateOf("0")
     var preferIpv6 by mutableStateOf(false)
+    var pairWaitMinutes by mutableStateOf(5)
     var systemVersion by mutableStateOf("")
     var savedTick by mutableStateOf(false)
     var authorizedUser by mutableStateOf("")
@@ -63,6 +67,7 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         oraclePort = settings.oraclePort.toString()
         hardware = settings.hardware.toString()
         preferIpv6 = settings.preferIpv6
+        pairWaitMinutes = settings.pairWaitMinutes
         systemVersion = settings.systemVersion
         authorizedUser = settings.authorizedUser
     }
@@ -109,9 +114,11 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
     }
 
     fun save() {
+        // GarlicTransfer Enhanced 0.5.5: from the saved settings, so the
+        // values this screen does not show (log details…) stay.
         AppSettings.save(
             getApplication(),
-            AppSettings(
+            AppSettings.load(getApplication()).copy(
                 useRemoteOracle = useRemoteOracle,
                 serverUrl = serverUrl.trim(),
                 workerKey = workerKey.trim(),
@@ -119,9 +126,8 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
                 oraclePort = oraclePort.trim().toIntOrNull() ?: 9022,
                 hardware = hardware.trim().toIntOrNull()?.coerceIn(0, 3) ?: 0,
                 preferIpv6 = preferIpv6,
+                pairWaitMinutes = pairWaitMinutes,
                 systemVersion = systemVersion.trim().ifEmpty { "14200007" },
-                rootNoticeHidden = AppSettings.load(getApplication()).rootNoticeHidden,
-                installationId = AppSettings.load(getApplication()).installationId,
                 authorizedUser = authorizedUser,
             ),
         )
@@ -133,6 +139,7 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SettingsScreen(vm: SettingsViewModel = viewModel()) {
     val snackbar = LocalSnackbarHostState.current
@@ -207,6 +214,22 @@ fun SettingsScreen(vm: SettingsViewModel = viewModel()) {
                     label = stringResource(R.string.settings_prefer_ipv6),
                     checked = vm.preferIpv6,
                     onChange = { vm.preferIpv6 = it },
+                )
+                // GarlicTransfer Enhanced 0.5.5: how long pairing waits (5 to 30 minutes).
+                Text(stringResource(R.string.settings_pair_wait), style = MaterialTheme.typography.bodyMedium)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    AppSettings.PAIR_WAIT_CHOICES.forEach { minutes ->
+                        FilterChip(
+                            selected = vm.pairWaitMinutes == minutes,
+                            onClick = { vm.pairWaitMinutes = minutes },
+                            label = { Text(stringResource(R.string.settings_pair_wait_minutes, minutes)) },
+                        )
+                    }
+                }
+                Text(
+                    stringResource(R.string.settings_pair_wait_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Button(onClick = vm::save, modifier = Modifier.fillMaxWidth()) {
                     Text(stringResource(R.string.settings_save))

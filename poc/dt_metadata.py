@@ -376,7 +376,9 @@ def create_metadata(output, user_id, title_id, entry_id, assets, user_name="user
             "INSERT INTO users_savedata_tbl VALUES (?, ?, ?, ?, ?, 1, 1, 0, ?)",
             (int(user_id, 16), title_id, title_id, total_size, bu_size, int(time.time())),
         )
-        save_path = f"/user/home/{user_id}/savedata_prospero/{title_id}/"
+        # A PS4 save (CUSA) lives in savedata/, a PS5 save in savedata_prospero/.
+        save_type = "savedata" if any("/savedata/" in str(item.get("path", "")) for item in files) else "savedata_prospero"
+        save_path = f"/user/home/{user_id}/{save_type}/{title_id}/"
         db.execute(
             "INSERT INTO dir_entry_info_tbl VALUES (?, ?, 1, 3, 0, '', '', ?, ?, ?, 0)",
             (entry_id, save_path, total_size, total_size, total_size),
@@ -415,7 +417,9 @@ def create_external_save(output, user_id, title_id, image_path, assets, user_nam
     items = []
     for image in images:
         destination = entry_directory / image.name
-        source_path = f"/user/home/{user_id}/savedata_prospero/{title_id}/{image.name}"
+        # GarlicTransfer Enhanced: a PS4 save (CUSA) goes to savedata/.
+        save_type = "savedata" if title_id.startswith("CUSA") else "savedata_prospero"
+        source_path = f"/user/home/{user_id}/{save_type}/{title_id}/{image.name}"
         encoded_path = source_path.encode()
         if len(encoded_path) >= 1024:
             raise ValueError("external save filename is too long")
@@ -429,6 +433,9 @@ def create_external_save(output, user_id, title_id, image_path, assets, user_nam
         struct.pack_into("<Q", header, 0xF0, size)
         struct.pack_into("<H", header, 0x110, 0x8180)
         header[276:276 + len(encoded_path)] = encoded_path
+        # GarlicTransfer Enhanced: the file times, or the PS5 dates the save 1/1/1970.
+        from poc.dt_console_upload import stamp_header
+        stamp_header(header, image.stat().st_mtime)
         items.append({"path": source_path, "file": image.name, "size": size,
                       "sha256": "", "header": header.hex()})
     final_header = bytearray(1304)

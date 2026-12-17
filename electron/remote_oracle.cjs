@@ -37,8 +37,8 @@ async function submitDerivation(serverUrl, workerKey, clientValue, serverValue, 
   return { jobId: data.job_id, jobToken: data.job_token || '' };
 }
 
-async function derivationResult(serverUrl, workerKey, jobId, jobToken, onLog, proxyUrl) {
-  const deadline = Date.now() + 600000;
+async function derivationResult(serverUrl, workerKey, jobId, jobToken, onLog, proxyUrl, waitMs = 600000) {
+  const deadline = Date.now() + waitMs;
   let logCount = 0;
   let queuePosition = 0;
   while (Date.now() < deadline) {
@@ -80,7 +80,9 @@ async function derivationResult(serverUrl, workerKey, jobId, jobToken, onLog, pr
   ]);
 }
 
-async function startRemoteOracle({ serverUrl, workerKey, proxyUrl, onLog }) {
+// waitMs: how long a job may wait in the GarlicSaves queue (the pairing
+// window for a pairing, 10 minutes otherwise).
+async function startRemoteOracle({ serverUrl, workerKey, proxyUrl, onLog, waitMs = 600000 }) {
   const sockets = new Set();
   const server = net.createServer({ allowHalfOpen: true }, (socket) => {
     sockets.add(socket);
@@ -96,7 +98,7 @@ async function startRemoteOracle({ serverUrl, workerKey, proxyUrl, onLog }) {
       (async () => {
         const { jobId, jobToken } = await submitDerivation(serverUrl, workerKey, clientValue, serverValue, proxyUrl);
         onLog(`[oracle] submitted PPR job ${jobId}`);
-        const result = await derivationResult(serverUrl, workerKey, jobId, jobToken, onLog, proxyUrl);
+        const result = await derivationResult(serverUrl, workerKey, jobId, jobToken, onLog, proxyUrl, waitMs);
         socket.end(result);
       })().catch((error) => {
         onLog(`[oracle] ${error.message}`);

@@ -149,8 +149,66 @@
         lines.push(`[${item.state}] ${item.title}${item.detail ? ` — ${item.detail}` : ''}`);
       }
       lastText = lines.join('\n');
+      renderSteps(report);
       if (repair) repair.hidden = !(report.platform === 'win32' && (report.results || []).some(item => item.fix === 'repair'));
       if (copy) copy.hidden = !lines.length;
+    };
+    // The five steps, green / orange / red, each with its action.
+    const stepList = document.getElementById('networkCheckSteps');
+    const details = document.getElementById('networkCheckDetails');
+    const STEP_TITLES = {
+      network: () => uiText('Same network as the PS5'), firewall: () => uiText('Firewall'), ports: () => uiText('Ports free'),
+      ipv6: () => uiText('IPv6 link-local'), vpn: () => uiText('VPN and virtual cards'),
+    };
+    const STATE_TEXT = { ok: () => uiText('OK'), warn: () => uiText('To check'), fail: () => uiText('Problem'), skip: () => uiText('Not checked') };
+    const ACTIONS = {
+      repair: () => uiText('Open the firewall for the app'),
+      'vpn-settings': () => uiText('Turn off the VPN for this network'),
+      'firewall-settings': () => uiText('Open the firewall settings'),
+    };
+    const renderSteps = report => {
+      if (!stepList) return;
+      const steps = Array.isArray(report.steps) ? report.steps : [];
+      stepList.replaceChildren();
+      stepList.hidden = !steps.length;
+      if (details) details.hidden = !(report.results || []).length;
+      steps.forEach((step, index) => {
+        const row = document.createElement('li');
+        row.className = `network-step is-${step.state}`;
+        const number = document.createElement('span');
+        number.className = 'network-step-number';
+        number.textContent = String(index + 1);
+        const body = document.createElement('div');
+        body.className = 'network-step-body';
+        const head = document.createElement('div');
+        head.className = 'network-step-head';
+        const title = document.createElement('strong');
+        title.textContent = STEP_TITLES[step.id]?.() || step.title;
+        const badge = document.createElement('span');
+        badge.className = 'network-step-state';
+        badge.textContent = (STATE_TEXT[step.state] || STATE_TEXT.skip)();
+        head.append(title, badge);
+        body.append(head);
+        const worst = (step.items || []).find(item => item.state === step.state) || (step.items || [])[0];
+        if (worst) {
+          const text = document.createElement('p');
+          text.textContent = shown(worst.title, worst.titleText);
+          body.append(text);
+        }
+        if (step.action && ACTIONS[step.action] && !(step.action === 'repair' && report.platform !== 'win32')) {
+          const action = document.createElement('button');
+          action.type = 'button';
+          action.className = 'network-step-action';
+          action.textContent = ACTIONS[step.action]();
+          action.addEventListener('click', () => {
+            if (step.action === 'repair') repair?.click();
+            else void api.openNetworkSettings?.(step.action);
+          });
+          body.append(action);
+        }
+        row.append(number, body);
+        stepList.append(row);
+      });
     };
     const run = async () => {
       fillAddress();

@@ -2,6 +2,7 @@ const { loadSkins, getSkinMascot, getSkinTheme, resolveSkinAsset, externalSkinsF
 const { registerSkinScheme, registerSkinHandler } = require('./skin_protocol.cjs');
 const { resolveMetadata, readManifestEntry, localSaveFile, consoleManifest } = require('./download_layout.cjs');
 const { metadataPath, otherDataPath, consoleProfilePath } = require('./folder_paths.js');
+const externalFiles = require('./external_files.cjs');
 const { app, BrowserWindow, ipcMain, dialog, shell, protocol, session, Notification } = require('electron');
 const { spawn } = require('node:child_process');
 const fs = require('node:fs');
@@ -203,6 +204,15 @@ function stopOracle() {
   oracleRelay = null;
 }
 
+// Function = Pair Wait
+// The pairing window (Settings, 5 to 30 minutes, 5 by default). The
+// GarlicSaves keys of a pairing wait in the same queue, so the relay waits as
+// long.
+function pairWaitSeconds(options) {
+  const minutes = Number(options?.pairWaitMinutes);
+  return (Number.isFinite(minutes) && minutes >= 1 && minutes <= 30 ? Math.round(minutes) : 5) * 60;
+}
+
 async function ensureOracle(options, session) {
   if (options.useRemoteOracle) {
     if (!options.workerKey) {
@@ -219,6 +229,7 @@ async function ensureOracle(options, session) {
       serverUrl: options.serverUrl,
       workerKey: options.workerKey,
       proxyUrl: options.proxyUrl,
+      ...(options.oracleWaitMs ? { waitMs: options.oracleWaitMs } : {}),
       onLog: (message) => { if (!session || active === session) send('log', { message }); },
     });
     if (session && active !== session) { stopRemoteOracle(relay); return; }
@@ -408,7 +419,7 @@ function startPairing(options) {
   const session = active;
   send('pairingStarted');
   (async () => {
-    await ensureOracle(options, session);
+    await ensureOracle({ ...options, oracleWaitMs: pairWaitSeconds(options) * 1000 }, session);
     if (active !== session) {
       if (!active) stopOracle();
       return;
@@ -439,7 +450,7 @@ function startPairing(options) {
       oracleHost: options.oracleHost,
       oraclePort: Number(options.oraclePort || 9022),
       prefixPath,
-      duration: 300,
+      duration: pairWaitSeconds(options),
     })}\n`);
     let buffer = '';
     child.stdout.on('data', (chunk) => {
@@ -735,7 +746,7 @@ function startUpload(options) {
   const saveNames = (Array.isArray(options.historyTitles) ? options.historyTitles : []).slice(0, 50)
     .map(id => String(id)).map(id => (/^[A-Z]{4}\d{5}$/i.test(id) ? `${titleName(id)} (${id.toUpperCase()})` : id));
   transferWatch.begin('upload', { names: saveNames, count: Array.isArray(options.entryIds) ? options.entryIds.length || 1 : 1,
-    consoleName: options.historyConsole, userName: options.userName });
+    consoleName: options.historyConsole, userName: options.userName, queue: options.historyQueue || null });
   (async () => {
     await createMetadata(options, session);
     if (active !== session) return;
@@ -1006,13 +1017,26 @@ ipcMain.handle('upload:external-info', async (_event, { image } = {}) => {
   return { bytes: files.reduce((sum, file) => sum + file.size, 0), files };
 });
 
-ipcMain.handle('dialog:external-save', async () => {
+ipcMain.handle('dialog:external-save', async (_event, { output } = {}) => {
+  // For an upload (a saves folder is given), the save and its .bin key can be
+  // chosen together, and the key next to a chosen save is added anyway.
+  // Replacing one file of a save stays one file.
+  const upload = typeof output === 'string' && output.trim() !== '';
   const result = await dialog.showOpenDialog(window, {
-    properties: ['openFile'],
+    properties: upload ? ['openFile', 'multiSelections'] : ['openFile'],
     filters: [{ name: i18n.t('All files'), extensions: ['*'] }],
   });
-  return result.canceled ? null : result.filePaths[0];
+  if (result.canceled || !result.filePaths.length) return null;
+  return upload ? stagePairedExternal(result.filePaths, output) : result.filePaths[0];
 });
+
+// Function = Stage Paired External
+// One file stays where it is; a save with its key is copied to one folder.
+function stagePairedExternal(selected, output) {
+  const files = externalFiles.pairedFiles(selected);
+  if (files.length > 1 && (typeof output !== 'string' || !output.trim())) throw new Error('Choose a saves folder in Settings first.');
+  return externalFiles.stageExternalFiles(files, files.length > 1 ? otherDataPath(output, `external-files-${Date.now()}`) : '');
+}
 
 function runExportZip(args) {
   return new Promise((resolve, reject) => {
@@ -1069,6 +1093,7 @@ ipcMain.handle('dialog:external-zip', async (_event, { output }) => {
 // as the three Add buttons, without a dialog.
 ipcMain.handle('upload:dropped-item', async (_event, { droppedPath, output } = {}) => {
   const item = classifyDroppedItem(droppedPath);
+  if (item.kind === 'save') return { kind: 'save', path: stagePairedExternal([item.path], output) };
   if (item.kind !== 'zip') return item;
   if (typeof output !== 'string' || !output.trim()) throw new Error('Choose a saves folder in Settings first.');
   const workspace = otherDataPath(output, `external-zip-${Date.now()}`);
@@ -1328,7 +1353,25 @@ ipcMain.handle('network:check', async (_event, ps5) => {
   } catch (error) {
     results.push({ id: 'system', state: 'info', title: 'The firewall could not be read', detail: String(error.message || error) });
   }
-  return { platform: process.platform, results };
+  // Ports free, link-local IPv6, then the five steps.
+  const settings = loadSettings();
+  const ports = [[Number(settings.sourcePort) || 1004, 'tcp'], [Number(settings.dataPort) || 1005, 'tcp'], [Number(settings.discoveryPort) || 1006, 'udp']];
+  const running = Boolean(active);
+  const states = running ? [] : await Promise.all(ports.map(([port, protocol]) => networkCheck.portState(port, protocol)));
+  results.push(...networkCheck.portChecks(ports.map(([port, protocol], index) => ({ port, protocol, state: states[index] })), { transferRunning: running }));
+  results.push(...networkCheck.ipv6Checks(require('node:os').networkInterfaces()));
+  return { platform: process.platform, results, steps: networkCheck.steps(results) };
+});
+// The system page that fixes a step of the network check (VPN, firewall).
+ipcMain.handle('network:open-settings', async (_event, kind) => {
+  const pages = {
+    win32: { 'vpn-settings': 'ms-settings:network-vpn', 'firewall-settings': 'ms-settings:windowsdefender' },
+    darwin: { 'vpn-settings': 'x-apple.systempreferences:com.apple.NetworkExtensionSettingsUI', 'firewall-settings': 'x-apple.systempreferences:com.apple.preference.security?Firewall' },
+  }[process.platform] || {};
+  const page = pages[kind];
+  if (!page) return false;
+  await shell.openExternal(page);
+  return true;
 });
 ipcMain.handle('network:repair', async () => {
   if (process.platform !== 'win32') throw new Error('Repair is available on Windows. Follow the steps for your system.');

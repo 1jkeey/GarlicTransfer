@@ -131,3 +131,14 @@ test('the main process records transfers and serves the history, the network che
     assert.match(preload, new RegExp(`'${channel}'`));
   }
 });
+
+test('An upload of a queue keeps its queue in History; a bad queue is dropped', t => {
+  const { result, history } = watch(t);
+  result.begin('upload', { names: ['ASTRO BOT (PPSA01325)'], count: 1, queue: { id: 'qabc1', index: 2, size: 3 } });
+  result.event('done', {});
+  result.begin('upload', { names: ['Other'], count: 1, queue: { id: 'bad id!', index: 1, size: 2 } });
+  result.event('done', {});
+  const [second, first] = history.list();
+  assert.deepEqual(first.queue, { id: 'qabc1', index: 2, size: 3 });
+  assert.equal(second.queue, undefined);
+});

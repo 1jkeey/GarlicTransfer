@@ -18,6 +18,8 @@ data class AppSettings(
     val authorizedUser: String = "",
     /** Session log: also show the technical lines (English), like Show technical details on PC. */
     val showLogDetails: Boolean = false,
+    /** GarlicTransfer Enhanced 0.5.5: pairing window in minutes (5 to 30), the GarlicSaves keys wait in the queue too. */
+    val pairWaitMinutes: Int = 5,
 ) {
     fun toProperties(): Properties = Properties().apply {
         setProperty("useRemoteOracle", useRemoteOracle.toString())
@@ -32,9 +34,15 @@ data class AppSettings(
         setProperty("installationId", installationId)
         setProperty("authorizedUser", authorizedUser)
         setProperty("showLogDetails", showLogDetails.toString())
+        setProperty("pairWaitMinutes", pairWaitMinutes.toString())
     }
 
     companion object {
+        /** The pairing windows offered in Settings, like on PC and iOS. */
+        val PAIR_WAIT_CHOICES = listOf(5, 10, 15, 20, 25, 30)
+
+        fun pairWait(value: String?): Int = value?.toIntOrNull()?.takeIf { it in PAIR_WAIT_CHOICES } ?: 5
+
         private fun file(context: Context): File = File(context.filesDir, "config.ini")
 
         fun load(context: Context): AppSettings {
@@ -55,6 +63,7 @@ data class AppSettings(
                 installationId = props.getProperty("installationId", ""),
                 authorizedUser = props.getProperty("authorizedUser", ""),
                 showLogDetails = props.getProperty("showLogDetails", "false").toBoolean(),
+                pairWaitMinutes = pairWait(props.getProperty("pairWaitMinutes")),
             )
         }
 

@@ -8,7 +8,8 @@
     if (!terms.length) return true;
     const owner = String(entry.owner || '').toLowerCase();
     const userNames = users.filter(user => String(user.id).toLowerCase() === owner).map(user => user.name);
-    const values = [entry.name, entry.title, entry.id, entry.owner, ...userNames];
+    // The Account ID too, for the Library search.
+    const values = [entry.name, entry.title, entry.id, entry.owner, entry.accountId, ...userNames];
     for (const file of entry.files || []) values.push(file.file, file.path);
     const haystack = values.filter(value => value !== undefined && value !== null).join(' ').toLowerCase();
     return terms.every(term => haystack.includes(term));
