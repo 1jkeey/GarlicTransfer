@@ -1,4 +1,4 @@
-*Читать на русском: [README.md](README.md)*
+﻿*Читать на русском: [README.md](README.md)*
 
 # GarlicTransfer (Russian Localization + Simple Mode)
 
@@ -12,7 +12,7 @@ A community fork of [earthonion/GarlicTransfer](https://github.com "earthonion G
 * **Standalone Windows Builds:** Pre-compiled with embedded Python 3.12.7 and required dependencies included.
 
 ## Downloads
-Pre-built Windows binaries (`GarlicTransfer Portable (version).exe` and `GarlicTransfer Setup (version).exe`) are available on the **[Releases](https://github.com "1jkeey GarlicTransfer latest release")** page.
+Pre-built Windows binaries (`GarlicTransfer Portable (version).exe` and `GarlicTransfer Setup (version).exe`) are available on the **[Releases](https://github.com/1jkeey/GarlicTransfer/releases/latest)** page.
 
 ## Modified Files
 All networking, socket handling, and Python save encryption/decryption logic (`poc/dt_*.py`) remain 100% untouched from upstream. Only UI, localization, and update-endpoint files were added/modified:
