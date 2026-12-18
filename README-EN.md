@@ -1,6 +1,6 @@
-﻿*Читать на русском: [README.md](README.md)*
+*Читать на русском: [README.md](README.md)*
 
-# GarlicTransfer v0.4.28 (Russian Localization + Simple Mode)
+# GarlicTransfer v0.4.30 (Russian Localization + Simple Mode)
 
 A community fork of [earthonion/GarlicTransfer](https://github.com) featuring full Russian localization and a streamlined 4-step "Simple Mode" UI for transferring, backing up, and editing PS5 saves on PC over a local network (works on the latest official PS5 firmware without jailbreak).
 
