@@ -7,6 +7,7 @@ const { DEFAULT_JB_FIRMWARE, normalizeFirmwareLimit } = require('./console_info.
 const { normalizeProxyUrl } = require('./proxy.cjs');
 const i18n = require('./i18n.js');
 require('./locales/zh-CN.js');
+require('./locales/ru-RU.js');
 const configPath = app.isPackaged
   ? path.join(app.getPath('userData'), 'config.ini')
   : path.join(__dirname, '..', 'config.ini');

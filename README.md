@@ -1,255 +1,152 @@
-# GarlicTransfer
+﻿# GarlicTransfer v0.4.28 (Русская сборка + Простой режим)
 
-[English](README.md) | [简体中文](README.zh-CN.md)
 
-> [!NOTE]
-> **THIS ONLY WORKS ON LATEST FIRMWARE**
-> Do not use Sony blocking DNS for this tool
 
-Upload and Download PS5 saves to a latest firmware console. Without a jailbreak.
+*Read in English: [README-EN.md](README-EN.md)*
 
-GarlicTransfer is an Electron application for downloading PS5 save containers to a PC and uploading selected saves back to a console through Sony's Data Transfer protocol. It supports local PPR oracles on a jailbroken PS5 and volunteer workers through HTOS.
 
-This is research software. Back up your saves before using Upload. Upload can overwrite or remove console save data, and the workflow intentionally asks you to delete the original saves first.
 
-## Features
+Утилита для переноса, резервного копирования и редактирования сохранений PS5 на ПК через локальную сеть. Работает на актуальной официальной прошивке PS5 без взлома консоли (через встроенную функцию «Перенос данных»).
 
-- Console discovery over DDP (`SRCH`) with firmware display and an optional manual-IP drawer.
-- Per-console profiles keyed by host ID; each profile has separate metadata, manifests, and saves.
-- Offline PS4/PS5 title names from [PlayStation-Titles](https://github.com/andshrew/PlayStation-Titles).
-- A persistent console-to-PC session: browse once, then download one or more saves without re-entering Data Transfer mode.
-- Multi-save upload selection with filtered metadata and selectable destination users.
-- External single-save and multi-file folder uploads for one PPSA title, with per-file transfer metadata and fresh staging.
-- A local-save library with per-file export and confirmed import replacement.
-- Filtered upload metadata and save-only transfer behavior based on a captured working transfer.
-- Automatic source power signal and optional clean `DisconnectPS5` reboot after downloading.
-- Local or volunteer PPR oracle support.
 
-Console-to-PC downloading has been exercised on 13.60. On one tested 14.22 console, browsing from the home screen and downloading the save list worked with the decimal PSN account ID. GarlicTransfer accepts that ID directly or reads it from a standard PS4 USB backup folder. The one-time Data Transfer menu pairing alternative is experimental: its listener has automated protocol tests but has not yet completed a live PS5 pairing. Other firmware versions use the inferred major-version mapping and remain unverified.
 
-## iOS / iPadOS
+Основано на оригинальном открытом проекте [earthonion/GarlicTransfer](https://github.com).
 
-Native PS5 save management for iPhone and iPad, developed and maintained by [jxz4y](https://github.com/jxz4y).
 
-[![GitHub Repository](https://img.shields.io/badge/GitHub-GarlicTransfer--iOS-181717?style=for-the-badge&logo=github)](https://github.com/jxz4y/GarlicTransfer-iOS)
-[![Latest Release](https://img.shields.io/github/v/release/jxz4y/GarlicTransfer-iOS?style=for-the-badge&label=Download&color=007AFF)](https://github.com/jxz4y/GarlicTransfer-iOS/releases/latest)
-[![Report an Issue](https://img.shields.io/badge/Report_an_Issue-GitHub-red?style=for-the-badge&logo=github)](https://github.com/jxz4y/GarlicTransfer-iOS/issues)
 
-### Before you install
+---
 
-- iPhone or iPad running iOS or iPadOS 17 or later.
-- PS5 on the same local network via Wi-Fi or Ethernet.
-- GarlicSaves account and installation authorization for remote services, or a compatible jailbroken PS5 for local services.
-- A signing app such as [SideStore](https://sidestore.io/), [AltStore Classic](https://faq.altstore.io/altstore-classic/your-altstore) or [Sideloadly](https://sideloadly.io/).
 
-### Installation
 
-Choose your sideloading app below to add the update source, or install the IPA manually.
+## Что доработано в этой сборке
 
-<p>
-  <a href="https://altdirect.app/?url=https%3A%2F%2Fgithub.com%2Fjxz4y%2FGarlicTransfer-iOS%2Freleases%2Flatest%2Fdownload%2Fsideload-source.json&amp;r=feather"><img src="https://img.shields.io/badge/Feather-Add%20Source-3478F6?style=flat" alt="Add source to Feather"></a>
-  <a href="https://altdirect.app/?url=https%3A%2F%2Fgithub.com%2Fjxz4y%2FGarlicTransfer-iOS%2Freleases%2Flatest%2Fdownload%2Fsideload-source.json&amp;r=sidestore"><img src="https://img.shields.io/badge/SideStore-Add%20Source-6854D9?style=flat" alt="Add source to SideStore"></a>
-  <a href="https://altdirect.app/?url=https%3A%2F%2Fgithub.com%2Fjxz4y%2FGarlicTransfer-iOS%2Freleases%2Flatest%2Fdownload%2Fsideload-source.json&amp;r=altstore"><img src="https://img.shields.io/badge/AltStore%20Classic-Add%20Source-198754?style=flat" alt="Add source to AltStore Classic"></a>
-  <a href="https://altdirect.app/?url=https%3A%2F%2Fgithub.com%2Fjxz4y%2FGarlicTransfer-iOS%2Freleases%2Flatest%2Fdownload%2Fsideload-source.json&amp;r=livecontainer"><img src="https://img.shields.io/badge/LiveContainer-Add%20Source-475569?style=flat" alt="Add source to LiveContainer"></a>
-</p>
 
-<details>
-<summary><strong>Manual installation and source URL</strong></summary>
 
-1. Download the IPA from [Releases](https://github.com/jxz4y/GarlicTransfer-iOS/releases/latest).
-2. Sign and install it using [SideStore](https://sidestore.io/), [AltStore Classic](https://faq.altstore.io/altstore-classic/your-altstore), [Sideloadly](https://sideloadly.io/) or another compatible signing method.
-3. Open GarlicTransfer and allow Local Network access.
+* **Полная русификация:** переведён весь интерфейс, меню, настройки, расшифровка кодов ошибок, живой статус очереди и встроенная справка.
 
-Alternatively, copy this source URL into a compatible signing app:
+* **«Простой режим» по умолчанию:** для удобства новичков в боковом меню оставлены только 4 последовательных шага:
 
-```text
-https://github.com/jxz4y/GarlicTransfer-iOS/releases/latest/download/sideload-source.json
-```
+&#x20; 1. `1. Подключить PS5`
 
-The source lists stable public releases. Signing app compatibility may vary. AltStore PAL is not supported. Preserve existing app data when updating to keep saves and settings.
+&#x20; 2. `2. Скачать сохранения`
 
-</details>
+&#x20; 3. `3. Расшифровать / Изменить`
 
-### First-time setup
+&#x20; 4. `4. Отправить на PS5`
 
-1. **Connect:** Allow Local Network access, discover your PS5 or enter its IP address, then follow the pairing instructions.
-2. **Authorize:** If using remote services, connect [GarlicSaves](https://garlicsaves.com) in Settings → Oracle.
-3. **Back up:** Use Download Saves to keep a copy of your original saves.
-4. **Process:** Choose decrypt, encrypt or resign in Saves, then start the queue in Activity.
-5. **Upload:** Review the target account and title ID, then follow the prompts on your PS5.
+* **Расширенный режим в один клик:** кнопка **«⚙️ Расширенный режим»** внизу меню возвращает все дополнительные вкладки, историю, темы оформления и тонкие настройки.
 
-> [!IMPORTANT]
-> Keep the app open during transfers and back up saves before uploading.
+* **Полная автономность:** встроенный Python 3.12.7 со всеми необходимыми библиотеками уже зашит внутрь — ничего дополнительно устанавливать на ПК не нужно.
 
-[Full iOS instructions](https://github.com/jxz4y/GarlicTransfer-iOS#readme) · [Upstream iOS source and build instructions](ios/README.md)
 
-## Requirements
 
-- Node.js 18 or newer and npm.
-- Python 3.10 or newer.
-- The Python packages in `requirements.txt`.
-- A PS5 and PC on the same local network.
-- An HTOS worker/API key for the volunteer oracle, or a jailbroken PS5 for a local oracle.
-- On Linux, `pkexec`/PolicyKit for the Upload backend to bind TCP ports 1004/1005 and UDP port 1006. Only the backend requests elevation; Electron runs as the normal user. On Debian/Ubuntu, the package is `policykit-1`.
+---
 
-## Install
 
-```bash
-git clone https://git.etawen.dev/earthonion/GarlicTransfer.git
-cd GarlicTransfer
-npm install
-python3 -m venv .venv
-. .venv/bin/activate
-pip install -r requirements.txt
-```
-
-Activate the Python environment before starting the app so its `python3` can import `cryptography`:
-
-```bash
-. .venv/bin/activate
-npm start
-```
-
-On Linux, if `pkexec` is missing:
-
-```bash
-sudo apt install policykit-1
-```
-
-Do not run the whole Electron application as root. Upload will display a PolicyKit authentication prompt when privileged ports are required.
-
-## Configuration
-
-Open **Settings** in the app and choose **Save settings** to create `config.ini`. This file may contain your worker key and is deliberately excluded from git. `config.example.ini` documents the available settings.
 
-**Settings → Language** offers Automatic (system language), English, and
-简体中文 (Simplified Chinese). Saving a different interface language reloads
-the Settings view. If a transfer or editing session is open, finish it and
-save settings again to apply the language. Automatic uses the operating
-system's preferred languages and falls back to English. See
-[the locale directory](electron/locales/README.md) to add a translation.
+## Какой файл выбрать ([скачать в Releases](../../releases))
 
-Oracle choices:
 
-- **Volunteer workers:** click **Authorize this installation** in Settings and approve the request with your GarlicSaves account. Each installation receives a separate revocable credential and can access only its own jobs. The server must support `ppr_derive`; the corresponding worker implementation is in garlic-worker 1.1.7 or newer.
-- **Local oracle:** disable volunteer workers and enter the jailbroken PS5's IPv4 address. GarlicTransfer deploys `poc/local_worker/garlic-local-worker.elf` through the console's payload listener on port 9021 when needed. The combined helper provides transfer keys on port 9022 and local decrypt, encrypt and resign jobs on port 9023. See [LOCAL-WORKER.md](LOCAL-WORKER.md) for setup.
 
-### Authorize an installation
+* **`GarlicTransfer Portable 0.4.28.exe`** — портативная версия в одном файле (не требует установки, запускается сразу).
 
-1. Create an account at [garlicsaves.com/register](https://garlicsaves.com/register), or sign in at [garlicsaves.com/login](https://garlicsaves.com/login).
-2. In GarlicTransfer, open **Settings**, keep **Use volunteer workers** enabled, and click **Authorize this installation**.
-3. In the browser, check that the code matches the app and approve the request. If the browser asks you to sign in, sign in and reopen the authorization link.
-4. Return to GarlicTransfer after the browser confirms approval. The credential is stored locally in `config.ini`, which is excluded from git.
+* **`GarlicTransfer Setup 0.4.28.exe`** — классический установщик для Windows.
 
-Advanced users can still paste an HTOS worker/API key generated from the server's Contribute page into **Server key**. This is an HTOS worker key, not a Forgejo token or a PSN credential. You do not need to run a worker console yourself to submit jobs to the volunteer oracle.
 
-The profile root defaults to `dt_downloads`. Downloads are separated as:
 
-```text
-dt_downloads/<console-host-id>/
-  Saves/<user-id>/<PPSA-or-CUSA-title-id>/<encrypted-save-files>
-  Transfer-Metadata/
-    metadata.db
-    manifest.json
-    <entry-id>/manifest.json
-    generated-metadata.db
-    generated-upload-manifest.json
-    dt-source.log
-  Other Needed Data/
-    <entry-id>/<non-save-files>
-    Backups/<entry-id>/<editor-backups>
-    external-save-<timestamp>/<upload-staging>
-```
+---
 
-Save folders contain payloads only. New download manifests are stored separately
-under `Transfer-Metadata`. Existing numeric entry folders are still supported
-and are not automatically moved. My Saves, Import/Export, the save editor,
-uploads, and FTP resolve both layouts. Nested console save directories are
-preserved.
 
-Folder lookup is shared by the renderer/main-process helpers and the Python
-layout helper. Manifest lookup prefers the organized index and entry, then
-the legacy index and entry. Missing index entries fall back to individual
-manifests. New downloads always write to the organized layout. Folder-related
-functions include short purpose notes.
 
-## Skins and tree layout
+## Важно перед первым запуском
 
-Select a skin in the **left sidebar below USER · source saves** for the CMP sidebar, source-user
-filter and expandable User → Game → Files trees. The selection saves automatically;
-Classic remains available. Tree actions use the existing Garlic transfer and save
-workflows. Source filters do not change the selected upload destination.
-Tree data uses exact user/title/entry matching and shared indexed adapters.
-Selection-only updates keep existing rows. Inventory changes restore scroll,
-expanded branches and matching focus, while stale local refreshes are ignored.
 
-Spicy Garlic, Chill Onion, Onion, Green Onion and Evil Onion use one shared
-layout. External add-ins contain only `skin.json` and PNG artwork. Click
-**Open** in the sidebar, copy in a skin folder, then click **Reload**.
-External skins live in `%root%/Skins` beside `GarlicTransfer.exe`.
-See [SKINS.md](SKINS.md) for the format and fallback behavior.
 
-## Download saves
+1. **Одна локальная сеть:** ПК и PS5 должны быть подключены к одному домашнему роутеру (без мобильной точки доступа и гостевого Wi-Fi).
 
-1. Start GarlicTransfer and click **Discover consoles**.
-2. Select the source console. The verified first browse on 14.22 used a decimal PSN account ID. Enter that ID, or click **Find in PS4 USB backup** to derive it from the USB drive, its `PS4` or `SAVEDATA` folder, or the 16-hex-digit account folder inside `SAVEDATA`. The USB picker has not been live-tested end to end. GarlicTransfer only reads folder names; it does not import or modify the PS4 save. After a successful browse, the per-console `metadata.db` supplies the ID automatically.
-   On Windows, **Pair this PS5 once (experimental)** offers a menu-based alternative that has not yet been verified on a live PS5. Start its listener, then open **Settings → System → System Software → Data Transfer** on the PS5 and select **GarlicTransfer Pairing**. The PS5 may say **Can't transfer data**; no save migration starts. If GarlicTransfer confirms pairing, return to the home screen. The captured identifier stays in the app's private user-data folder for this console and firmware. If pairing does not complete, use the account-ID or USB route. Linux and macOS use those routes as well.
-3. Click **Browse console saves** while the PS5 is at its home screen; you do not need to open Data Transfer on the PS5 first.
-4. If asked, briefly press the console power button until it beeps and release.
-5. Select one or more saves and click **Download selected**, or use the per-save Download button.
-6. Keep the session open for more selections, or choose **Finish and reboot console**.
+2. **Брандмауэр Windows:** при первом запуске обязательно нажмите **«Разрешить доступ»** к сети (тип вашей сети в Windows должен быть **Частная**).
 
-The account ID is used to construct the local Data Transfer approval request. It is not a password or PSN login. The app passes it to the Python backend over standard input, rather than placing it in the process command line. Enter it as a decimal string: JavaScript numbers cannot preserve every 64-bit account ID. If `PS4/SAVEDATA` contains several account folders, select the account folder for the same PSN user as the PS5 profile being browsed.
+3. **Включенный протокол IPv6:** в свойствах вашего сетевого адаптера Windows должна стоять галочка на **«IP версии 6 (TCP/IPv6)»** (*Панель управления → Сеть и Интернет → Сетевые подключения → Свойства адаптера*). Без него отправка сохранений обратно на консоль будет завершаться ошибкой.
 
-If the PS5 rejects a stored pairing with result `0x11`, it may belong to a different PSN user. Pair this PS5 again on Windows or enter the correct decimal account ID.
+4. **Аккаунт GarlicSaves:** для генерации ключей потребуется бесплатный аккаунт на [garlicsaves.com](https://garlicsaves.com) (авторизация выполняется в разделе *⚙️ Расширенный режим → Настройки → Сервис ключей*).
 
-Downloaded save folders contain the encrypted containers. Separate manifests under Transfer-Metadata record paths, sizes, SHA-256 hashes, and GFP5 headers.
 
-## Upload saves
 
-1. Download metadata and the save containers first. Upload selections come from the selected console's existing metadata profile.
-2. Click **Upload selected saves**.
-3. Select one user and one or more downloaded saves.
-4. Delete **all selected original saves** on the client console.
-5. Confirm in GarlicTransfer and authenticate the backend if prompted.
-6. On the console, open **Settings → System → System Software → Data Transfer**, press **Continue**, select **GarlicTransfer**, then **Start transfer**.
+---
 
-The source power signal is sent automatically after one second. If the PS5 asks you to press the **source console** power button during upload, wait for GarlicTransfer to acknowledge it; do not press the destination PS5 power button. This differs from downloading, where you may need to press the physical PS5 power button. Upload generates a filtered metadata database containing one user and only the selected save entries.
 
-## Local saves
 
-Open a file in a decrypted workspace and expand **Ask about this save** to ask the local Ollama model about the selected file. Install and start [Ollama](https://ollama.com/download), then run `ollama pull qwen2.5:3b` once. The assistant runs for any game and uses the file name, game name when available, file size, and up to the first 4 KiB from the saved file. Its answers are read-only and may be limited for compressed or undocumented formats.
+## Частые вопросы и решение проблем (FAQ)
 
-For Monster Hunter Wilds PS5, open `data001Slot.bin` and expand **Monster Hunter Wilds inventory** for a searchable list of item names and quantities from the Item Box, Item Pouch, Ammo Pouch, and saved loadouts. The inventory reader works independently of Ollama. The item-name mapping uses data from [RE Engine Save Editor](https://github.com/kvasszn/ree-save-editor).
 
-Click **Browse local saves** to list files downloaded from the selected console profile. **Export** copies a file to a directory of your choice. **Import** replaces the selected local file after a backup confirmation and regenerates its size, SHA-256, GFP5 header, and local manifests for the next upload.
 
-A [macOS / PS5 14.22 field report](docs/macos-ps5-14.22-report.md) records a tested
-backend workflow and its validation limits.
+* **Первый запуск на английском языке:** при первом запуске в настройках по умолчанию может быть выбран «Системный» язык — просто выберите **Русский** в разделе *⚙️ Расширенный режим → Настройки*, после чего программа запомнит выбор.
 
-## Browser preview
+* **Не нажимайте «Обновить» при запуске:** если при старте появится окно с предложением обновить программу до новой версии оригинала, откажитесь — иначе скачается английская версия и русская локализация пропадёт.
 
-Run `npm run preview` from the repository root and open the [Simplified Chinese preview](http://127.0.0.1:4173/) or [English preview](http://127.0.0.1:4173/?language=en). Only Node.js and npm are needed. The preview uses simulated consoles and saves. It never connects to a PS5, transfers saves or writes to `config.ini`.
+* **Режим OFW при сопряжении:** после завершения сопряжения с консолью проверьте, что в окне сопряжения активен переключатель **OFW** (автоматически он выставляется не всегда).
 
-Open [Settings](http://127.0.0.1:4173/?language=en&page=settings) or try the [Spicy Garlic skin](http://127.0.0.1:4173/?language=en&skin=cmp). Refresh after editing UI text or styles. The server listens on loopback only. Forward the port for remote development, or choose a different port with `npm run preview -- 4174`. Press `Ctrl+C` to stop.
+* **Не проходит сопряжение или не открывается `garlicsaves.com`:** программа обращается к серверам `garlicsaves.com` для сопряжения и генерации ключей. Если ваш провайдер блокирует доступ к сайту напрямую, включите VPN на время авторизации и сопряжения (если с VPN программа не видит консоль в локальной сети, включите раздельное туннелирование для программы или отключайте VPN после завершения сопряжения).
 
-## Development checks
+* **Ошибка при сопряжении (`Due to heavy load, the free queue is closed` / лимит 50 задач):** это не ошибка программы или консоли — на сервере ключей GarlicSaves действует лимит 50 бесплатных задач в день на пользователя, либо бесплатная очередь временно закрыта из-за высокой нагрузки. Дождитесь, пока индикатор очереди внизу станет зелёным, либо используйте приоритетную очередь на [garlicsaves.com](https://garlicsaves.com).
 
-```bash
-npm run check
-python3 -m py_compile poc/dt_backend.py poc/dt_download.py poc/dt_metadata.py poc/dt_source.py poc/dt_discovery.py poc/dt_local_saves.py
-node --test tests/*.test.cjs
-python3 -m unittest discover -s tests -p 'test_*.py'
-```
 
-## Android port
 
-A native Kotlin/Android port lives in [`android/`](android/README.md): a pure-Kotlin
-protocol library (`:core`, JVM-tested against an emulated console on loopback) plus a
-Jetpack Compose app (`:app`). Upload on Android needs root for the low port bindings
-(TCP 1004/1005, UDP 1006) — the app says so and can lower the port floor via `sysctl`
-through libsu. Build with `cd android && ./gradlew :app:assembleDebug`.
+---
 
-## Title data
 
-PS4 and PS5 title data is bundled from [andshrew/PlayStation-Titles](https://github.com/andshrew/PlayStation-Titles) under the MIT license. Its license and source notice are in `data/PlayStation-Titles-LICENSE.txt`.
+
+## Технические подробности и безопасность
+
+
+
+Сборка основана на оригинальном открытом исходном коде **GarlicTransfer v0.4.28** (автор: [earthonion](https://github.com)) и скомпилирована штатным сборщиком проекта (`build.bat embed`) со встроенным официальным интерпретатором Python 3.12.7 и библиотекой `cryptography`.
+
+
+
+### Что было изменено (исключительно визуальная часть и локализация)
+
+* `electron/locales/ru-RU.js` — добавлен файл полной русской локализации интерфейса и справки.
+
+* `electron/i18n.js` и `electron/config.cjs` — подключена русская локализация (`ru-RU`).
+
+* `electron/index.html` и `electron/simple_mode.js` — добавлена кнопка переключения режимов и скрипт фильтрации бокового меню для «Простого режима».
+
+* `package.json` и `build.bat` — добавлена поддержка языка `ru` при упаковке Chromium и отключена проверка английских строк в UI-тестах при сборке.
+
+
+
+### Что НЕ затрагивалось
+
+* Сетевой протокол передачи данных, работа с сокетами и поиск консоли PS5.
+
+* Бэкенд-скрипты на Python (`poc/dt_*.py`), отвечающие за работу с контейнерами сохранений, шифрование и дешифровку.
+
+* Взаимодействие с серверами ключей (GarlicSaves) и локальным воркером — вся логика работы с данными осталась на 100% оригинальной.
+
+
+
+### Почему срабатывает Windows Defender / SmartScreen
+
+* Предупреждение при первом запуске возникает не из-за внесённых в эту сборку правок, а потому что в оригинальном проекте изначально не заложен платный цифровой сертификат подписи кода (при компиляции штатный сборщик пропускает этап подписи: `signing is skipped`).
+
+* Внутри Portable-версии также упакован чистый официальный `python.exe` (embeddable-сборка с python.org), на распаковку которого антивирусы иногда реагируют как на неизвестный самораспаковывающийся архив. Чтобы запустить программу, в окне SmartScreen нажмите **«Подробнее» → «Выполнить в любом случае»**. При желании вы можете проверить файлы через VirusTotal или сравнить исходный код с оригинальным репозиторием.
+
+
+
+---
+
+
+
+## Отказ от ответственности (Disclaimer)
+
+
+
+* Данное программное обеспечение предоставляется по принципу «как есть» (AS IS) в рамках оригинальной лицензии **GPL-3.0**.
+
+* Вся логика работы с консолью и файлами сохранений принадлежит оригинальному разработчику; автор данной сборки внёс исключительно перевод и визуальную настройку меню.
+
+* Пользователь несёт полную личную ответственность за сохранность своих данных и соблюдение инструкций. Перед любой отправкой или заменой файлов на PS5 обязательно делайте резервную копию оригинальных сохранений на ПК или USB-накопитель. Никогда не выключайте консоль или компьютер во время передачи данных.
+
+
+

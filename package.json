@@ -1,6 +1,6 @@
 {
   "name": "garlic-transfer",
-  "version": "0.4.30",
+  "version": "0.4.28",
   "private": true,
   "description": "Guided PS5 save download and upload using local or volunteer PPR oracles",
   "repository": {
@@ -34,7 +34,8 @@
     "afterPack": "build/after_pack.cjs",
     "electronLanguages": [
       "en-US",
-      "zh-CN"
+      "zh-CN",
+      "ru"
     ],
     "win": {
       "target": [

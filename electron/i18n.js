@@ -1,6 +1,6 @@
 (function (root) {
   const catalogs = new Map([['en', { name: 'English', messages: {} }]]);
-  let language = 'en';
+  let language = 'ru-RU';
 
   function register(locale, name, messages) {
     catalogs.set(locale, { name, messages });
@@ -23,12 +23,17 @@
         || supported.find(key => key.toLowerCase().split('-')[0] === base);
       if (match) return match;
     }
-    return 'en';
+    return catalogs.has('ru-RU') ? 'ru-RU' : 'en';
   }
 
   function setLanguage(locale) {
-    language = catalogs.has(locale) ? locale : 'en';
+    if (!locale || locale === 'auto') {
+      language = catalogs.has('ru-RU') ? 'ru-RU' : 'en';
+    } else {
+      language = catalogs.has(locale) ? locale : (catalogs.has('ru-RU') ? 'ru-RU' : 'en');
+    }
   }
+
 
   // Accept plain English text or a tagged template. Values remain separate
   // from the catalog key so names, paths, IDs and raw errors are preserved.
