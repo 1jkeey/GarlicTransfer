@@ -41,5 +41,5 @@ test('the build config keeps the size settings', () => {
   const build = require('../package.json').build;
   assert.equal(build.compression, 'maximum');
   assert.equal(build.afterPack, 'build/after_pack.cjs');
-  assert.deepEqual(build.electronLanguages, ['en-US', 'zh-CN']);
+  assert.deepEqual(build.electronLanguages, ['en-US', 'zh-CN', 'pt-BR']);
 });

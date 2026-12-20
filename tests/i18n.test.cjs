@@ -9,6 +9,7 @@ const { pathToFileURL } = require('node:url');
 const { JSDOM, VirtualConsole } = require('jsdom');
 const i18n = require('../electron/i18n.js');
 require('../electron/locales/zh-CN.js');
+require('../electron/locales/pt-BR.js');
 
 test('automatic language follows preferred system languages and defaults to English', () => {
   assert.equal(i18n.resolve('auto', ['zh-CN', 'en-US']), 'zh-CN');
@@ -139,7 +140,7 @@ test('Chinese renderer localizes settings, markup, and dynamic status and saves 
   assert.equal(byId('pairBtn'), null);
   assert.equal(byId('pairingCard').querySelector('h3'), null);
   const select = byId('uiLanguage');
-  assert.deepEqual(Array.from(select.options, option => option.value), ['auto', 'en', 'zh-CN']);
+  assert.deepEqual(Array.from(select.options, option => option.value), ['auto', 'en', 'zh-CN', 'pt-BR']);
   assert.equal(select.value, 'auto');
   assert.equal(select.options[0].textContent, '自动（跟随系统）');
   assert.equal(byId('rememberPairing').checked, false);

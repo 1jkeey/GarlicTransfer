@@ -34,7 +34,8 @@
     "afterPack": "build/after_pack.cjs",
     "electronLanguages": [
       "en-US",
-      "zh-CN"
+      "zh-CN",
+      "pt-BR"
     ],
     "win": {
       "target": [
