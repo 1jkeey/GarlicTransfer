@@ -28,19 +28,33 @@ final class ServerLoadPolicyTests:XCTestCase {
         XCTAssertEqual(TransferOraclePreflight.decision(queued:1000,workers:5,timestamp:now,now:now),.deferTransfer)
     }
     func testFreeQueueMonitorCadence() {
-        XCTAssertEqual(FreeQueuePolicy.limit,200)
-        XCTAssertEqual(FreeQueuePolicy.highTrafficThreshold,160)
+        FreeQueuePolicy.serverLimit=nil
+        XCTAssertEqual(FreeQueuePolicy.limit,500)
+        XCTAssertEqual(FreeQueuePolicy.highTrafficThreshold,400)
         XCTAssertEqual(FreeQueuePolicy.refreshInterval(count:100,failed:false),15)
         XCTAssertEqual(FreeQueuePolicy.refreshInterval(count:nil,failed:false),15)
-        XCTAssertEqual(FreeQueuePolicy.refreshInterval(count:159,failed:false),15)
-        XCTAssertEqual(FreeQueuePolicy.refreshInterval(count:160,failed:false),10)
-        XCTAssertEqual(FreeQueuePolicy.refreshInterval(count:200,failed:false),10)
-        XCTAssertEqual(FreeQueuePolicy.refreshInterval(count:200,failed:true),20)
+        XCTAssertEqual(FreeQueuePolicy.refreshInterval(count:399,failed:false),15)
+        XCTAssertEqual(FreeQueuePolicy.refreshInterval(count:400,failed:false),10)
+        XCTAssertEqual(FreeQueuePolicy.refreshInterval(count:500,failed:false),10)
+        XCTAssertEqual(FreeQueuePolicy.refreshInterval(count:500,failed:true),20)
+    }
+    func testFreeQueueLimitFollowsTheStatistics() throws {
+        defer {FreeQueuePolicy.serverLimit=nil}
+        let sent=#"{"queued":3,"free_queued":3,"workers_online":4,"timestamp":10000,"free_queue_limit":200}"#
+        _=try TransferOracleQueueSnapshot.parse(Data(sent.utf8))
+        XCTAssertEqual(FreeQueuePolicy.limit,200)
+        XCTAssertTrue(FreeQueuePolicy.blocksNewTransfer(official:true,local:false,freeCount:200,priority:false))
+        XCTAssertEqual(FreeQueuePolicy.fullMessage,"Free queue is full (200 jobs). Wait until the queue drops below 200 or use Priority. Your saves are kept.")
+        let none=#"{"queued":3,"free_queued":3,"workers_online":4,"timestamp":10000,"free_queue_limit":"many"}"#
+        _=try TransferOracleQueueSnapshot.parse(Data(none.utf8))
+        XCTAssertEqual(FreeQueuePolicy.limit,500)
+        XCTAssertFalse(FreeQueuePolicy.blocksNewTransfer(official:true,local:false,freeCount:200,priority:false))
     }
     func testFreeQueueTransferAdmission() {
-        XCTAssertFalse(FreeQueuePolicy.blocksNewTransfer(official:true,local:false,freeCount:199,priority:false))
-        XCTAssertTrue(FreeQueuePolicy.blocksNewTransfer(official:true,local:false,freeCount:200,priority:false))
-        XCTAssertTrue(FreeQueuePolicy.blocksNewTransfer(official:true,local:false,freeCount:201,priority:false))
+        FreeQueuePolicy.serverLimit=nil
+        XCTAssertFalse(FreeQueuePolicy.blocksNewTransfer(official:true,local:false,freeCount:499,priority:false))
+        XCTAssertTrue(FreeQueuePolicy.blocksNewTransfer(official:true,local:false,freeCount:500,priority:false))
+        XCTAssertTrue(FreeQueuePolicy.blocksNewTransfer(official:true,local:false,freeCount:501,priority:false))
         XCTAssertFalse(FreeQueuePolicy.blocksNewTransfer(official:true,local:false,freeCount:nil,priority:false))
         XCTAssertFalse(FreeQueuePolicy.blocksNewTransfer(official:true,local:false,freeCount:200,priority:true))
         XCTAssertFalse(FreeQueuePolicy.blocksNewTransfer(official:true,local:true,freeCount:200,priority:false))

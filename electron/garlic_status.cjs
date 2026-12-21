@@ -9,6 +9,17 @@ const WATCH_ERROR_MS = 15 * 1000;
 const FRESH_MS = 10 * 60 * 1000;
 
 // Function = Parse Stats
+// Function = Free Queue Limit
+// The free queue size from the statistics, under any of the names GarlicSaves
+// may use for it; null when it is not sent.
+function freeQueueLimit(data) {
+  for (const name of ['free_queue_limit', 'free_queue_max', 'free_queue_capacity', 'free_queue_size']) {
+    const amount = Number(data?.[name]);
+    if (Number.isSafeInteger(amount) && amount > 0 && amount <= 100000) return amount;
+  }
+  return null;
+}
+
 function parseStats(data, now = Date.now()) {
   const count = value => Number.isSafeInteger(value) && value >= 0;
   if (!data || typeof data !== 'object' || !count(data.queued) || !count(data.workers_online)) {
@@ -21,9 +32,13 @@ function parseStats(data, now = Date.now()) {
     queued: data.queued,
     workersOnline: data.workers_online,
     onlineNow: count(data.online_now) ? data.online_now : null,
-    // The two queues GarlicSaves runs: the free one (up to 200 waiting jobs,
-    // closed by GarlicSaves when it is full) and the Priority Queue.
+    // The two queues GarlicSaves runs: the free one (up to 500 waiting jobs
+    // since 21/12/2026, closed by GarlicSaves when it is full) and the
+    // Priority Queue.
     freeQueued: count(data.free_queued) ? data.free_queued : null,
+    // The size of the free queue, when GarlicSaves sends it: the panel then
+    // follows any change (500 → 200 and back) without an app update.
+    freeQueueLimit: freeQueueLimit(data),
     freeRunning: count(data.free_running) ? data.free_running : null,
     freeQueueClosed: typeof data.free_queue_closed === 'boolean' ? data.free_queue_closed : null,
     // Since 15/12/2026: a full free queue closes for a cooldown, then reopens by itself.

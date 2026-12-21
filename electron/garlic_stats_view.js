@@ -8,9 +8,11 @@
   if (root) root.GarlicStatsView = api;
 })(typeof window !== 'undefined' ? window : null, function () {
   const SVG = 'http://www.w3.org/2000/svg';
-  // GarlicSaves takes up to 200 jobs in its free queue: "Jobs waiting" shows
-  // XX/200 and turns red only above it (500 until 16/12/2026).
-  const FREE_QUEUE_LIMIT = 200;
+  // GarlicSaves takes up to 500 jobs in its free queue (200 from 16/12 to
+  // 21/12/2026): "Jobs waiting" shows XX/500 and turns red only above it.
+  // When the statistics carry the size of the queue (freeQueueLimit), that
+  // one wins, so a change on GarlicSaves' side shows up by itself.
+  const FREE_QUEUE_LIMIT = 500;
   // 24 × 24 outline icons (stroke only, so they follow the skin's colors).
   const ICONS = {
     queue: 'M4 7h16M4 12h16M4 17h10',
@@ -125,12 +127,13 @@
     const details = shown.details || {};
     const totals = details.totals || {};
     // Priority Queue members see their queue; everyone else sees the free
-    // queue against its 200-job limit. When the priority ends, the free
+    // queue against its limit. When the priority ends, the free
     // queue comes back (and the other way round when it is bought).
     const priorityActive = priority?.state === 'active';
     const freeWaiting = shown.freeQueued ?? shown.queued;
     const closed = shown.freeQueueClosed === true;
-    const overLimit = freeWaiting > FREE_QUEUE_LIMIT;
+    const limit = shown.freeQueueLimit || FREE_QUEUE_LIMIT;
+    const overLimit = freeWaiting > limit;
     const caption = el(document, 'div', 'gs-queue-head');
     caption.append(el(document, 'h3', 'gs-queue-title', priorityActive ? t('Your Priority Queue') : t('Free queue')));
     if (priorityActive) {
@@ -162,11 +165,11 @@
       if (name !== 'queue' && name !== 'workers' && (amount === null || amount === undefined)) continue;
       const tile = el(document, 'div', `gs-tile gs-tile-hero gs-hero-${name} ${tone}`.trim());
       const shownValue = name === 'queue' && amount !== null && amount !== undefined
-        ? `${value(amount)}/${number.format(FREE_QUEUE_LIMIT)}` : value(amount);
+        ? `${value(amount)}/${number.format(limit)}` : value(amount);
       tile.append(icon(document, name), el(document, 'strong', 'gs-value', shownValue), el(document, 'span', 'gs-label', label));
       if (name === 'queue') {
-        tile.dataset.limit = String(FREE_QUEUE_LIMIT);
-        tile.title = t`The free queue takes up to ${number.format(FREE_QUEUE_LIMIT)} waiting jobs.`;
+        tile.dataset.limit = String(limit);
+        tile.title = t`The free queue takes up to ${number.format(limit)} waiting jobs.`;
         if (overLimit) tile.append(el(document, 'span', 'gs-limit', t('Over the free queue limit')));
         else if (closed) tile.append(el(document, 'span', 'gs-limit', t('GarlicSaves closed the free queue for now')));
       }
