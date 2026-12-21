@@ -700,7 +700,20 @@ async function runBatchSaveJob(options, saves, temporary, temps, emit) {
       const metadata = await readChivesFile(scan, path.join(save.root, 'chives.json'));
       const owner = (options.useCurrentAccount === true ? save.accountId : accountId).toLowerCase();
       let bytes = 4096;
-      for (const file of scan.files) bytes += (await fsPromises.stat(file.filename)).size + 1024 + Buffer.byteLength(file.filename) * 2;
+      let content = 0;
+      for (const file of scan.files) {
+        const size = (await fsPromises.stat(file.filename)).size;
+        bytes += size + 1024 + Buffer.byteLength(file.filename) * 2;
+        if (!PROTECTED_FILES.has(path.basename(file.filename)) && path.basename(file.filename) !== 'chives.json') content += size;
+      }
+      // The worker rebuilds the save in an image of its original size: files
+      // that no longer fit fail there with "Failed to copy files into PFS",
+      // after the upload (#109, a bigger slot copied over a smaller one).
+      if (content > metadata.original_image_size_bytes) {
+        const mib = value => `${(value / 1048576).toFixed(1)} MiB`;
+        throw new Error(`The files of ${save.label || save.encryptedName || path.basename(save.root)} (${mib(content)}) no longer fit in its PS5 save image `
+          + `(${mib(metadata.original_image_size_bytes)}). Put back smaller files, or copy them into a save slot with a bigger image.`);
+      }
       const imageBytes = metadata.original_image_size_bytes + 1024;
       const cap = 1024 * 1024 * 1024;
       if (bytes > cap || imageBytes > cap) throw new Error('A save exceeds the hosted batch size limit.');

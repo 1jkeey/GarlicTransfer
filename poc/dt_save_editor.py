@@ -575,6 +575,11 @@ def bundle_results(manifest, archive):
 
 
 def main():
+    try:
+        from poc.dt_stdio import utf8_stdio
+    except ImportError:  # run as a plain script
+        from dt_stdio import utf8_stdio
+    utf8_stdio()
     parser = argparse.ArgumentParser(description="Safely unpack and repack GarlicTransfer save workspaces")
     subparsers = parser.add_subparsers(dest="command", required=True)
     extract = subparsers.add_parser("extract")

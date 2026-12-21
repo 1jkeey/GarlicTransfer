@@ -3,6 +3,10 @@ const { registerSkinScheme, registerSkinHandler } = require('./skin_protocol.cjs
 const { resolveMetadata, readManifestEntry, localSaveFile, consoleManifest } = require('./download_layout.cjs');
 const { metadataPath, otherDataPath, consoleProfilePath } = require('./folder_paths.js');
 const externalFiles = require('./external_files.cjs');
+// The Python backend reads and writes UTF-8 whatever the Windows code page:
+// with a Chinese (GBK) code page, a folder name in Chinese in the JSON sent on
+// standard input stopped pairing with "Invalid escape" (#108).
+if (process.env && !process.env.PYTHONUTF8) process.env.PYTHONUTF8 = '1';
 const { app, BrowserWindow, ipcMain, dialog, shell, protocol, session, Notification } = require('electron');
 const { spawn } = require('node:child_process');
 const fs = require('node:fs');

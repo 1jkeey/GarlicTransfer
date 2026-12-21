@@ -20,6 +20,7 @@ import time
 from pathlib import Path
 
 from poc.dt_ppr_client import read_oracle_keys
+from poc.dt_stdio import utf8_stdio
 from poc.dt_psk_client import recv_exact, recv_record
 
 
@@ -29,22 +30,36 @@ PREFIX_SIZE = 32
 POWER_BODY_SIZE = 88
 
 
-class DeadlineReader:
-    """Keep a single absolute deadline across partial TCP reads."""
+# A PS5 answers within seconds: a silent PS5 is reported after this long.
+PS5_READ_LIMIT = 60
 
-    def __init__(self, sock, deadline):
+
+class DeadlineReader:
+    """Keep a single absolute deadline across partial TCP reads.
+
+    `limit` caps one read (None: up to the deadline) and `stalled` is the
+    message of the TimeoutError raised when a read gets no data in time, so
+    the error says which side stopped answering instead of "timed out".
+    """
+
+    def __init__(self, sock, deadline, limit=None, stalled="timed out"):
         self.sock = sock
         self.deadline = deadline
+        self.limit = limit
+        self.stalled = stalled
 
     def recv(self, size):
         remaining = self.deadline - time.monotonic()
         if remaining <= 0:
-            raise TimeoutError("pairing timed out while reading a connection")
-        # GarlicTransfer Enhanced 0.5.5: no 30 s limit per read. The GarlicSaves
-        # keys can wait minutes in the queue; the pairing window (5 to 30
-        # minutes) is the only limit.
-        self.sock.settimeout(remaining)
-        return self.sock.recv(size)
+            raise TimeoutError(self.stalled)
+        # The GarlicSaves keys can wait minutes in the queue: the pairing
+        # window (5 to 30 minutes) is their only limit. The PS5 itself gets
+        # PS5_READ_LIMIT seconds per read.
+        self.sock.settimeout(remaining if self.limit is None else min(self.limit, remaining))
+        try:
+            return self.sock.recv(size)
+        except socket.timeout as exc:
+            raise TimeoutError(self.stalled) from exc
 
 
 def emit(kind, **values):
@@ -80,24 +95,39 @@ def discovery_reply(command, bind_ip, system_version, command_port):
     return None
 
 
-def derive_receive_key(oracle_host, oracle_port, client_value, server_value, deadline):
+def keys_late_message(window):
+    minutes = max(1, round(window / 60))
+    return (f"the pairing keys did not arrive within {minutes} min "
+            "(GarlicSaves or the key oracle did not answer in time)")
+
+
+def derive_receive_key(oracle_host, oracle_port, client_value, server_value, deadline, window=None):
     remaining = deadline - time.monotonic()
+    late = keys_late_message(window if window else remaining)
     if remaining <= 0:
-        raise TimeoutError("pairing timed out before key derivation")
-    with socket.create_connection((oracle_host, oracle_port), timeout=min(5, remaining)) as oracle:
+        raise TimeoutError(late)
+    try:
+        oracle = socket.create_connection((oracle_host, oracle_port), timeout=min(5, remaining))
+    except socket.timeout as exc:
+        raise TimeoutError(f"the key oracle at {oracle_host}:{oracle_port} did not answer") from exc
+    with oracle:
         oracle.sendall(client_value + server_value)
-        derived = read_oracle_keys(DeadlineReader(oracle, deadline))
+        derived = read_oracle_keys(DeadlineReader(oracle, deadline, stalled=late))
     return derived[:16], derived[32:36]
 
 
-def receive_prefix(client, oracle_host, oracle_port, deadline):
+def receive_prefix(client, oracle_host, oracle_port, deadline, window=None):
     """Read and validate one encrypted 0x91; send no encrypted response."""
-    reader = DeadlineReader(client, deadline)
+    reader = DeadlineReader(
+        client, deadline, limit=PS5_READ_LIMIT,
+        stalled="the PS5 stopped sending its pairing request",
+    )
     server_value = os.urandom(16)
     client.sendall(server_value + bytes(48))
     client_value = recv_exact(reader, 64)[:16]
+    emit("status", message="PS5 connected; asking the key oracle for the pairing keys.")
     recv_key, recv_nonce = derive_receive_key(
-        oracle_host, oracle_port, client_value, server_value, deadline
+        oracle_host, oracle_port, client_value, server_value, deadline, window
     )
     if recv_record(reader, recv_key, recv_nonce, 0):
         raise ValueError("unexpected handshake completion")
@@ -111,7 +141,7 @@ def receive_prefix(client, oracle_host, oracle_port, deadline):
     sequence = 2
     while len(body) < POWER_BODY_SIZE:
         if time.monotonic() >= deadline:
-            raise TimeoutError("pairing timed out while reading the request")
+            raise TimeoutError("the PS5 stopped sending its pairing request")
         chunk = recv_record(reader, recv_key, recv_nonce, sequence)
         if not chunk or len(body) + len(chunk) > POWER_BODY_SIZE:
             raise ValueError("invalid Data Transfer request length")
@@ -166,8 +196,8 @@ def validate_options(options):
     if not isinstance(destination, str) or not Path(destination).is_absolute():
         raise ValueError("prefixPath must be an absolute private file path")
     duration = int(options.get("duration", 180))
-    if not 1 <= duration <= 600:
-        raise ValueError("duration must be between 1 and 600 seconds")
+    if not 1 <= duration <= 3600:
+        raise ValueError("duration must be between 1 and 3600 seconds")
     return ps5_ip, host_id.lower(), system_version.upper(), oracle_host, oracle_port, destination, duration
 
 
@@ -218,7 +248,7 @@ def pair(options, discovery_port=1006, command_port=1004, bind_ip=None):
                         if address[0] != ps5_ip:
                             continue
                         emit("status", message="PS5 connected; reading its Data Transfer request.")
-                        prefix, observed_host_id = receive_prefix(client, oracle_host, oracle_port, deadline)
+                        prefix, observed_host_id = receive_prefix(client, oracle_host, oracle_port, deadline, duration)
                     if observed_host_id != bytes.fromhex(host_id):
                         raise ValueError("Data Transfer request did not match the selected console")
                     save_prefix(prefix, destination)
@@ -230,6 +260,7 @@ def pair(options, discovery_port=1006, command_port=1004, bind_ip=None):
 def main():
     if len(sys.argv) != 2 or sys.argv[1] != "-":
         raise SystemExit("usage: python -m poc.dt_pair - (JSON options on standard input)")
+    utf8_stdio()
     try:
         pair(json.loads(sys.stdin.readline()))
     except (EOFError, KeyError, OSError, TimeoutError, TypeError, ValueError) as exc:

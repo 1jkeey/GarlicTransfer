@@ -21,6 +21,19 @@ const CLOSED = 'GarlicSaves has closed its free queue until further notice. '
 // as opposed to a full or busy one.
 const CLOSED_WORDS = /\bsuspend(?:ed|s)?\b|until further notice|free (?:queue|tier|jobs|submissions)[^.]{0,40}\b(?:paused|disabled|unavailable|not available|stopped)\b|(?:priority|supporters?|paid|subscribers?)(?: members)? only|only (?:for )?(?:priority|supporters?|paid|subscribers?)/i;
 
+// A full free queue closes for a cooldown and reopens by itself (since
+// 15/12/2026). GarlicSaves' refusal then can also say "priority only", which
+// is not a closed queue: before, the log said "closed until further notice"
+// while the queue was only full (#112).
+const FULL = 'GarlicSaves\' free queue is full right now and reopens by itself in a few minutes. '
+  + 'Try again then, or use a Priority Queue subscription or a jailbroken PS5 as local oracle.';
+const FULL_WORDS = /\b(?:full|cool[- ]?down|re-?opens?|at capacity|try again in)\b/i;
+
+// Function = Full Message
+function fullMessage(text) {
+  return FULL_WORDS.test(String(text || ''));
+}
+
 // GarlicSaves opened the free queue again on 15/12/2026 with a limit of 50
 // jobs a day per user. A job past that limit is refused until the next day,
 // so the transfer stops with a plain message.
@@ -35,7 +48,7 @@ function dailyLimitMessage(text) {
 
 // Function = Closed Message
 function closedMessage(text) {
-  return CLOSED_WORDS.test(String(text || ''));
+  return !fullMessage(text) && CLOSED_WORDS.test(String(text || ''));
 }
 
 // Function = Free Queue State
@@ -43,9 +56,15 @@ function closedMessage(text) {
 // 'full' (closed because it is full: it still has jobs in it) or 'unknown'.
 function freeQueueState(status) {
   if (!status || typeof status !== 'object' || status.error) return 'unknown';
-  if (status.freeQueueClosed === true) return status.freeQueued === 0 ? 'closed' : 'full';
+  // A queue in its cooldown reopens by itself: full, even with no job left.
+  if (status.freeQueueClosed === true) return status.freeQueued === 0 && !cooldown(status) ? 'closed' : 'full';
   if (status.freeQueueClosed === false || Number.isSafeInteger(status.freeQueued)) return 'open';
   return 'unknown';
+}
+
+// Function = Cooldown
+function cooldown(status) {
+  return status.freeQueueCooldown === true || (Number.isSafeInteger(status.freeQueueReopenIn) && status.freeQueueReopenIn > 0);
 }
 
 // Function = Closed From Stats
@@ -77,4 +96,4 @@ function createFreeQueueGate({ readStats, readPriority, timeoutMs = 4000 }) {
   return { check };
 }
 
-module.exports = { CLOSED, DAILY_LIMIT, dailyLimitMessage, freeQueueState, closedMessage, closedFromStats, priorityActive, createFreeQueueGate };
+module.exports = { CLOSED, FULL, fullMessage, DAILY_LIMIT, dailyLimitMessage, freeQueueState, closedMessage, closedFromStats, priorityActive, createFreeQueueGate };
