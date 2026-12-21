@@ -1,0 +1,39 @@
+#ny-snow-canvas {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 9999;
+}
+
+#ny-garland {
+  position: fixed;
+  top: 32px;
+  left: 0;
+  width: 100%;
+  height: 14px;
+  display: flex;
+  justify-content: space-around;
+  pointer-events: none;
+  z-index: 10000;
+  overflow: hidden;
+}
+
+.ny-bulb {
+  width: 8px;
+  height: 12px;
+  border-radius: 50%;
+  animation: ny-glow 1.5s infinite alternate;
+}
+
+.ny-bulb:nth-child(4n+1) { background: #ff4d4d; box-shadow: 0 2px 8px #ff4d4d; animation-delay: 0s; }
+.ny-bulb:nth-child(4n+2) { background: #ffd11a; box-shadow: 0 2px 8px #ffd11a; animation-delay: 0.4s; }
+.ny-bulb:nth-child(4n+3) { background: #33cc33; box-shadow: 0 2px 8px #33cc33; animation-delay: 0.8s; }
+.ny-bulb:nth-child(4n+4) { background: #3399ff; box-shadow: 0 2px 8px #3399ff; animation-delay: 1.2s; }
+
+@keyframes ny-glow {
+  from { opacity: 0.4; transform: scale(0.9); }
+  to { opacity: 1; transform: scale(1.1); }
+}
