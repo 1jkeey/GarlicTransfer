@@ -1,8 +1,27 @@
+<div align="center">
+
+<img src="electron/icon-256.png" width="128" height="128" alt="GarlicTransfer">
+
 # GarlicTransfer
+
+**向运行最新固件的 PS5 上传存档，或将存档下载到电脑，无需越狱。**
+
+[![Latest release](https://img.shields.io/github/v/release/earthonion/GarlicTransfer?style=for-the-badge&label=latest&color=8a5cf6)](https://github.com/earthonion/GarlicTransfer/releases/latest)
+[![Total downloads](https://img.shields.io/github/downloads/earthonion/GarlicTransfer/total?style=for-the-badge&label=downloads&color=2ea44f)](https://github.com/earthonion/GarlicTransfer/releases)
+[![Latest release downloads](https://img.shields.io/github/downloads/earthonion/GarlicTransfer/latest/total?style=for-the-badge&label=latest%20release&color=0a84ff)](https://github.com/earthonion/GarlicTransfer/releases/latest)
+
+[![Windows](https://img.shields.io/badge/Windows-0078D4?style=flat-square&logo=windows&logoColor=white)](https://github.com/earthonion/GarlicTransfer/releases/latest)
+[![macOS](https://img.shields.io/badge/macOS-000000?style=flat-square&logo=apple&logoColor=white)](https://github.com/earthonion/GarlicTransfer/releases/latest)
+[![Linux](https://img.shields.io/badge/Linux-FCC624?style=flat-square&logo=linux&logoColor=black)](https://github.com/earthonion/GarlicTransfer/releases/latest)
+[![Android](https://img.shields.io/badge/Android-3DDC84?style=flat-square&logo=android&logoColor=white)](https://github.com/earthonion/GarlicTransfer/releases/latest)
+[![iOS](https://img.shields.io/badge/iOS%20%2F%20iPadOS-007AFF?style=flat-square&logo=apple&logoColor=white)](#ios--ipados)
+[![License: GPL-3.0](https://img.shields.io/github/license/earthonion/GarlicTransfer?style=flat-square&color=blue)](LICENSE)
+
+<a href="https://github.com/earthonion/GarlicTransfer/releases/latest"><strong>下载</strong></a> · <a href="https://github.com/earthonion/GarlicTransfer/issues/new">报告问题</a> · <a href="https://garlicsaves.com">GarlicSaves</a> · <a href="https://ko-fi.com/earthonion">支持作者</a>
 
 [English](README.md) | [简体中文](README.zh-CN.md)
 
-向运行较新固件的 PS5 上传存档，或将存档下载到电脑，无需对目标主机越狱。
+</div>
 
 GarlicTransfer 是基于 Electron 的 PS5 存档传输工具，通过 Sony 的数据传输协议下载存档容器，并将所选存档上传回主机。密钥派生可使用已越狱 PS5 上的本地 PPR 服务，或通过 HTOS 使用志愿工作节点。
 
@@ -25,11 +44,13 @@ GarlicTransfer 是基于 Electron 的 PS5 存档传输工具，通过 Sony 的�
 
 ## iOS / iPadOS
 
-适用于 iPhone 和 iPad 的原生 PS5 存档管理应用，由 [jxz4y](https://github.com/jxz4y) 开发和维护。
+适用于 iPhone 和 iPad 的原生 PS5 存档管理应用。iOS 移植版最初由 jxz4y 开发；其 GitHub 账号和独立的 GarlicTransfer-iOS 仓库已无法访问，因此应用现在由本仓库的 [`ios/`](ios/) 构建，并随每个 GarlicTransfer 版本一同发布。
 
-[![GitHub Repository](https://img.shields.io/badge/GitHub-GarlicTransfer--iOS-181717?style=for-the-badge&logo=github)](https://github.com/jxz4y/GarlicTransfer-iOS)
-[![Latest Release](https://img.shields.io/github/v/release/jxz4y/GarlicTransfer-iOS?style=for-the-badge&label=Download&color=007AFF)](https://github.com/jxz4y/GarlicTransfer-iOS/releases/latest)
-[![Report an Issue](https://img.shields.io/badge/Report_an_Issue-GitHub-red?style=for-the-badge&logo=github)](https://github.com/jxz4y/GarlicTransfer-iOS/issues)
+[![下载 IPA](https://img.shields.io/github/v/release/earthonion/GarlicTransfer?style=for-the-badge&label=Download%20IPA&logo=apple&color=007AFF)](https://github.com/earthonion/GarlicTransfer/releases/latest)
+[![报告问题](https://img.shields.io/badge/Report_an_Issue-GitHub-red?style=for-the-badge&logo=github)](https://github.com/earthonion/GarlicTransfer/issues/new)
+
+> [!WARNING]
+> 旧的源地址 `https://github.com/jxz4y/GarlicTransfer-iOS/releases/latest/download/sideload-source.json` 已失效：请从 SideStore、AltStore 或 Feather 中移除它，改为从本仓库的 Releases 安装 IPA。
 
 ### 安装前准备
 
@@ -40,31 +61,11 @@ GarlicTransfer 是基于 Electron 的 PS5 存档传输工具，通过 Sony 的�
 
 ### 安装
 
-选择下方的侧载应用添加更新源，或展开手动安装说明。
-
-<p>
-  <a href="https://altdirect.app/?url=https%3A%2F%2Fgithub.com%2Fjxz4y%2FGarlicTransfer-iOS%2Freleases%2Flatest%2Fdownload%2Fsideload-source.json&amp;r=feather"><img src="https://img.shields.io/badge/Feather-Add%20Source-3478F6?style=flat" alt="Add source to Feather"></a>
-  <a href="https://altdirect.app/?url=https%3A%2F%2Fgithub.com%2Fjxz4y%2FGarlicTransfer-iOS%2Freleases%2Flatest%2Fdownload%2Fsideload-source.json&amp;r=sidestore"><img src="https://img.shields.io/badge/SideStore-Add%20Source-6854D9?style=flat" alt="Add source to SideStore"></a>
-  <a href="https://altdirect.app/?url=https%3A%2F%2Fgithub.com%2Fjxz4y%2FGarlicTransfer-iOS%2Freleases%2Flatest%2Fdownload%2Fsideload-source.json&amp;r=altstore"><img src="https://img.shields.io/badge/AltStore%20Classic-Add%20Source-198754?style=flat" alt="Add source to AltStore Classic"></a>
-  <a href="https://altdirect.app/?url=https%3A%2F%2Fgithub.com%2Fjxz4y%2FGarlicTransfer-iOS%2Freleases%2Flatest%2Fdownload%2Fsideload-source.json&amp;r=livecontainer"><img src="https://img.shields.io/badge/LiveContainer-Add%20Source-475569?style=flat" alt="Add source to LiveContainer"></a>
-</p>
-
-<details>
-<summary><strong>手动安装与源地址</strong></summary>
-
-1. 从 [Releases](https://github.com/jxz4y/GarlicTransfer-iOS/releases/latest) 下载 IPA。
+1. 从[最新版本](https://github.com/earthonion/GarlicTransfer/releases/latest)下载 `GarlicTransfer-iOS-<版本>.ipa`。
 2. 使用 [SideStore](https://sidestore.io/)、[AltStore Classic](https://faq.altstore.io/altstore-classic/your-altstore)、[Sideloadly](https://sideloadly.io/) 或其他兼容方式签名并安装。
 3. 打开 GarlicTransfer，允许访问本地网络。
 
-也可将以下源地址复制到兼容的签名应用：
-
-```text
-https://github.com/jxz4y/GarlicTransfer-iOS/releases/latest/download/sideload-source.json
-```
-
-源仅列出公开稳定版本。不同签名应用的兼容性可能有所不同。不支持 AltStore PAL。更新时请保留应用数据，以保存存档和设置。
-
-</details>
+更新时请保留应用数据，以保存存档和设置。不支持 AltStore PAL。
 
 ### 首次使用
 
@@ -77,7 +78,7 @@ https://github.com/jxz4y/GarlicTransfer-iOS/releases/latest/download/sideload-so
 > [!IMPORTANT]
 > 传输期间请保持应用开启，上传前务必备份存档。
 
-[完整 iOS 使用说明](https://github.com/jxz4y/GarlicTransfer-iOS#readme) · [上游 iOS 源码与构建说明](ios/README.md)
+[iOS 源码与构建说明](ios/README.md)
 
 ## 环境要求
 
