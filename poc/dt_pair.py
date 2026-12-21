@@ -16,6 +16,7 @@ import socket
 import struct
 import sys
 import tempfile
+import threading
 import time
 from pathlib import Path
 
@@ -32,6 +33,15 @@ POWER_BODY_SIZE = 88
 
 # A PS5 answers within seconds: a silent PS5 is reported after this long.
 PS5_READ_LIMIT = 60
+# Handshake completion, command header and request body.
+REQUEST_RECORDS = 3
+# The key oracle is asked again when it closes without the keys.
+ORACLE_ATTEMPTS = 5
+ORACLE_RETRY_PAUSE = 10
+
+
+class RequestLost(Exception):
+    """The PS5 left before its whole request arrived: listen again."""
 
 
 class DeadlineReader:
@@ -101,7 +111,7 @@ def keys_late_message(window):
             "(GarlicSaves or the key oracle did not answer in time)")
 
 
-def derive_receive_key(oracle_host, oracle_port, client_value, server_value, deadline, window=None):
+def derive_receive_key(oracle_host, oracle_port, client_value, server_value, deadline, window=None, opened=None):
     remaining = deadline - time.monotonic()
     late = keys_late_message(window if window else remaining)
     if remaining <= 0:
@@ -110,25 +120,147 @@ def derive_receive_key(oracle_host, oracle_port, client_value, server_value, dea
         oracle = socket.create_connection((oracle_host, oracle_port), timeout=min(5, remaining))
     except socket.timeout as exc:
         raise TimeoutError(f"the key oracle at {oracle_host}:{oracle_port} did not answer") from exc
+    if opened:
+        opened(oracle)
     with oracle:
         oracle.sendall(client_value + server_value)
         derived = read_oracle_keys(DeadlineReader(oracle, deadline, stalled=late))
     return derived[:16], derived[32:36]
 
 
+def complete_records(data):
+    """Number of whole encrypted records at the start of `data` (the record
+    headers are not encrypted: version, sequence, size)."""
+    offset = count = 0
+    while len(data) - offset >= 24:
+        size = struct.unpack_from("<Q", data, offset + 16)[0]
+        if size > 0x400000 or len(data) - offset < 24 + size + 16:
+            break
+        offset += 24 + size + 16
+        count += 1
+    return count
+
+
+class KeyRequest:
+    """Asks the key oracle in the background, and again when it closes without
+    the keys: they depend only on the two handshake values, so another answer
+    is as good."""
+
+    def __init__(self, oracle_host, oracle_port, client_value, server_value, deadline, window):
+        self.arguments = (oracle_host, oracle_port, client_value, server_value, deadline, window)
+        self.deadline = deadline
+        self.keys = None
+        self.error = None
+        self.done = threading.Event()
+        self.cancelled = threading.Event()
+        self.socket = None
+        threading.Thread(target=self._run, name="pairing-keys", daemon=True).start()
+
+    def cancel(self):
+        """Closing the connection also stops the GarlicSaves job (relay)."""
+        self.cancelled.set()
+        if self.socket:
+            self.socket.close()
+
+    def _opened(self, oracle):
+        self.socket = oracle
+
+    def _run(self):
+        try:
+            for attempt in range(1, ORACLE_ATTEMPTS + 1):
+                try:
+                    self.keys = derive_receive_key(*self.arguments, opened=self._opened)
+                    return
+                except (EOFError, ConnectionError) as exc:
+                    left = self.deadline - time.monotonic()
+                    if attempt == ORACLE_ATTEMPTS or left <= ORACLE_RETRY_PAUSE or self.cancelled.is_set():
+                        raise
+                    emit("status", message=f"The key oracle sent no keys ({exc}); asking again in {ORACLE_RETRY_PAUSE} s.")
+                    if self.cancelled.wait(ORACLE_RETRY_PAUSE):
+                        raise
+        except Exception as exc:  # noqa: BLE001 - raised again by receive_prefix
+            self.error = exc
+        finally:
+            self.done.set()
+
+
+def wait_for_keys(client, request, window):
+    """Keeps what the PS5 sends while the keys are being made.
+
+    The PS5 sends its whole request right after the handshake, then gives up
+    after about a minute without an answer. The request is all that pairing
+    needs, so a PS5 that hangs up no longer ends the pairing: the keys can
+    take the whole window (5 to 30 minutes). Returns the bytes received and
+    whether the PS5 is still connected.
+    """
+    received = bytearray()
+    connected = True
+    silent_since = time.monotonic()
+    while not request.done.is_set():
+        if not connected:
+            request.done.wait(0.5)
+            continue
+        readable, _, _ = select.select([client], [], [], 0.25)
+        chunk = b""
+        if readable:
+            try:
+                chunk = client.recv(65536)
+                connected = bool(chunk)
+            except OSError:
+                connected = False
+            if chunk:
+                received.extend(chunk)
+                silent_since = time.monotonic()
+        whole = complete_records(received) >= REQUEST_RECORDS
+        if not whole and (not connected or time.monotonic() - silent_since > PS5_READ_LIMIT):
+            request.cancel()
+            raise RequestLost("the PS5 left before it sent its whole pairing request")
+        if not connected:
+            minutes = max(1, round(window / 60)) if window else 1
+            emit("status", message="The PS5 stopped waiting, which is normal after a minute: its request is saved. "
+                                   f"Waiting for the pairing keys, up to {minutes} min.")
+    return received, connected
+
+
+class SavedRequest:
+    """Reads the bytes kept by wait_for_keys, then the PS5 if it is still there."""
+
+    def __init__(self, received, live):
+        self.received = received
+        self.live = live
+
+    def recv(self, size):
+        if self.received:
+            chunk = bytes(self.received[:size])
+            del self.received[:size]
+            return chunk
+        return self.live.recv(size) if self.live else b""
+
+
 def receive_prefix(client, oracle_host, oracle_port, deadline, window=None):
     """Read and validate one encrypted 0x91; send no encrypted response."""
-    reader = DeadlineReader(
+    live = DeadlineReader(
         client, deadline, limit=PS5_READ_LIMIT,
         stalled="the PS5 stopped sending its pairing request",
     )
     server_value = os.urandom(16)
     client.sendall(server_value + bytes(48))
-    client_value = recv_exact(reader, 64)[:16]
+    try:
+        client_value = recv_exact(live, 64)[:16]
+    except EOFError as exc:
+        raise RequestLost(str(exc)) from None
     emit("status", message="PS5 connected; asking the key oracle for the pairing keys.")
-    recv_key, recv_nonce = derive_receive_key(
-        oracle_host, oracle_port, client_value, server_value, deadline, window
-    )
+    # The chosen time starts again here: the keys get all of it, whenever the
+    # PS5 connected during the listening window.
+    if window:
+        deadline = time.monotonic() + window
+        live.deadline = deadline
+    request = KeyRequest(oracle_host, oracle_port, client_value, server_value, deadline, window)
+    received, connected = wait_for_keys(client, request, window)
+    if request.error:
+        raise request.error
+    recv_key, recv_nonce = request.keys
+    reader = SavedRequest(received, live if connected else None)
     if recv_record(reader, recv_key, recv_nonce, 0):
         raise ValueError("unexpected handshake completion")
     header = recv_record(reader, recv_key, recv_nonce, 1)
@@ -248,7 +380,13 @@ def pair(options, discovery_port=1006, command_port=1004, bind_ip=None):
                         if address[0] != ps5_ip:
                             continue
                         emit("status", message="PS5 connected; reading its Data Transfer request.")
-                        prefix, observed_host_id = receive_prefix(client, oracle_host, oracle_port, deadline, duration)
+                        try:
+                            prefix, observed_host_id = receive_prefix(client, oracle_host, oracle_port, deadline, duration)
+                        except (RequestLost, ConnectionResetError, BrokenPipeError) as exc:
+                            # The listener stays open until the end of the chosen time.
+                            emit("status", message=f"The PS5 disconnected too early ({exc}). "
+                                                   "Still listening: select GarlicTransfer Pairing on the PS5 again.")
+                            continue
                     if observed_host_id != bytes.fromhex(host_id):
                         raise ValueError("Data Transfer request did not match the selected console")
                     save_prefix(prefix, destination)

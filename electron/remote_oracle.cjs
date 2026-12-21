@@ -142,7 +142,7 @@ async function derivationResult(serverUrl, workerKey, jobId, jobToken, onLog, pr
 // waitMs: how long a job may wait in the GarlicSaves queue (the pairing
 // window for a pairing, 10 minutes otherwise).
 // timing: request timeouts and pauses, shorter in tests.
-async function startRemoteOracle({ serverUrl, workerKey, proxyUrl, onLog, waitMs = 600000, timing = {} }) {
+async function startRemoteOracle({ serverUrl, workerKey, proxyUrl, onLog, onFailure = () => {}, waitMs = 600000, timing = {} }) {
   const sockets = new Set();
   const server = net.createServer({ allowHalfOpen: true }, (socket) => {
     sockets.add(socket);
@@ -171,6 +171,7 @@ async function startRemoteOracle({ serverUrl, workerKey, proxyUrl, onLog, waitMs
           onLog(`[oracle] ${error.message}`);
           // GarlicSaves' own words, so a wrong reading of them shows in the log.
           if (error.detail && error.detail !== error.message) onLog(`[oracle] GarlicSaves said: ${String(error.detail).slice(0, 300)}`);
+          onFailure(error);
         }
         socket.destroy();
       });

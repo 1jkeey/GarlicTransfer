@@ -217,6 +217,9 @@ function pairWaitSeconds(options) {
   return (Number.isFinite(minutes) && minutes >= 1 && minutes <= 30 ? Math.round(minutes) : 5) * 60;
 }
 
+// Refusals that asking again cannot change today: pairing stops on them.
+const FINAL_ORACLE_CODES = new Set(['FREE_QUEUE_CLOSED', 'FREE_DAILY_LIMIT']);
+
 async function ensureOracle(options, session) {
   if (options.useRemoteOracle) {
     if (!options.workerKey) {
@@ -235,6 +238,10 @@ async function ensureOracle(options, session) {
       proxyUrl: options.proxyUrl,
       ...(options.oracleWaitMs ? { waitMs: options.oracleWaitMs } : {}),
       onLog: (message) => { if (!session || active === session) send('log', { message }); },
+      // Pairing asks the oracle again after a passing error.
+      onFailure: (error) => {
+        if (session?.kind === 'pair' && active === session && FINAL_ORACLE_CODES.has(error.code)) finish(error, session);
+      },
     });
     if (session && active !== session) { stopRemoteOracle(relay); return; }
     oracleRelay = relay;

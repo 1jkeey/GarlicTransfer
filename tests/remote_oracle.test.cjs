@@ -257,3 +257,16 @@ test('a full free queue is logged as full with GarlicSaves\' own words, not as c
   assert.ok(logs.some(line => line.startsWith('[oracle] GarlicSaves said: The free queue is full.')), logs.join('\n'));
   assert.ok(!logs.some(line => /until further notice/.test(line)), logs.join('\n'));
 });
+
+test('a refusal is reported once, so pairing can stop on the ones that last', async t => {
+  const failures = [];
+  const { relay } = await relayAgainst(t, (request, response) => {
+    request.resume();
+    request.on('end', () => {
+      response.statusCode = 429;
+      response.end(JSON.stringify({ error: 'Daily limit reached: 50 jobs per day.' }));
+    });
+  }, { onFailure: error => failures.push(error.code) });
+  await askKeys(relay).done;
+  assert.deepEqual(failures, ['FREE_DAILY_LIMIT']);
+});
