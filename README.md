@@ -48,13 +48,13 @@ Console-to-PC downloading has been exercised on 13.60. On one tested 14.22 conso
 
 ## iOS / iPadOS
 
-Native PS5 save management for iPhone and iPad. The iOS port was started by jxz4y; their GitHub account and the standalone GarlicTransfer-iOS repository are no longer available, so the app is now built from [`ios/`](ios/) in this repository and published with every GarlicTransfer release.
+Native PS5 save management for iPhone and iPad. The iOS port was started by [@jxzvyy](https://github.com/jxzvyy) (formerly jxz4y), who is back on GitHub and continues the standalone app in [jxzvyy/GarlicTransfer-iOS](https://github.com/jxzvyy/GarlicTransfer-iOS). The version below is built from [`ios/`](ios/) in this repository and published with every GarlicTransfer release.
 
 [![Download the IPA](https://img.shields.io/github/v/release/earthonion/GarlicTransfer?style=for-the-badge&label=Download%20IPA&logo=apple&color=007AFF)](https://github.com/earthonion/GarlicTransfer/releases/latest)
 [![Report an Issue](https://img.shields.io/badge/Report_an_Issue-GitHub-red?style=for-the-badge&logo=github)](https://github.com/earthonion/GarlicTransfer/issues/new)
 
 > [!WARNING]
-> The old source `https://github.com/jxz4y/GarlicTransfer-iOS/releases/latest/download/sideload-source.json` no longer answers: remove it from SideStore, AltStore or Feather and install the IPA from this repository's releases instead.
+> The old source `https://github.com/jxz4y/GarlicTransfer-iOS/releases/latest/download/sideload-source.json` no longer answers: remove it from SideStore, AltStore or Feather. Then install the IPA from this repository's releases, or follow the new repository, [jxzvyy/GarlicTransfer-iOS](https://github.com/jxzvyy/GarlicTransfer-iOS).
 
 ### Before you install
 

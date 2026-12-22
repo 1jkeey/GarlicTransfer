@@ -44,13 +44,13 @@ GarlicTransfer 是基于 Electron 的 PS5 存档传输工具，通过 Sony 的�
 
 ## iOS / iPadOS
 
-适用于 iPhone 和 iPad 的原生 PS5 存档管理应用。iOS 移植版最初由 jxz4y 开发；其 GitHub 账号和独立的 GarlicTransfer-iOS 仓库已无法访问，因此应用现在由本仓库的 [`ios/`](ios/) 构建，并随每个 GarlicTransfer 版本一同发布。
+适用于 iPhone 和 iPad 的原生 PS5 存档管理应用。iOS 移植版最初由 [@jxzvyy](https://github.com/jxzvyy)（原 jxz4y）开发，作者现已回到 GitHub，并在 [jxzvyy/GarlicTransfer-iOS](https://github.com/jxzvyy/GarlicTransfer-iOS) 继续开发独立应用。下文介绍的版本由本仓库的 [`ios/`](ios/) 构建，并随每个 GarlicTransfer 版本一同发布。
 
 [![下载 IPA](https://img.shields.io/github/v/release/earthonion/GarlicTransfer?style=for-the-badge&label=Download%20IPA&logo=apple&color=007AFF)](https://github.com/earthonion/GarlicTransfer/releases/latest)
 [![报告问题](https://img.shields.io/badge/Report_an_Issue-GitHub-red?style=for-the-badge&logo=github)](https://github.com/earthonion/GarlicTransfer/issues/new)
 
 > [!WARNING]
-> 旧的源地址 `https://github.com/jxz4y/GarlicTransfer-iOS/releases/latest/download/sideload-source.json` 已失效：请从 SideStore、AltStore 或 Feather 中移除它，改为从本仓库的 Releases 安装 IPA。
+> 旧的源地址 `https://github.com/jxz4y/GarlicTransfer-iOS/releases/latest/download/sideload-source.json` 已失效：请从 SideStore、AltStore 或 Feather 中移除它，然后从本仓库的 Releases 安装 IPA，或关注新仓库 [jxzvyy/GarlicTransfer-iOS](https://github.com/jxzvyy/GarlicTransfer-iOS)。
 
 ### 安装前准备
 
