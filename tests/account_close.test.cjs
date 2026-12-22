@@ -4,6 +4,14 @@ const { EventEmitter } = require('node:events');
 const { registerAccountClose } = require('../electron/account_close.cjs');
 const tick = () => new Promise(resolve => setImmediate(resolve));
 
+// Function Close Clock
+// Deadlines run on a mocked clock: on a slow machine, a real one of 10 ms can
+// pass between two lines of a test.
+function clock(t) {
+  t.mock.timers.enable({ apis: ['setTimeout', 'Date'] });
+  return async ms => { t.mock.timers.tick(ms); await tick(); };
+}
+
 function gate() {
   let resolve;
   const promise = new Promise(done => { resolve = done; });
@@ -130,9 +138,10 @@ test('discarding unsaved names intentionally closes after a failed flush', async
 });
 
 test('a timed-out flush keeps the app open and ignores the late acknowledgement', async t => {
+  const advance = clock(t);
   const f = fixture(t, { timeoutMs: 10 });
   f.ready(); f.close();
-  await new Promise(resolve => setTimeout(resolve, 25));
+  await advance(25);
   assert.equal(f.dialogs.length, 1);
   assert.match(f.dialogs[0].settings.detail, /Timed out/);
   assert.equal(f.isDestroyed(), false);
@@ -181,6 +190,7 @@ test('Quit during an already-pending window Close retains explicit quit intent',
 });
 
 test('closing disposes every listener and pending timers without accepting later replies', async t => {
+  const advance = clock(t);
   const f = fixture(t, { timeoutMs: 10 });
   f.ready(); f.close(); f.destroyWindow();
   assert.equal(f.ipcMain.listenerCount('accounts:ready'), 0);
@@ -191,7 +201,7 @@ test('closing disposes every listener and pending timers without accepting later
   assert.equal(f.contents.listenerCount('did-navigate'), 0);
   assert.equal(f.window.listenerCount('close'), 0);
   f.reply();
-  await new Promise(resolve => setTimeout(resolve, 25));
+  await advance(25);
   assert.equal(f.dialogs.length, 0);
 });
 
@@ -318,10 +328,11 @@ test('modern full-navigation details also invalidate readiness while initial sta
 });
 
 test('waiting for reload readiness retains the close deadline and offers a safe timeout', async t => {
+  const advance = clock(t);
   const f = fixture(t, { timeoutMs: 10 });
   f.ready(); f.close();
   f.contents.emit('did-start-navigation', {}, 'file:///index.html', false, true);
-  await new Promise(resolve => setTimeout(resolve, 25));
+  await advance(25);
   assert.equal(f.dialogs.length, 1);
   assert.match(f.dialogs[0].settings.detail, /Timed out/);
   assert.equal(f.isDestroyed(), false);
@@ -329,6 +340,7 @@ test('waiting for reload readiness retains the close deadline and offers a safe 
 });
 
 test('navigation while a decision is open cannot restart an expired close deadline', async t => {
+  const advance = clock(t);
   const f = fixture(t, { timeoutMs: 10 });
   let firstDecision;
   f.dialog.showMessageBox = async (_owner, settings) => {
@@ -337,7 +349,7 @@ test('navigation while a decision is open cannot restart an expired close deadli
     return { response: 0 };
   };
   f.ready(); f.close(); f.reply({ ok: false, error: 'Could not save.' }); await tick();
-  await new Promise(resolve => setTimeout(resolve, 20));
+  await advance(20);
   f.contents.emit('did-start-navigation', {}, 'file:///index.html', false, true);
   f.commit(); f.ready(); await tick();
   assert.equal(f.sent.filter(item => item[0] === 'accounts:flush').length, 1);
