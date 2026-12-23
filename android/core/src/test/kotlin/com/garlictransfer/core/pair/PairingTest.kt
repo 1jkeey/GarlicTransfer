@@ -140,6 +140,30 @@ class PairingTest {
     }
 
     @Test
+    fun `a PS5 that hangs up is paired when the keys arrive`() {
+        val opts = options(duration = 2)
+        val events = Events()
+        val slow = KeyDeriver { client, server ->
+            Thread.sleep(1500)
+            LocalPskDeriver().derive(client, server)
+        }
+        val run = runPair(opts, slow, events)
+        assertTrue(events.waitFor(5000) { it is TransferEvent.Status && it.message.contains("Pairing listener ready") })
+        val prefix = ByteArray(32) { it.toByte() }
+        // A first try that leaves before its request does not end the pairing.
+        FakeConsole("127.0.0.1", opts.commandPort).use { it.handshake() }
+        assertTrue(events.waitFor(5000) { it is TransferEvent.Status && it.message.contains("Still listening") })
+        Thread.sleep(800)
+        FakeConsole("127.0.0.1", opts.commandPort).use { client ->
+            client.handshake()
+            client.request(0x91, prefix + ByteArray(56) { (32 + it).toByte() })
+        }
+        awaitFinished(run)
+        assertNull(run.error.get())
+        assertArrayEquals(prefix, run.result.get()!!.readBytes())
+    }
+
+    @Test
     fun `host id mismatch saves nothing and fails`() {
         val opts = options()
         val events = Events()
@@ -173,6 +197,7 @@ class PairingTest {
 
         FakeConsole("127.0.0.1", opts.commandPort).use { client ->
             client.handshake(completion = byteArrayOf(1))
+            client.request(0x91, ByteArray(88))
             assertEquals(-1, client.socket.getInputStream().read())
         }
         awaitFinished(run)

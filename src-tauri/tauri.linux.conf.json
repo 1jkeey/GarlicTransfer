@@ -1,0 +1,21 @@
+{
+  "bundle": {
+    "targets": [
+      "deb",
+      "appimage"
+    ],
+    "linux": {
+      "deb": {
+        "depends": [
+          "python3 (>= 3.10)",
+          "python3-cryptography",
+          "python3-psutil",
+          "polkitd | policykit-1"
+        ],
+        "files": {
+          "/usr/share/polkit-1/actions/com.earthonion.garlictransfer.policy": "../build/linux/com.earthonion.garlictransfer.policy"
+        }
+      }
+    }
+  }
+}

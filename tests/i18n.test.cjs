@@ -1,14 +1,12 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
-const os = require('node:os');
 const path = require('node:path');
-const vm = require('node:vm');
-const { createRequire } = require('node:module');
 const { pathToFileURL } = require('node:url');
 const { JSDOM, VirtualConsole } = require('jsdom');
-const i18n = require('../electron/i18n.js');
-require('../electron/locales/zh-CN.js');
+const i18n = require('../dist/ui/i18n.js');
+require('../dist/ui/locales/zh-CN.js');
+require('../dist/ui/locales/pt-BR.js');
 
 test('automatic language follows preferred system languages and defaults to English', () => {
   assert.equal(i18n.resolve('auto', ['zh-CN', 'en-US']), 'zh-CN');
@@ -33,7 +31,7 @@ test('translation preserves interpolation values and falls back per message', ()
 
 test('Chinese game right-click menu localizes dynamic actions and tooltips', () => {
   const dom = new JSDOM('<div id="tree"></div>', { url: 'https://garlic.test/' });
-  const { createTree } = require('../electron/cmp_skin.js');
+  const { createTree } = require('../dist/ui/cmp_skin.js');
   const tree = createTree(dom.window.document.getElementById('tree'));
   i18n.setLanguage('zh-CN');
   try {
@@ -67,33 +65,8 @@ test('Chinese game right-click menu localizes dynamic actions and tooltips', () 
   }
 });
 
-test('config.ini preserves valid selections and uses Automatic for missing or invalid values', t => {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'garlic-i18n-'));
-  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
-  const file = path.join(__dirname, '../electron/config.cjs');
-  const requireConfig = createRequire(file);
-  const module = { exports: {} };
-  vm.runInNewContext(fs.readFileSync(file, 'utf8'), {
-    module,
-    require(name) {
-      if (name === 'electron') return { app: { isPackaged: true, getPath: () => root } };
-      if (name === './paths.cjs') return { defaultDownloads: root };
-      return requireConfig(name);
-    },
-  });
-  const { loadSettings, saveSettings } = module.exports;
-  assert.equal(loadSettings().uiLanguage, 'auto');
-  for (const locale of ['zh-CN', 'en', 'auto']) {
-    saveSettings({ ...loadSettings(), uiLanguage: locale });
-    assert.equal(loadSettings().uiLanguage, locale);
-  }
-  saveSettings({ ...loadSettings(), uiLanguage: 'invalid\noutput=unexpected' });
-  assert.equal(loadSettings().uiLanguage, 'auto');
-  assert.equal(loadSettings().output, root);
-});
-
 test('Chinese renderer localizes settings, markup, and dynamic status and saves the selected preference', async t => {
-  const html = path.join(__dirname, '../electron/index.html');
+  const html = path.join(__dirname, '../dist/ui/index.html');
   const url = pathToFileURL(html);
   url.searchParams.set('language', 'zh-CN');
   url.searchParams.set('page', 'settings');
@@ -139,7 +112,7 @@ test('Chinese renderer localizes settings, markup, and dynamic status and saves 
   assert.equal(byId('pairBtn'), null);
   assert.equal(byId('pairingCard').querySelector('h3'), null);
   const select = byId('uiLanguage');
-  assert.deepEqual(Array.from(select.options, option => option.value), ['auto', 'en', 'zh-CN']);
+  assert.deepEqual(Array.from(select.options, option => option.value), ['auto', 'en', 'zh-CN', 'pt-BR']);
   assert.equal(select.value, 'auto');
   assert.equal(select.options[0].textContent, '自动（跟随系统）');
   assert.equal(byId('rememberPairing').checked, false);
@@ -278,13 +251,13 @@ test('Chinese renderer localizes settings, markup, and dynamic status and saves 
 });
 
 test('Chinese save inspector translates progress and preserves file data and answers', async t => {
-  const dom = new JSDOM(fs.readFileSync(path.join(__dirname, '../electron/index.html'), 'utf8'), {
+  const dom = new JSDOM(fs.readFileSync(path.join(__dirname, '../dist/ui/index.html'), 'utf8'), {
     runScripts: 'outside-only',
   });
   t.after(() => dom.window.close());
   const { window } = dom;
   for (const file of ['i18n.js', 'locales/zh-CN.js', 'save_inspector.js']) {
-    window.eval(fs.readFileSync(path.join(__dirname, '../electron', file), 'utf8'));
+    window.eval(fs.readFileSync(path.join(__dirname, '../dist/ui', file), 'utf8'));
   }
   window.GarlicI18n.setLanguage('zh-CN');
   window.saveEditor = {
@@ -306,4 +279,20 @@ test('Chinese save inspector translates progress and preserves file data and ans
   byId('wildsInventorySearch').value = 'missing';
   byId('wildsInventorySearch').dispatchEvent(new window.Event('input'));
   assert.equal(byId('wildsInventoryStatus').textContent, '显示 0 组物品，共 1 组');
+});
+
+test('every locale translates the same texts, with values that exist', () => {
+  const read = tag => {
+    let messages;
+    const source = fs.readFileSync(path.join(__dirname, `../dist/ui/locales/${tag}.js`), 'utf8');
+    new Function('module', 'globalThis', source)(undefined, { GarlicI18n: { register: (_tag, _name, texts) => { messages = texts; } } });
+    return messages;
+  };
+  const values = text => text.match(/\{\d+\}/g) || [];
+  const chinese = read('zh-CN'), portuguese = read('pt-BR');
+  assert.deepEqual(Object.keys(portuguese).filter(text => !(text in chinese)), []);
+  assert.deepEqual(Object.keys(chinese).filter(text => !(text in portuguese)), []);
+  for (const messages of [chinese, portuguese]) {
+    for (const [text, translated] of Object.entries(messages)) assert.deepEqual(values(translated).filter(value => !values(text).includes(value)), [], text);
+  }
 });

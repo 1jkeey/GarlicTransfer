@@ -1,14 +1,33 @@
+<div align="center">
+
+<img src="build/icons/256x256.png" width="128" height="128" alt="GarlicTransfer">
+
 # GarlicTransfer
 
+**Upload and download PS5 saves to a latest-firmware console. Without a jailbreak.**
+
+[![Latest release](https://img.shields.io/github/v/release/earthonion/GarlicTransfer?style=for-the-badge&label=latest&color=8a5cf6)](https://github.com/earthonion/GarlicTransfer/releases/latest)
+[![Total downloads](https://img.shields.io/github/downloads/earthonion/GarlicTransfer/total?style=for-the-badge&label=downloads&color=2ea44f)](https://github.com/earthonion/GarlicTransfer/releases)
+[![Latest release downloads](https://img.shields.io/github/downloads/earthonion/GarlicTransfer/latest/total?style=for-the-badge&label=latest%20release&color=0a84ff)](https://github.com/earthonion/GarlicTransfer/releases/latest)
+
+[![Windows](https://img.shields.io/badge/Windows-0078D4?style=flat-square&logo=windows&logoColor=white)](https://github.com/earthonion/GarlicTransfer/releases/latest)
+[![macOS](https://img.shields.io/badge/macOS-000000?style=flat-square&logo=apple&logoColor=white)](https://github.com/earthonion/GarlicTransfer/releases/latest)
+[![Linux](https://img.shields.io/badge/Linux-FCC624?style=flat-square&logo=linux&logoColor=black)](https://github.com/earthonion/GarlicTransfer/releases/latest)
+[![Android](https://img.shields.io/badge/Android-3DDC84?style=flat-square&logo=android&logoColor=white)](https://github.com/earthonion/GarlicTransfer/releases/latest)
+[![iOS](https://img.shields.io/badge/iOS%20%2F%20iPadOS-007AFF?style=flat-square&logo=apple&logoColor=white)](#ios--ipados)
+[![License: GPL-3.0](https://img.shields.io/github/license/earthonion/GarlicTransfer?style=flat-square&color=blue)](LICENSE)
+
+<a href="https://github.com/earthonion/GarlicTransfer/releases/latest"><strong>Download</strong></a> · <a href="https://github.com/earthonion/GarlicTransfer/issues/new">Report a bug</a> · <a href="https://garlicsaves.com">GarlicSaves</a> · <a href="https://ko-fi.com/earthonion">Support</a>
+
 [English](README.md) | [简体中文](README.zh-CN.md)
+
+</div>
 
 > [!NOTE]
 > **THIS ONLY WORKS ON LATEST FIRMWARE**
 > Do not use Sony blocking DNS for this tool
 
-Upload and Download PS5 saves to a latest firmware console. Without a jailbreak.
-
-GarlicTransfer is an Electron application for downloading PS5 save containers to a PC and uploading selected saves back to a console through Sony's Data Transfer protocol. It supports local PPR oracles on a jailbroken PS5 and volunteer workers through HTOS.
+GarlicTransfer is a desktop application (Tauri v2: Rust and TypeScript) for downloading PS5 save containers to a PC and uploading selected saves back to a console through Sony's Data Transfer protocol. It supports local PPR oracles on a jailbroken PS5 and volunteer workers through HTOS.
 
 This is research software. Back up your saves before using Upload. Upload can overwrite or remove console save data, and the workflow intentionally asks you to delete the original saves first.
 
@@ -29,11 +48,13 @@ Console-to-PC downloading has been exercised on 13.60. On one tested 14.22 conso
 
 ## iOS / iPadOS
 
-Native PS5 save management for iPhone and iPad, developed and maintained by [jxz4y](https://github.com/jxz4y).
+Native PS5 save management for iPhone and iPad. The iOS port was started by [@jxzvyy](https://github.com/jxzvyy) (formerly jxz4y), who is back on GitHub and continues the standalone app in [jxzvyy/GarlicTransfer-iOS](https://github.com/jxzvyy/GarlicTransfer-iOS). The version below is built from [`ios/`](ios/) in this repository and published with every GarlicTransfer release.
 
-[![GitHub Repository](https://img.shields.io/badge/GitHub-GarlicTransfer--iOS-181717?style=for-the-badge&logo=github)](https://github.com/jxz4y/GarlicTransfer-iOS)
-[![Latest Release](https://img.shields.io/github/v/release/jxz4y/GarlicTransfer-iOS?style=for-the-badge&label=Download&color=007AFF)](https://github.com/jxz4y/GarlicTransfer-iOS/releases/latest)
-[![Report an Issue](https://img.shields.io/badge/Report_an_Issue-GitHub-red?style=for-the-badge&logo=github)](https://github.com/jxz4y/GarlicTransfer-iOS/issues)
+[![Download the IPA](https://img.shields.io/github/v/release/earthonion/GarlicTransfer?style=for-the-badge&label=Download%20IPA&logo=apple&color=007AFF)](https://github.com/earthonion/GarlicTransfer/releases/latest)
+[![Report an Issue](https://img.shields.io/badge/Report_an_Issue-GitHub-red?style=for-the-badge&logo=github)](https://github.com/earthonion/GarlicTransfer/issues/new)
+
+> [!WARNING]
+> The old source `https://github.com/jxz4y/GarlicTransfer-iOS/releases/latest/download/sideload-source.json` no longer answers: remove it from SideStore, AltStore or Feather. Then install the IPA from this repository's releases, or follow the new repository, [jxzvyy/GarlicTransfer-iOS](https://github.com/jxzvyy/GarlicTransfer-iOS).
 
 ### Before you install
 
@@ -44,31 +65,11 @@ Native PS5 save management for iPhone and iPad, developed and maintained by [jxz
 
 ### Installation
 
-Choose your sideloading app below to add the update source, or install the IPA manually.
-
-<p>
-  <a href="https://altdirect.app/?url=https%3A%2F%2Fgithub.com%2Fjxz4y%2FGarlicTransfer-iOS%2Freleases%2Flatest%2Fdownload%2Fsideload-source.json&amp;r=feather"><img src="https://img.shields.io/badge/Feather-Add%20Source-3478F6?style=flat" alt="Add source to Feather"></a>
-  <a href="https://altdirect.app/?url=https%3A%2F%2Fgithub.com%2Fjxz4y%2FGarlicTransfer-iOS%2Freleases%2Flatest%2Fdownload%2Fsideload-source.json&amp;r=sidestore"><img src="https://img.shields.io/badge/SideStore-Add%20Source-6854D9?style=flat" alt="Add source to SideStore"></a>
-  <a href="https://altdirect.app/?url=https%3A%2F%2Fgithub.com%2Fjxz4y%2FGarlicTransfer-iOS%2Freleases%2Flatest%2Fdownload%2Fsideload-source.json&amp;r=altstore"><img src="https://img.shields.io/badge/AltStore%20Classic-Add%20Source-198754?style=flat" alt="Add source to AltStore Classic"></a>
-  <a href="https://altdirect.app/?url=https%3A%2F%2Fgithub.com%2Fjxz4y%2FGarlicTransfer-iOS%2Freleases%2Flatest%2Fdownload%2Fsideload-source.json&amp;r=livecontainer"><img src="https://img.shields.io/badge/LiveContainer-Add%20Source-475569?style=flat" alt="Add source to LiveContainer"></a>
-</p>
-
-<details>
-<summary><strong>Manual installation and source URL</strong></summary>
-
-1. Download the IPA from [Releases](https://github.com/jxz4y/GarlicTransfer-iOS/releases/latest).
+1. Download `GarlicTransfer-iOS-<version>.ipa` from the [latest release](https://github.com/earthonion/GarlicTransfer/releases/latest).
 2. Sign and install it using [SideStore](https://sidestore.io/), [AltStore Classic](https://faq.altstore.io/altstore-classic/your-altstore), [Sideloadly](https://sideloadly.io/) or another compatible signing method.
 3. Open GarlicTransfer and allow Local Network access.
 
-Alternatively, copy this source URL into a compatible signing app:
-
-```text
-https://github.com/jxz4y/GarlicTransfer-iOS/releases/latest/download/sideload-source.json
-```
-
-The source lists stable public releases. Signing app compatibility may vary. AltStore PAL is not supported. Preserve existing app data when updating to keep saves and settings.
-
-</details>
+Preserve existing app data when updating to keep saves and settings. AltStore PAL is not supported.
 
 ### First-time setup
 
@@ -81,16 +82,21 @@ The source lists stable public releases. Signing app compatibility may vary. Alt
 > [!IMPORTANT]
 > Keep the app open during transfers and back up saves before uploading.
 
-[Full iOS instructions](https://github.com/jxz4y/GarlicTransfer-iOS#readme) · [Upstream iOS source and build instructions](ios/README.md)
+[iOS source and build instructions](ios/README.md)
 
 ## Requirements
 
-- Node.js 18 or newer and npm.
+The downloads carry what they need. On Windows the app uses WebView2, which Windows 11 has and which the setup installs on Windows 10. On Linux the package asks for WebKitGTK 4.1 (Ubuntu 22.04, Debian 12 or newer).
+
+To run the app from its source:
+
+- Node.js 22 or newer and npm.
+- [Rust](https://rustup.rs), and the [system packages of Tauri](https://v2.tauri.app/start/prerequisites/).
 - Python 3.10 or newer.
 - The Python packages in `requirements.txt`.
 - A PS5 and PC on the same local network.
 - An HTOS worker/API key for the volunteer oracle, or a jailbroken PS5 for a local oracle.
-- On Linux, `pkexec`/PolicyKit for the Upload backend to bind TCP ports 1004/1005 and UDP port 1006. Only the backend requests elevation; Electron runs as the normal user. On Debian/Ubuntu, the package is `policykit-1`.
+- On Linux, `pkexec`/PolicyKit for the Upload backend to bind TCP ports 1004/1005 and UDP port 1006. Only the backend requests elevation; the window runs as the normal user. On Debian/Ubuntu, the package is `policykit-1`.
 
 ## Install
 
@@ -116,18 +122,18 @@ On Linux, if `pkexec` is missing:
 sudo apt install policykit-1
 ```
 
-Do not run the whole Electron application as root. Upload will display a PolicyKit authentication prompt when privileged ports are required.
+Do not run the whole application as root. Upload will display a PolicyKit authentication prompt when privileged ports are required.
 
 ## Configuration
 
 Open **Settings** in the app and choose **Save settings** to create `config.ini`. This file may contain your worker key and is deliberately excluded from git. `config.example.ini` documents the available settings.
 
-**Settings → Language** offers Automatic (system language), English, and
-简体中文 (Simplified Chinese). Saving a different interface language reloads
+**Settings → Language** offers Automatic (system language), English,
+简体中文 (Simplified Chinese), and Português (Brasil). Saving a different interface language reloads
 the Settings view. If a transfer or editing session is open, finish it and
 save settings again to apply the language. Automatic uses the operating
 system's preferred languages and falls back to English. See
-[the locale directory](electron/locales/README.md) to add a translation.
+[the locale directory](src/locales/README.md) to add a translation.
 
 Oracle choices:
 
@@ -186,7 +192,7 @@ expanded branches and matching focus, while stale local refreshes are ignored.
 Spicy Garlic, Chill Onion, Onion, Green Onion and Evil Onion use one shared
 layout. External add-ins contain only `skin.json` and PNG artwork. Click
 **Open** in the sidebar, copy in a skin folder, then click **Reload**.
-External skins live in `%root%/Skins` beside `GarlicTransfer.exe`.
+On Windows, external skins live in `%root%/Skins` beside `GarlicTransfer.exe`; on Linux and macOS, in the `Skins` folder of the app's user data.
 See [SKINS.md](SKINS.md) for the format and fallback behavior.
 
 ## Download saves
@@ -236,11 +242,35 @@ Open [Settings](http://127.0.0.1:4173/?language=en&page=settings) or try the [Sp
 ## Development checks
 
 ```bash
-npm run check
-python3 -m py_compile poc/dt_backend.py poc/dt_download.py poc/dt_metadata.py poc/dt_source.py poc/dt_discovery.py poc/dt_local_saves.py
-node --test tests/*.test.cjs
-python3 -m unittest discover -s tests -p 'test_*.py'
+npm run check          # ESLint, TypeScript and Clippy
+npm test               # Rust, interface, Python and local worker tests
+npm run test:node      # one of them: test:rust, test:node, test:python, test:worker
 ```
+
+A file can be tested alone, after `npm run build:ui -- --dev`: `node --test tests/i18n.test.cjs`.
+
+## Where things are
+
+| Folder | Contents |
+| --- | --- |
+| `src-tauri/core` | `garlic-core`: everything the app does, without a window (Rust) |
+| `src-tauri/src` | The window: start, closing, dialogs, portable exe (Rust) |
+| `src` | The interface (TypeScript); `bridge.ts` holds every command it can send |
+| `poc` | The Python backend that speaks to the PS5 |
+| `data` | Game names and bundled skins |
+| `scripts`, `build` | Building and packaging |
+| `tests` | Interface tests (`*.test.cjs`) and Python tests (`test_*.py`); the Rust ones are beside the code |
+
+## Building the downloads
+
+```bash
+npm run dist                                  # setup, .deb and AppImage, or .dmg
+npm run dist:portable                         # the portable exe
+node scripts/shrink-packages.mjs              # Linux and macOS: smaller packages
+node scripts/release-files.mjs                # dist/release, under the names of the releases
+```
+
+First run `python build/bundle_windows_python.py` on Windows or `python3 build/bundle_macos_python.py` on macOS: they prepare the Python that the app carries. `build.bat` does all of it on Windows. From Linux, the Windows files can be made with [cargo-xwin](https://github.com/rust-cross/cargo-xwin): `npx tauri build --runner cargo-xwin --target x86_64-pc-windows-msvc`.
 
 ## Android port
 

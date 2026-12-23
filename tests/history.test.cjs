@@ -5,7 +5,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { JSDOM } = require('jsdom');
 
-const html = fs.readFileSync(path.join(__dirname, '../electron/index.html'), 'utf8');
+const html = fs.readFileSync(path.join(__dirname, '../dist/ui/index.html'), 'utf8');
 const page = html.match(/<section id="historyPage"[\s\S]*?<\/section>/)[0];
 
 const entries = [
@@ -21,7 +21,7 @@ const entries = [
 async function historyPage(t, list = entries) {
   const dom = new JSDOM(`<button data-page="history">History</button>${page.replace(' hidden>', '>')}`);
   t.after(() => dom.window.close());
-  const history = require('../electron/history.js');
+  const history = require('../dist/ui/history.js');
   const calls = { cleared: 0 };
   const api = {
     history: async () => list,

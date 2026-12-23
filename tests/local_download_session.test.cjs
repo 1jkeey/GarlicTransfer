@@ -20,8 +20,8 @@ async function fixture(t, layout = 'cmp') {
   const errors = [], calls = { confirmations: [], finishes: 0 }, handlers = {};
   const virtualConsole = new VirtualConsole();
   virtualConsole.on('jsdomError', error => errors.push(error.message));
-  const dom = new JSDOM(fs.readFileSync(path.join(root, 'electron/index.html'), 'utf8'), {
-    url: `file://${path.join(root, 'electron/index.html')}`, runScripts: 'dangerously', resources: 'usable', virtualConsole,
+  const dom = new JSDOM(fs.readFileSync(path.join(root, 'dist/ui/index.html'), 'utf8'), {
+    url: `file://${path.join(root, 'dist/ui/index.html')}`, runScripts: 'dangerously', resources: 'usable', virtualConsole,
     beforeParse(window) {
       window.TextEncoder = TextEncoder; window.TextDecoder = TextDecoder;
       window.eval(fs.readFileSync(path.join(__dirname, 'fixtures/cmp_bridge.js'), 'utf8'));
@@ -30,7 +30,7 @@ async function fixture(t, layout = 'cmp') {
         const result = await inventory();
         return { ...result, users: [...result.users, { id: 'localfolder', name: 'LocalFolder' }] };
       };
-      const skins = require('../electron/skins.cjs'), bundled = path.join(root, 'electron/skins');
+      const skins = require('./support/skins.cjs'), bundled = path.join(root, 'data/skins');
       window.saveTransfer.getSkins = async () => skins.loadSkins(bundled, '/not-present');
       window.saveTransfer.getSkinMascot = async id => skins.getSkinMascot(bundled, '/not-present', id);
       window.saveTransfer.checkForUpdates = async () => ({ updateAvailable: false });
