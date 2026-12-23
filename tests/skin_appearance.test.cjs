@@ -1,7 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { JSDOM } = require('jsdom');
-const { create } = require('../dist/ui/skin_appearance.js');
+const { create } = require('../electron/skin_appearance.js');
 const tick = () => new Promise((resolve) => setImmediate(resolve));
 
 // Function Skin Testing
@@ -120,7 +120,7 @@ test('stale load events cannot reveal pending or Classic mascots', async (t) => 
 // Function = Layout Skin Fixture
 async function advanced(t) {
   const fs = require('node:fs'), path = require('node:path');
-  const dom = new JSDOM(fs.readFileSync(path.join(__dirname, '../dist/ui/index.html'), 'utf8'), { url: 'file:///app/dist/ui/index.html' });
+  const dom = new JSDOM(fs.readFileSync(path.join(__dirname, '../electron/index.html'), 'utf8'), { url: 'file:///app/electron/index.html' });
   t.after(() => dom.window.close());
   const { document } = dom.window;
   const layout = '<div class="custom-layout">' + ['brand', 'navigation', 'users', 'skins', 'footer', 'status', 'connection', 'pages', 'log']
@@ -131,7 +131,7 @@ async function advanced(t) {
       { id: 'ext-ebt', name: 'EBT', version: 2, baseLayout: 'classic', mode: 'dark', colors: { primary: '#aa1122' } },
     ], warnings: [] }),
     getSkinMascot: async id => ({ mascot: `data:image/png;base64,${id}`, warnings: [] }),
-    getSkinTheme: async () => ({ layout, stylesheet: 'garlic-skin://localhost/ext-ebt/theme.css?v=1', baseLayout: 'classic', brandName: 'EBT', logo: 'garlic-skin://localhost/ext-ebt/logo.svg?v=1', warnings: [] }),
+    getSkinTheme: async () => ({ layout, stylesheet: 'garlic-skin://ext-ebt/theme.css?v=1', baseLayout: 'classic', brandName: 'EBT', logo: 'garlic-skin://ext-ebt/logo.svg?v=1', warnings: [] }),
     getSettings: async () => ({}), saveSettings: async () => {}, openSkinsFolder: async () => {},
   };
   const modes = [], api = create(document, bridge, value => modes.push(value));

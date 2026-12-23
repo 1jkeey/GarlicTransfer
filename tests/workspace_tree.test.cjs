@@ -1,7 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { JSDOM } = require('jsdom');
-const { create } = require('../dist/ui/workspace_tree.js');
+const { create } = require('../electron/workspace_tree.js');
 
 // Function Tree Fixture
 function fixture(t, busy = () => false, getWorkspaceActions = () => []) {

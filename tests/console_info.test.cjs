@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
-const info = require('../dist/ui/console_info.js');
+const info = require('../electron/console_info.js');
 
 // Function Firmware Setting Test
 test('the shared firmware setting accepts only canonicalizable dotted strings', () => {
@@ -55,13 +55,13 @@ test('console inventories retain the first record per canonical IP without sorti
 });
 
 test('the locator compatibility exports reuse the shared helpers', () => {
-  const locator = require('../dist/ui/console_locator.js');
+  const locator = require('../electron/console_locator.js');
   for (const key of Object.keys(info)) assert.equal(locator[key], info[key], key);
 });
 
 test('the shared browser API initializes without CommonJS or DOM dependencies', () => {
   const context = { window: {} };
-  vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../dist/ui/console_info.js'), 'utf8'), context);
+  vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../electron/console_info.js'), 'utf8'), context);
   assert.equal(context.window.ConsoleInfo.DEFAULT_JB_FIRMWARE, '13.60');
   assert.equal(context.window.ConsoleInfo.normalizeFirmwareLimit('14.22'), '14.22');
   assert.equal(context.window.ConsoleInfo.normalizeConsole({ host: '192.168.0.1', type: 'ps5', hostId: 'abcd' }).hostId, 'ABCD');

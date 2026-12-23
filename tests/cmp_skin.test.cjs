@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { JSDOM, VirtualConsole } = require('jsdom');
-const { groupEntries, createTree, createController, createLocalCopyIndicator } = require('../dist/ui/cmp_skin.js');
+const { groupEntries, createTree, createController, createLocalCopyIndicator } = require('../electron/cmp_skin.js');
 const sourceRoot = path.join(__dirname, '..');
 const tick = () => new Promise((resolve) => setTimeout(resolve, 30));
 
@@ -20,12 +20,12 @@ async function app(configure = () => {}) {
   const errors = [];
   const virtualConsole = new VirtualConsole();
   virtualConsole.on('jsdomError', (error) => errors.push(error));
-  const dom = new JSDOM(fs.readFileSync(path.join(sourceRoot, 'dist/ui/index.html'), 'utf8'), {
-    url: `file://${path.join(sourceRoot, 'dist/ui/index.html')}`, runScripts: 'dangerously', resources: 'usable', virtualConsole,
+  const dom = new JSDOM(fs.readFileSync(path.join(sourceRoot, 'electron/index.html'), 'utf8'), {
+    url: `file://${path.join(sourceRoot, 'electron/index.html')}`, runScripts: 'dangerously', resources: 'usable', virtualConsole,
     beforeParse(window) {
       window.eval(fs.readFileSync(path.join(__dirname, 'fixtures/cmp_bridge.js'), 'utf8'));
-      const loader = require('./support/skins.cjs');
-      const bundled = path.join(sourceRoot, 'data/skins');
+      const loader = require('../electron/skins.cjs');
+      const bundled = path.join(sourceRoot, 'electron/skins');
       window.saveTransfer.getSkins = async () => loader.loadSkins(bundled, '/nonexistent');
       window.saveTransfer.getSkinMascot = async (id) => loader.getSkinMascot(bundled, '/nonexistent', id);
       window.saveTransfer.openSkinsFolder = async () => '/Skins';
@@ -100,7 +100,7 @@ test('shared upload titles display their own files and keep their string selecti
   for (const entry of entries) {
     const option = document.createElement('option'); option.value = entry.id; select.append(option);
   }
-  const adapter = require('../dist/ui/tree_bridge.js').upload({ layout, select,
+  const adapter = require('../electron/tree_bridge.js').upload({ layout, select,
     title: document.getElementById('title'), summary: document.getElementById('summary'), getEntries: () => entries });
   adapter.render();
   const tree = document.getElementById('cmpUploadTree');
@@ -490,7 +490,7 @@ test('sidebar selector remains available in Garlic Classic and can restore a tre
 });
 
 test('upload checkbox changes keep console and upload tree nodes in place', async () => {
-  const { dom, document } = await app();
+  const { dom, window, document } = await app();
   try {
     await discoverConsole(document);
     document.querySelector('[data-page="upload"]').click();

@@ -23,12 +23,12 @@ async function fixture(t) {
   const errors = [], saves = [], virtualConsole = new VirtualConsole();
   virtualConsole.on('jsdomError', error => errors.push(error.message));
   let ready = false, inspect = async () => ({ ...adapter });
-  const dom = new JSDOM(fs.readFileSync(path.join(root, 'dist/ui/index.html'), 'utf8'), {
-    url: `file://${path.join(root, 'dist/ui/index.html')}?language=en&youtubeMode=1`,
+  const dom = new JSDOM(fs.readFileSync(path.join(root, 'electron/index.html'), 'utf8'), {
+    url: `file://${path.join(root, 'electron/index.html')}?language=en&youtubeMode=1`,
     runScripts: 'dangerously', resources: 'usable', virtualConsole,
     beforeParse(window) {
       window.eval(fs.readFileSync(path.join(__dirname, 'fixtures/cmp_bridge.js'), 'utf8'));
-      const loader = require('./support/skins.cjs'), bundled = path.join(root, 'data/skins');
+      const loader = require('../electron/skins.cjs'), bundled = path.join(root, 'electron/skins');
       const getSettings = window.saveTransfer.getSettings;
       Object.assign(window.saveTransfer, {
         getSettings: async () => ({ ...await getSettings(), uiLayout: 'classic', oracleHost: '' }),

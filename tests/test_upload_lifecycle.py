@@ -11,6 +11,36 @@ from poc.dt_psk_client import derive_keys
 
 
 class UploadLifecycleTests(unittest.TestCase):
+    def test_b3_waits_for_disconnect_instead_of_killing_backend(self):
+        source = Path(__file__).resolve().parent.parent.joinpath("electron", "main.cjs").read_text()
+        b3 = source.index("if (line.toLowerCase().includes('cmd=0xb3'))")
+        b4 = source.index("if (session.transferFinished && !session.rebootRequested && line.toLowerCase().includes('response complete cmd=0x94'))")
+        self.assertIn("session.transferFinished = true", source[b3:b4])
+        self.assertNotIn("stopActive", source[b3:b4])
+        disconnect_block = source[b4:source.index("child.stderr.on", b4)]
+        self.assertIn("session.completed = true", disconnect_block)
+        self.assertIn("stopActive", disconnect_block)
+
+    def test_reboot_auth_reconnect_finishes_before_backend_stops(self):
+        source = Path(__file__).resolve().parent.parent.joinpath("electron", "main.cjs").read_text()
+        reboot = source.index("session.rebootRequested = true")
+        authenticated = source.index("session.rebootAuthenticated = true", reboot)
+        closed = source.index("session.rebootAuthenticated && line.includes('[cmd] session ended:')", authenticated)
+        self.assertLess(reboot, authenticated)
+        self.assertLess(authenticated, closed)
+        self.assertIn("!session.rebootRequested", source[reboot:closed])
+        self.assertIn("stopActive", source[closed:source.index("child.stderr.on", closed)])
+
+    def test_clean_close_after_b3_is_also_a_success(self):
+        source = Path(__file__).resolve().parent.parent.joinpath("electron", "main.cjs").read_text()
+        self.assertIn("session.transferFinished && !session.completed && code === 0", source)
+
+    def test_stop_clears_active_before_killing_process(self):
+        source = Path(__file__).resolve().parent.parent.joinpath("electron", "main.cjs").read_text()
+        stop = source[source.index("function stopActive()"):source.index("function startDownload")]
+        self.assertLess(stop.index("active = null"), stop.index("session.process.kill()"))
+        self.assertNotIn("active.process.kill()", stop)
+
     def test_upload_power_body_caches_pairing_prefix(self):
         import os
         import tempfile
@@ -30,6 +60,19 @@ class UploadLifecycleTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "does not match"):
                     dt_source.cache_pairing_prefix(CAPTURED_BODY)
             self.assertEqual(destination.read_bytes(), CAPTURED_BODY[:32])
+
+    def test_download_falls_back_to_pairing_and_upload_supplies_prefix_path(self):
+        source = Path(__file__).resolve().parent.parent.joinpath("electron", "main.cjs").read_text()
+        download = source[source.index("function startDownload"):source.index("function startPairing")]
+        self.assertIn("!String(options.accountId || '').trim() && !paired", download)
+        self.assertIn("startPairing(options)", download)
+        upload = source[source.index("function startUpload"):source.index("function finish")]
+        self.assertIn("const prefixPath = pairingPrefixPath(pairingSessionRoot(), options)", upload)
+        self.assertIn("fs.mkdirSync(path.dirname(prefixPath)", upload)
+        self.assertIn("DT_PAIRING_PREFIX: prefixPath", upload)
+        self.assertIn("DT_PAIRING_UID = String(process.getuid())", upload)
+        self.assertIn("DT_PAIRING_GID = String(process.getgid())", upload)
+        self.assertIn("DT_EXPECTED_HOST_ID: String(options.hostId)", upload)
 
     def test_auto_power_does_not_require_stdin(self):
         import os
@@ -266,6 +309,15 @@ class UploadLifecycleTests(unittest.TestCase):
         self.assertFalse(thread.is_alive())
         self.assertIn("[data] session ended: connection closed after 0/24 bytes", logs.getvalue())
         self.assertEqual(logs.getvalue().count("[data] completion:"), 3)
+
+    def test_premature_disconnect_finishes_with_an_error(self):
+        source = Path(__file__).resolve().parent.parent.joinpath("electron", "main.cjs").read_text()
+        condition = "!session.transferFinished && !session.rebootRequested\n            && (line.includes('[cmd] session ended:') || line.includes('[data] session ended:'))"
+        self.assertIn(condition, source)
+        block = source[source.index(condition):]
+        self.assertIn("finish(new Error('The console closed the connection before any save data was sent.", block)
+        self.assertIn("return;", block)
+        self.assertIn("line.includes('[data] session ended:')", block)
 
 
 if __name__ == "__main__":

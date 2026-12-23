@@ -1,6 +1,0 @@
-# The same Rust everywhere: a new one brings Clippy rules that stop the checks
-# of a tag, and throws away the compiled dependencies that GitHub keeps. Raise
-# it by hand (with the Linux job of build.yml), then `npm run verify`.
-[toolchain]
-channel = "1.100.0"
-components = ["clippy"]

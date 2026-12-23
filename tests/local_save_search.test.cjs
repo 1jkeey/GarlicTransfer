@@ -4,10 +4,10 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const root = path.join(__dirname, '..');
-const html = fs.readFileSync(path.join(root, 'dist/ui', 'index.html'), 'utf8');
-const saves = fs.readFileSync(path.join(root, 'src/my_saves.ts'), 'utf8');
-const zh = fs.readFileSync(path.join(root, 'src/locales/zh-CN.ts'), 'utf8');
-const { matches } = require('../dist/ui/download_search.js');
+const html = fs.readFileSync(path.join(root, 'electron', 'index.html'), 'utf8');
+const saves = fs.readFileSync(path.join(root, 'electron', 'my_saves.js'), 'utf8');
+const zh = fs.readFileSync(path.join(root, 'electron', 'locales', 'zh-CN.js'), 'utf8');
+const { matches } = require('../electron/download_search.js');
 
 test('local library has a search box beside the title list', () => {
   assert.match(html, /<label class="save-search"><span>Search saves<\/span>\s*<span id="mySavesSearchCount"[^>]*aria-live="polite"[^>]*><\/span>\s*<input id="mySavesSearch" type="search"/);
@@ -24,8 +24,8 @@ test('local library search filters both layouts with the download matcher', () =
   assert.match(saves, /libraryTree\.render\(\{ saves: searched,/);
   // The tree shows a search-specific message instead of "no downloaded saves".
   assert.match(saves, /emptyText: filteredEmpty \|\| \(query && mySaves\.length \? uiText`No saves match “\$\{query\}”\.` : undefined\)/);
-  const bridge = fs.readFileSync(path.join(root, 'src/tree_bridge.ts'), 'utf8');
-  const skin = fs.readFileSync(path.join(root, 'src/cmp_skin.ts'), 'utf8');
+  const bridge = fs.readFileSync(path.join(root, 'electron', 'tree_bridge.js'), 'utf8');
+  const skin = fs.readFileSync(path.join(root, 'electron', 'cmp_skin.js'), 'utf8');
   assert.match(bridge, /function render\(\{\s*saves\b/);
   assert.match(bridge, /layout\.setLibrary\(\{ entries, users, filter, busy, emptyText,/);
   assert.match(skin, /emptyText: libraryData\.emptyText \|\| uiText\('No downloaded saves for this user/);

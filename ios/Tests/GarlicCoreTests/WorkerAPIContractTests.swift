@@ -39,13 +39,6 @@ private final class RequestCounter:@unchecked Sendable {
     var value:Int {lock.withLock{count}}
 }
 
-private final class ReportedSizes:@unchecked Sendable {
-    private let lock=NSLock()
-    private var size=0
-    func add(_ value:Int) {lock.withLock{size=max(size,value)}}
-    var largest:Int {lock.withLock{size}}
-}
-
 final class WorkerAPIContractTests:XCTestCase {
     func testAuthorizationResponsePolicyAndExpiry()throws {
         for (status,error):(Int,DeviceAuthorizationError) in [(400,.invalidRequest),(403,.denied),(404,.missingCode),(410,.expiredCode)] {
@@ -240,44 +233,6 @@ final class WorkerAPIContractTests:XCTestCase {
         let configuration=URLSessionConfiguration.ephemeral
         configuration.protocolClasses=[ContractURLProtocol.self]
         return (WorkerClient(origin:URL(string:"https://"+host)!,configuration:configuration),host)
-    }
-
-    func testLargeBareImageIsSentInsideStoredZIP()async throws {
-        let folder=FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString,isDirectory:true)
-        try FileManager.default.createDirectory(at:folder,withIntermediateDirectories:false)
-        defer{try? FileManager.default.removeItem(at:folder)}
-        let image=folder.appendingPathComponent("sdimg_playline0")
-        var header=Data(count:SaveOwner.ps5EncryptedImageHeaderSize)
-        header.replaceSubrange(0x800..<0x808,with:Data("pfsSKKey".utf8))
-        try header.write(to:image)
-        // Above the size sent in one request as well: the chunked path.
-        let size=WorkerClient.maxInput+1
-        let handle=try FileHandle(forWritingTo:image)
-        try handle.truncate(atOffset:UInt64(size));try handle.close()
-        let id="550e8400-e29b-41d4-a716-446655440000",chunks=RequestCounter()
-        let (worker,host)=client {request in
-            let path=request.url?.path ?? ""
-            if path=="/api/upload/init" {return (200,[:],Data(#"{"upload_id":"\#(id)"}"#.utf8))}
-            if path.contains("/chunk/") {
-                defer{chunks.add()}
-                return (200,[:],Data(#"{"ok":true,"index":\#(chunks.value)}"#.utf8))
-            }
-            if path.hasSuffix("/complete") {return (200,[:],Data(#"{"ok":true,"upload_id":"\#(id)"}"#.utf8))}
-            return path=="/api/v1/jobs" ? (200,[:],Data(#"{"job_id":"big"}"#.utf8)) : nil
-        }
-        defer{ContractURLProtocol.set(host,nil)}
-        let staged=ReportedSizes()
-        let job=try await worker.submit(operation:.decrypt,account:"",file:image,key:"key") {_ in
-            for name in (try? FileManager.default.contentsOfDirectory(atPath:folder.path)) ?? [] where name.hasSuffix(".zip") {
-                let zip=folder.appendingPathComponent(name)
-                staged.add((try? zip.resourceValues(forKeys:[.fileSizeKey]).fileSize) ?? 0)
-                XCTAssertEqual(try? DiskSaveIO.prefix(zip,count:4),Data([0x50,0x4b,3,4]))
-            }
-        }
-        XCTAssertEqual(job.job_id,"big")
-        XCTAssertGreaterThan(staged.largest,size)
-        XCTAssertEqual(chunks.value,9)
-        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath:folder.path),["sdimg_playline0"])
     }
 
     func testReplacementErrorRedactsInstallationAndJobCredentials()async {

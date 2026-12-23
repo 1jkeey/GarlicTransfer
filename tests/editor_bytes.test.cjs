@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
-const bytes = require('../dist/ui/editor_bytes.js');
+const bytes = require('../electron/editor_bytes.js');
 
 test('formatted hex roundtrips every byte including pipes and empty files', () => {
   const original = Uint8Array.from({ length: 256 }, (_, index) => index);
@@ -74,7 +74,7 @@ test('text byte counts match UTF-8 including surrogate replacement without encod
   }
   const module = { exports: {} };
   const context = vm.createContext({ module, TextEncoder: class { constructor() { throw new Error('count must not encode'); } } });
-  vm.runInContext(fs.readFileSync(path.join(__dirname, '../dist/ui/editor_bytes.js'), 'utf8'), context);
+  vm.runInContext(fs.readFileSync(path.join(__dirname, '../electron/editor_bytes.js'), 'utf8'), context);
   assert.equal(module.exports.count('café ☃ 👋', 'text'), Buffer.byteLength('café ☃ 👋'));
 });
 
@@ -95,7 +95,7 @@ test('byte searches advance, wrap, support overlaps and never cross the file end
 test('browser loading exposes the same helper without a module dependency', () => {
   const window = {};
   const context = vm.createContext({ window, TextEncoder });
-  vm.runInContext(fs.readFileSync(path.join(__dirname, '../dist/ui/editor_bytes.js'), 'utf8'), context);
+  vm.runInContext(fs.readFileSync(path.join(__dirname, '../electron/editor_bytes.js'), 'utf8'), context);
   assert.equal(window.EditorBytes.count('aa bb'), 2);
   assert.equal(window.EditorBytes.find(Uint8Array.from([2, 1]), Uint8Array.from([1])), 1);
 });
@@ -116,7 +116,7 @@ test('save encoding preserves all bytes across base64 chunk boundaries', () => {
 test('open decodes padded files and whitespace across browser fallback chunks', () => {
   const context = vm.createContext({ atob });
   vm.runInContext('Uint8Array.fromBase64 = undefined', context);
-  vm.runInContext(fs.readFileSync(path.join(__dirname, '../dist/ui/editor_bytes.js'), 'utf8'), context);
+  vm.runInContext(fs.readFileSync(path.join(__dirname, '../electron/editor_bytes.js'), 'utf8'), context);
   const data = Buffer.alloc(65536);
   for (let index = 0; index < data.length; index++) data[index] = index & 255;
   for (const size of [0, 1, 2, 24575, 24576, 24577, data.length]) {

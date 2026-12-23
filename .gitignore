@@ -2,7 +2,6 @@ node_modules/
 .venv/
 __pycache__/
 *.py[cod]
-*.whl
 config.ini
 .forgejo-askpass.sh
 dt_downloads/
@@ -14,13 +13,5 @@ dist/
 out/
 poc/bin/
 .DS_Store
-build/windows-python/
-build/wheels/
-.tooling/
-src-tauri/target/
-src-tauri/gen/schemas/
-dt-app-dump/
-poc/windows-v028/
-poc/wine-prefix/
-savedata-*.db
+build/python/
 build/macos-python/

@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { matches } = require('../dist/ui/download_search.js');
+const { matches } = require('../electron/download_search.js');
 
 const entry = {
   id: 131,

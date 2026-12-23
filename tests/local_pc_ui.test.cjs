@@ -56,8 +56,8 @@ async function app({ profiles = true, active = true, folder = '/pc/Saves', profi
   const errors = [];
   const virtualConsole = new VirtualConsole();
   virtualConsole.on('jsdomError', (error) => errors.push(error.message));
-  const dom = new JSDOM(fs.readFileSync(path.join(sourceRoot, 'dist/ui/index.html'), 'utf8'), {
-    url: `file://${path.join(sourceRoot, 'dist/ui/index.html')}`,
+  const dom = new JSDOM(fs.readFileSync(path.join(sourceRoot, 'electron/index.html'), 'utf8'), {
+    url: `file://${path.join(sourceRoot, 'electron/index.html')}`,
     runScripts: 'dangerously', resources: 'usable', virtualConsole,
     beforeParse(window) {
       window.TextEncoder = TextEncoder;
@@ -66,8 +66,8 @@ async function app({ profiles = true, active = true, folder = '/pc/Saves', profi
       window.cmpFixture.settings.output = '/pc'; window.cmpFixture.settings.assets = '/pc/Saves';
       const savedProfiles = window.saveTransfer.localProfiles;
       window.saveTransfer.localProfiles = async root => ({ profiles: (await savedProfiles(root)).profiles.map(profile => ({ ...profile, path: profile.path.replace('/profiles', '/pc') })) });
-      const loader = require('./support/skins.cjs');
-      const bundled = path.join(sourceRoot, 'data/skins');
+      const loader = require('../electron/skins.cjs');
+      const bundled = path.join(sourceRoot, 'electron/skins');
       window.saveTransfer.getSkins = async () => loader.loadSkins(bundled, '/nonexistent');
       window.saveTransfer.getSkinMascot = async (id) => loader.getSkinMascot(bundled, '/nonexistent', id);
       window.saveTransfer.openSkinsFolder = async () => '/Skins';

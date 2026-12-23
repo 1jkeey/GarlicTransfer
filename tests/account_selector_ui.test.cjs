@@ -1,7 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { JSDOM } = require('jsdom');
-const { create } = require('../dist/ui/accounts_ui.js');
+const { create } = require('../electron/accounts_ui.js');
 
 const CURRENT = '0011223344556677';
 const TARGET = '8899aabbccddeeff';

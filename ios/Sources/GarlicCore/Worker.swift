@@ -277,9 +277,6 @@ public final class WorkerClient: @unchecked Sendable {
     // local worker / native transfer ceilings independent.
     public static let maxRemoteInput = 1024 * 1024 * 1024
     static let jobStatusLimit=1024*1024
-    /// GarlicSaves refuses a larger image sent as it is, but takes the same
-    /// image inside a stored ZIP.
-    public static let maxBareImage = 64_000_000
     public static let chunkSize = 10 * 1024 * 1024
     static func resultFitsLimit(written:Int64,expected:Int64)->Bool {
         written<=Int64(maxRemoteInput) && expected<=Int64(maxRemoteInput)
@@ -556,25 +553,9 @@ public final class WorkerClient: @unchecked Sendable {
     }
     public func submit(operation: Operation, account: String, file: URL, key: String, report: @escaping @Sendable (String) async -> Void = {_ in}) async throws -> Job {
         try await WorkerAPILimits.shared.checkSubmission(origin:origin)
-        var file=file
-        var size = try file.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0
+        let size = try file.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0
         guard size > 0,size <= Self.maxRemoteInput else {throw WorkerError.invalid("Input exceeds the remote save size limit.")}
         guard operation == .decrypt || AccountID.valid(account) else {throw WorkerError.invalid("Enter exactly 16 hexadecimal Account ID characters.")}
-        var archive:URL?
-        defer{if let archive {try? FileManager.default.removeItem(at:archive)}}
-        if operation != .encrypt,size>Self.maxBareImage,
-           SaveOwner.isPS5EncryptedImageHeader(try DiskSaveIO.prefix(file,count:SaveOwner.ps5EncryptedImageHeaderSize)) {
-            let image=file,staged=file.deletingLastPathComponent().appendingPathComponent("save-"+UUID().uuidString+".zip")
-            await report("Preparing save upload…")
-            let work=Task.detached(priority:.utility){try DiskSaveIO.storedZIP([(name:image.lastPathComponent,url:image)],to:staged,limit:Self.maxRemoteInput)}
-            do {try await withTaskCancellationHandler(operation:{try await work.value},onCancel:{work.cancel()})}
-            catch {
-                if Task.isCancelled {throw WorkerError.invalid("Cancelled before creating a GarlicSaves job.")}
-                throw WorkerError.invalid("Save upload preparation failed. No job was submitted. "+error.localizedDescription)
-            }
-            archive=staged;file=staged
-            size=try staged.resourceValues(forKeys:[.fileSizeKey]).fileSize ?? 0
-        }
         let boundary="GarlicIOS-\(UUID().uuidString)"
         var req=request("api/v1/jobs",method:"POST",key:key)
         req.setValue("multipart/form-data; boundary=\(boundary)",forHTTPHeaderField:"Content-Type")

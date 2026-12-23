@@ -1,8 +1,8 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { JSDOM } = require('jsdom');
-const { createTree, createController } = require('../dist/ui/cmp_skin.js');
-const { library } = require('../dist/ui/tree_bridge.js');
+const { createTree, createController } = require('../electron/cmp_skin.js');
+const { library } = require('../electron/tree_bridge.js');
 
 const actions = [['Select save', null], ['Decrypt & edit', 'mySaveDecryptBtn'], ['Upload to PS5', 'uploadSaveBtn'],
   ['Decrypt and export', 'decryptExportBtn'], ['Export', 'mySaveExportBtn'], ['Replace', 'mySaveImportBtn'], ['Resign', 'mySaveResignBtn']];

@@ -1,10 +1,12 @@
 'use strict';
 
-// Library filters and Account ID search and Send one by one (upload queue).
+// Library filters and Account ID search, Send one by one (upload queue) and
+// the network check in five steps.
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const filters = require('../dist/ui/library_filters.js');
-const queue = require('../dist/ui/upload_queue.js');
+const filters = require('../electron/library_filters.js');
+const queue = require('../electron/upload_queue.js');
+const network = require('../electron/network_check.cjs');
 
 const MIB = 1024 * 1024;
 const save = (title, size, modifiedAt, name = title) => ({ entry: { title, name, files: [{ file: 'sdimg_x', size, modifiedAt }] }, file: { file: 'sdimg_x', size, modifiedAt } });
@@ -29,7 +31,7 @@ test('Library filters: the choices are kept, and the search finds an Account ID'
   const storage = { getItem: key => data.get(key) ?? null, setItem: (key, value) => data.set(key, value) };
   filters.save({ platform: 'ps4', size: 'small', sort: 'name' }, storage);
   assert.deepEqual(filters.read(storage), { platform: 'ps4', size: 'small', sort: 'name' });
-  const { matches } = require('../dist/ui/download_search.js');
+  const { matches } = require('../electron/download_search.js');
   assert.ok(matches({ title: 'PPSA01325', accountId: '0123456789abcdef', files: [] }, '89ABCDEF'));
 });
 
@@ -52,4 +54,39 @@ test('Upload queue: History groups the transfers of a queue where the first one 
   assert.equal(grouped.length, 3);
   assert.deepEqual(grouped[1].queue, { id: 'q1', size: 2 });
   assert.equal(grouped[1].entries.length, 2);
+});
+
+test('Network check: busy ports fail, ports needing rights are information, a running transfer skips them', () => {
+  const ports = state => [{ port: 1004, protocol: 'tcp', state }, { port: 1006, protocol: 'udp', state: 'free' }];
+  assert.equal(network.portChecks(ports('busy'))[0].state, 'fail');
+  assert.match(network.portChecks(ports('busy'))[0].title, /TCP 1004/);
+  assert.equal(network.portChecks(ports('denied'))[0].state, 'info');
+  assert.equal(network.portChecks(ports('free'))[0].state, 'ok');
+  assert.equal(network.portChecks(ports('busy'), { transferRunning: true })[0].state, 'info');
+});
+
+test('Network check: a port another program holds is busy', async () => {
+  const net = require('node:net');
+  const server = net.createServer();
+  await new Promise(resolve => server.listen(0, '0.0.0.0', resolve));
+  try {
+    assert.equal(await network.portState(server.address().port, 'tcp'), 'busy');
+  } finally {
+    server.close();
+  }
+});
+
+test('Network check: five steps, each with its worst state and its action', () => {
+  const results = [
+    ...network.cardChecks([{ name: 'Wi-Fi', address: '192.168.1.10', netmask: '255.255.255.0', family: 4, virtual: false },
+      { name: 'NordLynx', address: '10.5.0.2', netmask: '255.255.255.0', family: 4, virtual: true }], { ps5: '192.168.1.20' }),
+    { id: 'blocked', state: 'fail', title: 'Windows blocks the app', fix: 'repair' },
+    ...network.portChecks([{ port: 1004, protocol: 'tcp', state: 'free' }]),
+    ...network.ipv6Checks({ eth0: [{ family: 'IPv6', address: 'fe80::1', internal: false }] }),
+  ];
+  const steps = network.steps(results, { platform: 'win32' });
+  assert.deepEqual(steps.map(step => step.id), ['network', 'firewall', 'ports', 'ipv6', 'vpn']);
+  assert.deepEqual(steps.map(step => step.state), ['ok', 'fail', 'ok', 'ok', 'warn']);
+  assert.deepEqual(steps.map(step => step.action), ['', 'repair', '', '', 'vpn-settings']);
+  assert.equal(network.steps([], { platform: 'linux' })[1].state, 'skip');
 });

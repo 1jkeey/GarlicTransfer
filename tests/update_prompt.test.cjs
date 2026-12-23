@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { JSDOM, VirtualConsole } = require('jsdom');
-const { create } = require('../dist/ui/update_prompt.js');
+const { create } = require('../electron/update_prompt.js');
 
 const result = {
   currentVersion: '0.4.15', latestVersion: '0.4.16', updateAvailable: true,
@@ -306,12 +306,12 @@ async function app(t, checkForUpdates) {
   const root = path.resolve(__dirname, '..'), errors = [], downloads = [];
   const console = new VirtualConsole();
   console.on('jsdomError', error => errors.push(error.message));
-  const dom = new JSDOM(fs.readFileSync(path.join(root, 'dist/ui/index.html'), 'utf8'), {
-    url: `file://${path.join(root, 'dist/ui/index.html')}`, runScripts: 'dangerously', resources: 'usable', virtualConsole: console,
+  const dom = new JSDOM(fs.readFileSync(path.join(root, 'electron/index.html'), 'utf8'), {
+    url: `file://${path.join(root, 'electron/index.html')}`, runScripts: 'dangerously', resources: 'usable', virtualConsole: console,
     beforeParse(window) {
       window.eval(fs.readFileSync(path.join(__dirname, 'fixtures/cmp_bridge.js'), 'utf8'));
-      const { loadSkins, getSkinMascot } = require('./support/skins.cjs');
-      const bundled = path.join(root, 'data/skins');
+      const { loadSkins, getSkinMascot } = require('../electron/skins.cjs');
+      const bundled = path.join(root, 'electron/skins');
       window.saveTransfer.getSkins = async () => loadSkins(bundled, '/missing');
       window.saveTransfer.getSkinMascot = async id => getSkinMascot(bundled, '/missing', id);
       window.saveTransfer.checkForUpdates = checkForUpdates;
@@ -422,7 +422,7 @@ test('a superseded startup reply cannot interrupt pending or completed manual ch
 test('release notes are rendered from Markdown, open on "In short", and links go through openLink', t => {
   const opened = [];
   const f = fixture(t, { openLink: url => opened.push(url) });
-  f.dom.window.GarlicReleaseNotes = require('../dist/ui/release_notes.js');
+  f.dom.window.GarlicReleaseNotes = require('../electron/release_notes.js');
   const notes = [
     '### In short', '- **Live** free queue status', '- Android APK about 1.5 MB', '',
     '### Fixes', '- Portable exe updates itself', '', 'See [the release](https://github.com/earthonion/GarlicTransfer/releases/tag/v0.4.16).',

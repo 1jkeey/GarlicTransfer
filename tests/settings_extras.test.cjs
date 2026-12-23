@@ -2,25 +2,28 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { JSDOM } = require('jsdom');
+const { publicSupportLinks, supportLink, SUPPORT_LINKS } = require('../electron/support_links.cjs');
 
-const LINKS = [
-  { id: 'earthonion', label: 'earthonion on Ko-fi', detail: 'GarlicTransfer and GarlicSaves hosting' },
-  { id: 'rival960', label: 'Rival960 on Ko-fi', detail: 'GarlicTransfer contributor' },
-  { id: 'repository', label: 'Source code and releases', detail: 'earthonion/GarlicTransfer' },
-];
+test('support links keep their URLs in the main process and have no priority queue link', () => {
+  for (const link of publicSupportLinks()) assert.equal(link.url, undefined);
+  assert.deepEqual(publicSupportLinks().map(link => link.id), ['earthonion', 'rival960', 'repository']);
+  assert.equal(supportLink('earthonion').url, 'https://ko-fi.com/earthonion');
+  assert.equal(supportLink('https://evil.example'), null);
+  assert.ok(SUPPORT_LINKS.every(link => link.url.startsWith('https://') && !link.url.includes('donate/priority')));
+});
 
 async function page(api) {
   const dom = new JSDOM(`<div id="supportLinks"></div><p id="supportStatus"></p>
     <button id="clearPairingsBtn"></button><p id="clearPairingsStatus"></p>`, { runScripts: 'outside-only' });
   dom.window.saveTransfer = api;
   dom.window.refreshLocatorPairing = async () => { api.calls.push('refresh'); };
-  dom.window.eval(require('node:fs').readFileSync(require.resolve('../dist/ui/settings_extras.js'), 'utf8'));
+  dom.window.eval(require('node:fs').readFileSync(require.resolve('../electron/settings_extras.js'), 'utf8'));
   await new Promise(resolve => setTimeout(resolve, 0));
   return dom.window.document;
 }
 
 test('the support card lists the links and opens them by id', async () => {
-  const api = { calls: [], supportLinks: async () => LINKS, openSupport: async id => { api.calls.push(id); if (id === 'rival960') throw new Error('blocked'); } };
+  const api = { calls: [], supportLinks: async () => publicSupportLinks(), openSupport: async id => { api.calls.push(id); if (id === 'rival960') throw new Error('blocked'); } };
   const document = await page(api);
   const buttons = [...document.querySelectorAll('.support-link')];
   assert.deepEqual(buttons.map(button => button.querySelector('strong').textContent), ['earthonion on Ko-fi', 'Rival960 on Ko-fi', 'Source code and releases']);

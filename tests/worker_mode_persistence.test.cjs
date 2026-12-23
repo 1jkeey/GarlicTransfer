@@ -21,8 +21,8 @@ async function fixture(t, stored = { useRemoteOracle: true }, save) {
   const errors = [], calls = { modes: [], settings: [], close: null };
   const virtualConsole = new VirtualConsole();
   virtualConsole.on('jsdomError', error => errors.push(error.message));
-  const dom = new JSDOM(fs.readFileSync(path.join(root, 'dist/ui/index.html'), 'utf8'), {
-    url: `file://${path.join(root, 'dist/ui/index.html')}`, runScripts: 'dangerously', resources: 'usable', virtualConsole,
+  const dom = new JSDOM(fs.readFileSync(path.join(root, 'electron/index.html'), 'utf8'), {
+    url: `file://${path.join(root, 'electron/index.html')}`, runScripts: 'dangerously', resources: 'usable', virtualConsole,
     beforeParse(window) {
       window.eval(fs.readFileSync(path.join(__dirname, 'fixtures/cmp_bridge.js'), 'utf8'));
       const initial = window.saveTransfer.getSettings;
@@ -34,7 +34,7 @@ async function fixture(t, stored = { useRemoteOracle: true }, save) {
         stored.useRemoteOracle = enabled;
         return enabled;
       };
-      const loader = require('./support/skins.cjs'), skins = path.join(root, 'data/skins');
+      const loader = require('../electron/skins.cjs'), skins = path.join(root, 'electron/skins');
       window.saveTransfer.getSkins = async () => loader.loadSkins(skins, '/nonexistent');
       window.saveTransfer.getSkinMascot = async id => loader.getSkinMascot(skins, '/nonexistent', id);
       window.saveTransfer.checkForUpdates = async () => ({ updateAvailable: false });

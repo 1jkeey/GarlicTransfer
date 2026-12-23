@@ -25,15 +25,7 @@ private enum StatsWire {
     static func queue(_ data:Data)throws->[String:Any] {
         var row=try object(data)
         normalize(&row,integers:["queued","free_queued","workers_online","priority_queued","free_running","priority_running"],numbers:["timestamp"])
-        FreeQueuePolicy.serverLimit=freeQueueLimit(row)
         return row
-    }
-    /// The free queue size, when GarlicSaves sends it with its statistics.
-    static func freeQueueLimit(_ row:[String:Any])->Int? {
-        for key in ["free_queue_limit","free_queue_max","free_queue_capacity","free_queue_size"] {
-            if let n=integer(row[key]),n>0,n<=100_000 {return n}
-        }
-        return nil
     }
 }
 
@@ -128,30 +120,17 @@ public struct GarlicStatsSnapshot:Codable,Sendable {
     }
 }
 
-private final class FreeQueueLimitBox:@unchecked Sendable {
-    let lock=NSLock()
-    var value:Int?
-}
-private let freeQueueLimitBox=FreeQueueLimitBox()
-
 /// The hosted free queue has a shared limit, not a per-user save limit.
-/// GarlicSaves takes 500 waiting jobs (200 from 16/12 to 21/12/2026); when its
-/// statistics carry the size of the queue, that one wins.
 public enum FreeQueuePolicy {
-    public static let defaultLimit=500
-    public static var serverLimit:Int? {
-        get {freeQueueLimitBox.lock.lock(); defer{freeQueueLimitBox.lock.unlock()}; return freeQueueLimitBox.value}
-        set {freeQueueLimitBox.lock.lock(); freeQueueLimitBox.value=newValue; freeQueueLimitBox.lock.unlock()}
-    }
-    public static var limit:Int {serverLimit ?? defaultLimit}
-    public static var highTrafficThreshold:Int {limit * 4 / 5}
+    public static let limit=200
+    public static let highTrafficThreshold=limit * 4 / 5
     /// Poll faster near capacity, but back off when the service fails.
     public static func refreshInterval(count:Int?,failed:Bool)->TimeInterval {
         if failed {return 20}
         if let count,count>=highTrafficThreshold {return 10}
         return 15
     }
-    public static var fullMessage:String {"Free queue is full (\(limit) jobs). Wait until the queue drops below \(limit) or use Priority. Your saves are kept."}
+    public static let fullMessage="Free queue is full (200 jobs). Wait until the queue drops below 200 or use Priority. Your saves are kept."
     public static func freshCount(_ freeQueued:Int?,timestamp:Date,now:Date)->Int? {
         let age=now.timeIntervalSince(timestamp)
         guard age.isFinite,age>=(-5),age<=60,let freeQueued,freeQueued>=0 else{return nil}

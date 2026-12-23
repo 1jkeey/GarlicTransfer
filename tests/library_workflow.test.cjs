@@ -23,8 +23,8 @@ async function fixture(t) {
   const info = { root: '/test/workspace', files: [{ path: 'game.dat', size: 8 }],
     titleId: 'PPSA12345', accountId: '0102030405060708', gameName: 'Adventure Game' };
   const result = { workspace: info.root, archivePath: '/test/decrypted.zip', info };
-  const dom = new JSDOM(fs.readFileSync(path.join(root, 'dist/ui/index.html'), 'utf8'), {
-    url: `file://${path.join(root, 'dist/ui/index.html')}`, runScripts: 'dangerously', resources: 'usable', virtualConsole,
+  const dom = new JSDOM(fs.readFileSync(path.join(root, 'electron/index.html'), 'utf8'), {
+    url: `file://${path.join(root, 'electron/index.html')}`, runScripts: 'dangerously', resources: 'usable', virtualConsole,
     beforeParse(window) {
       window.TextEncoder = TextEncoder; window.TextDecoder = TextDecoder;
       window.eval(fs.readFileSync(path.join(__dirname, 'fixtures/cmp_bridge.js'), 'utf8'));

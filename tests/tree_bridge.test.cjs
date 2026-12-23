@@ -1,7 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { JSDOM } = require('jsdom');
-const { upload, library } = require('../dist/ui/tree_bridge.js');
+const { upload, library } = require('../electron/tree_bridge.js');
 
 // Function = Local Action Fixture
 function localAdapter(options) {
@@ -200,7 +200,7 @@ test('game action snapshots refuse changed membership, changed files and busy di
 });
 
 test('game records are shared by inventory revision and separate source boundaries', () => {
-  const { gameIndex, gameKey } = require('../dist/ui/tree_bridge.js');
+  const { gameIndex, gameKey } = require('../electron/tree_bridge.js');
   const entry = { id: 'demo/PPSA12345', owner: '0102030405060708', title: 'PPSA12345', localSource: 'pc' };
   const original = { entry, file: { file: 'DATA', path: 'demo/DATA', size: 10, modifiedAt: 1, sha256: 'old' } };
   const local = { entry: { ...entry, localSource: 'localfolder' }, file: { ...original.file } };

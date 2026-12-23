@@ -406,15 +406,11 @@ def pack_local_inputs(archive, inputs, expand_archives=True):
 def hosted_batch(command, manifest, archive, result=None):
     document = json.loads(Path(manifest).read_text(encoding="utf-8"))
     archive = Path(archive)
-    # A large save goes alone and has no limit here: GarlicSaves has its own.
-    # It is compressed like the save of "pack".
-    alone = len(document.get("saves", [])) == 1
-    cap = float("inf") if alone else 1024 ** 3
+    cap = 1024 ** 3
     temporary = archive.with_name(archive.name + ".tmp")
     try:
         with ExitStack() as stack:
-            output = stack.enter_context(ZipFile(temporary, "w", compression=ZIP_DEFLATED if alone and command == "hosted-pack" else ZIP_STORED,
-                                                 compresslevel=6))
+            output = stack.enter_context(ZipFile(temporary, "w", compression=ZIP_STORED))
             if command == "hosted-pack":
                 saves = document["saves"]
                 if not 1 <= len(saves) <= 20:
@@ -439,7 +435,7 @@ def hosted_batch(command, manifest, archive, result=None):
                             total += info.st_size + 128 + 2 * len(entry.encode("utf-8"))
                             if total > cap or len(output.filelist) >= 9999:
                                 raise ValueError("hosted archive exceeds limit")
-                            with open_local_file(source, info.st_size) as stream, output.open(entry, "w", force_zip64=info.st_size >= 2 ** 31) as dest:
+                            with open_local_file(source, info.st_size) as stream, output.open(entry, "w") as dest:
                                 while chunk := stream.read(2 ** 20):
                                     dest.write(chunk)
             else:
@@ -579,11 +575,6 @@ def bundle_results(manifest, archive):
 
 
 def main():
-    try:
-        from poc.dt_stdio import utf8_stdio
-    except ImportError:  # run as a plain script
-        from dt_stdio import utf8_stdio
-    utf8_stdio()
     parser = argparse.ArgumentParser(description="Safely unpack and repack GarlicTransfer save workspaces")
     subparsers = parser.add_subparsers(dest="command", required=True)
     extract = subparsers.add_parser("extract")

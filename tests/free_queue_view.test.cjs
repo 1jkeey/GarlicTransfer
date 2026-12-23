@@ -1,24 +1,25 @@
 // The free-queue cards, their live status and the jailbroken PS5 assistant
-// (dist/ui/free_queue_view.js).
+// (electron/free_queue_view.js).
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { JSDOM } = require('jsdom');
+const { checkLocalOracle } = require('../electron/local_oracle_check.cjs');
 
-const html = fs.readFileSync(path.join(__dirname, '../dist/ui/index.html'), 'utf8')
+const html = fs.readFileSync(path.join(__dirname, '../electron/index.html'), 'utf8')
   .replace(/<script[^>]*><\/script>/g, '');
 
 function page(api = {}) {
   const dom = new JSDOM(html, { pretendToBeVisual: true });
   dom.window.HTMLDialogElement.prototype.showModal = function () { this.open = true; };
   dom.window.HTMLDialogElement.prototype.close = function () { this.open = false; };
-  const view = require('../dist/ui/free_queue_view.js');
+  const view = require('../electron/free_queue_view.js');
   return { dom, document: dom.window.document, view, api };
 }
 
 test('a closed and empty free queue is closed for the account, except for a Priority Queue member', () => {
-  const { closedForAccount } = require('../dist/ui/free_queue_view.js');
+  const { closedForAccount } = require('../electron/free_queue_view.js');
   assert.equal(closedForAccount({ freeQueueClosed: true, freeQueued: 0 }), true);
   assert.equal(closedForAccount({ freeQueueClosed: true, freeQueued: 0 }, true), false);
   assert.equal(closedForAccount({ freeQueueClosed: true, freeQueued: 312 }), false);
@@ -104,4 +105,22 @@ test('the assistant switches to the tested PS5 only after its keys answer', asyn
   } finally {
     dom.window.close();
   }
+});
+
+test('the PS5 test sends the helper first and reports each service', async () => {
+  const calls = [];
+  const ok = await checkLocalOracle(' 192.168.1.30 ', {
+    ensureTransfer: async (host, port) => { calls.push(`transfer ${host}:${port}`); },
+    ensureSave: async host => { calls.push(`save ${host}`); },
+    probe: async () => 40,
+  });
+  assert.equal(ok.ok, true);
+  assert.deepEqual(ok.steps.map(step => `${step.id} ${step.state}`), ['helper ok', 'keys ok', 'saves ok']);
+  assert.deepEqual(calls, ['transfer 192.168.1.30:9022', 'save 192.168.1.30']);
+  const down = await checkLocalOracle('192.168.1.30', { ensureTransfer: async () => { throw new Error('no listener'); }, ensureSave: async () => {} });
+  assert.equal(down.ok, false);
+  assert.deepEqual(down.steps.map(step => step.state), ['fail', 'skip', 'skip']);
+  const noSave = await checkLocalOracle('192.168.1.30', { ensureTransfer: async () => {}, ensureSave: async () => { throw new Error('9023 closed'); }, probe: async () => 40 });
+  assert.equal(noSave.ok, true, 'transfers only need the keys');
+  await assert.rejects(checkLocalOracle('my-ps5', { ensureTransfer: async () => {}, ensureSave: async () => {} }), /IPv4 address/);
 });

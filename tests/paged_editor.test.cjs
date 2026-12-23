@@ -1,7 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { open } = require('../dist/ui/paged_editor.js');
-const editorBytes = require('../dist/ui/editor_bytes.js');
+const { open } = require('../electron/paged_editor.js');
+const editorBytes = require('../electron/editor_bytes.js');
 
 function fixture(data, pageSize = 8) {
   const calls = [];

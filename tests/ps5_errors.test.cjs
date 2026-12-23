@@ -2,7 +2,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { JSDOM } = require('jsdom');
-const errors = require('../dist/ui/ps5_errors.js');
+const errors = require('../electron/ps5_errors.js');
 
 const UPLOAD_LOG = [
   '[cmd] request cmd=0x91 sub=1 version=0x140 size=88',
@@ -106,14 +106,14 @@ test('the lookup button opens the code through the main process when no opener i
   global.window = dom.window;
   dom.window.saveTransfer = { openErrorLookup: async code => { asked.push(code); } };
   try {
-    delete require.cache[require.resolve('../dist/ui/ps5_errors.js')];
-    const fresh = require('../dist/ui/ps5_errors.js');
+    delete require.cache[require.resolve('../electron/ps5_errors.js')];
+    const fresh = require('../electron/ps5_errors.js');
     fresh.show(fresh.screenCode('CE-30001-4'), { document: dom.window.document });
     dom.window.document.querySelector('.ps5-error-lookup').click();
     assert.deepEqual(asked, ['CE-30001-4']);
   } finally {
     delete global.window;
-    delete require.cache[require.resolve('../dist/ui/ps5_errors.js')];
+    delete require.cache[require.resolve('../electron/ps5_errors.js')];
   }
   dom.window.close();
 });

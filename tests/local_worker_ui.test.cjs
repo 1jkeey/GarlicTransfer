@@ -25,14 +25,14 @@ async function app() {
   const info = { root: '/workspace', titleId: 'PPSA12345', accountId: '0000000000000001', files: [] };
   const entry = { id: 'PPSA12345', title: 'PPSA12345', name: 'PC Adventure', owner: 'unassigned', localSource: 'pc',
     files: [{ file: 'sdimg_DATA', path: 'PPSA12345/sdimg_DATA', size: 4096 }] };
-  const dom = new JSDOM(fs.readFileSync(path.join(sourceRoot, 'dist/ui/index.html'), 'utf8'), {
-    url: `file://${path.join(sourceRoot, 'dist/ui/index.html')}`,
+  const dom = new JSDOM(fs.readFileSync(path.join(sourceRoot, 'electron/index.html'), 'utf8'), {
+    url: `file://${path.join(sourceRoot, 'electron/index.html')}`,
     runScripts: 'dangerously', resources: 'usable', virtualConsole: console,
     beforeParse(window) {
       window.TextEncoder = TextEncoder;
       window.TextDecoder = TextDecoder;
       window.eval(fs.readFileSync(path.join(__dirname, 'fixtures/cmp_bridge.js'), 'utf8'));
-      const loader = require('./support/skins.cjs'), skins = path.join(sourceRoot, 'data/skins');
+      const loader = require('../electron/skins.cjs'), skins = path.join(sourceRoot, 'electron/skins');
       window.saveTransfer.getSkins = async () => loader.loadSkins(skins, '/nonexistent');
       window.saveTransfer.getSkinMascot = async id => loader.getSkinMascot(skins, '/nonexistent', id);
       window.saveTransfer.openSkinsFolder = async () => '/Skins';

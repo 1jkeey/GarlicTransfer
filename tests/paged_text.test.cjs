@@ -1,6 +1,6 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { find, validate } = require('../dist/ui/paged_text.js');
+const { find, validate } = require('../electron/paged_text.js');
 
 function fixture(input, maximum) {
   const bytes = typeof input === 'string' ? Buffer.from(input) : input;

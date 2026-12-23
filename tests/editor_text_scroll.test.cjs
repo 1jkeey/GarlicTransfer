@@ -1,6 +1,6 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { create } = require('../dist/ui/editor_text_scroll.js');
+const { create } = require('../electron/editor_text_scroll.js');
 
 function fixture(text, columns = 3) {
   let mirrors = 0, measurements = 0;
