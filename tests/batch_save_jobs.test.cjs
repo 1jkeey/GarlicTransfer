@@ -391,3 +391,14 @@ test('hosted PS5 encryption uploads five compatible saves in a single job', asyn
   assert.deepEqual(JSON.parse(output.stdout).sort(), f.saves.map(save => save.titleId + '/' + save.encryptedName).sort());
   await assertClean(f);
 });
+
+test('hosted PS5 encryption refuses, before the upload, files that no longer fit in the save image (#109)', async t => {
+  const f = await fixture(t, { hosted: true });
+  // A bigger slot copied over a smaller one: 9 blocks of data in an 8-block image.
+  await fsp.writeFile(path.join(f.saves[2].root, 'game.dat'), Buffer.alloc(9 * 65536));
+  await assert.rejects(f.api.runSaveJob({
+    ...f.options, useRemoteOracle: true, useCurrentAccount: false, workerKey: 'test-key', targetTitleId: '',
+  }), /no longer fit in its PS5 save image \(0\.5 MiB\)/);
+  assert.equal(f.calls.hosted.filter(call => call.method === 'POST').length, 0, 'nothing sent to GarlicSaves');
+  await assertClean(f);
+});

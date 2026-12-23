@@ -1,7 +1,7 @@
 // Telling a closed GarlicSaves free queue from a full one (electron/free_queue.cjs).
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { closedMessage, closedFromStats, freeQueueState, createFreeQueueGate, CLOSED, dailyLimitMessage } = require('../electron/free_queue.cjs');
+const { closedMessage, closedFromStats, freeQueueState, createFreeQueueGate, CLOSED, FULL, fullMessage, dailyLimitMessage } = require('../electron/free_queue.cjs');
 
 test('a daily-limit answer is told apart from a busy queue', () => {
   for (const text of ['Daily limit reached (50 jobs per day).', 'You have reached your free job limit for today.',
@@ -26,6 +26,25 @@ test('a closed-queue message is told apart from a full or busy queue', () => {
     '',
     undefined,
   ]) assert.equal(closedMessage(text), false, String(text));
+});
+
+test('a full free queue in its cooldown is not read as closed, even when it says priority only (#112)', () => {
+  for (const text of [
+    'The free queue is full. Priority members only until it reopens in 6 minutes.',
+    'Free queue is in cooldown (priority only). Try again in 5 minutes.',
+    'Free queue is full (500 jobs). Wait until the queue drops below 500 or use Priority.',
+    'The free queue reopens in 3 minutes; priority members only until then.',
+  ]) {
+    assert.equal(fullMessage(text), true, text);
+    assert.equal(closedMessage(text), false, text);
+  }
+  assert.equal(fullMessage('Priority members only'), false);
+  assert.match(FULL, /reopens by itself/);
+  assert.notEqual(FULL, CLOSED);
+  // Statistics during the cooldown: closed, maybe empty, but reopening.
+  assert.equal(freeQueueState({ freeQueueClosed: true, freeQueued: 0, freeQueueCooldown: true }), 'full');
+  assert.equal(freeQueueState({ freeQueueClosed: true, freeQueued: 0, freeQueueReopenIn: 240 }), 'full');
+  assert.equal(closedFromStats({ freeQueueClosed: true, freeQueued: 0, freeQueueCooldown: true }), false);
 });
 
 test('the free queue is open, closed, full or unknown', () => {

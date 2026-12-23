@@ -3,6 +3,10 @@ const { registerSkinScheme, registerSkinHandler } = require('./skin_protocol.cjs
 const { resolveMetadata, readManifestEntry, localSaveFile, consoleManifest } = require('./download_layout.cjs');
 const { metadataPath, otherDataPath, consoleProfilePath } = require('./folder_paths.js');
 const externalFiles = require('./external_files.cjs');
+// The Python backend reads and writes UTF-8 whatever the Windows code page:
+// with a Chinese (GBK) code page, a folder name in Chinese in the JSON sent on
+// standard input stopped pairing with "Invalid escape" (#108).
+if (process.env && !process.env.PYTHONUTF8) process.env.PYTHONUTF8 = '1';
 const { app, BrowserWindow, ipcMain, dialog, shell, protocol, session, Notification } = require('electron');
 const { spawn } = require('node:child_process');
 const fs = require('node:fs');
@@ -213,6 +217,9 @@ function pairWaitSeconds(options) {
   return (Number.isFinite(minutes) && minutes >= 1 && minutes <= 30 ? Math.round(minutes) : 5) * 60;
 }
 
+// Refusals that asking again cannot change today: pairing stops on them.
+const FINAL_ORACLE_CODES = new Set(['FREE_QUEUE_CLOSED', 'FREE_DAILY_LIMIT']);
+
 async function ensureOracle(options, session) {
   if (options.useRemoteOracle) {
     if (!options.workerKey) {
@@ -231,6 +238,10 @@ async function ensureOracle(options, session) {
       proxyUrl: options.proxyUrl,
       ...(options.oracleWaitMs ? { waitMs: options.oracleWaitMs } : {}),
       onLog: (message) => { if (!session || active === session) send('log', { message }); },
+      // Pairing asks the oracle again after a passing error.
+      onFailure: (error) => {
+        if (session?.kind === 'pair' && active === session && FINAL_ORACLE_CODES.has(error.code)) finish(error, session);
+      },
     });
     if (session && active !== session) { stopRemoteOracle(relay); return; }
     oracleRelay = relay;

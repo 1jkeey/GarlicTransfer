@@ -1,12 +1,31 @@
+<div align="center">
+
+<img src="electron/icon-256.png" width="128" height="128" alt="GarlicTransfer">
+
 # GarlicTransfer
 
+**Upload and download PS5 saves to a latest-firmware console. Without a jailbreak.**
+
+[![Latest release](https://img.shields.io/github/v/release/earthonion/GarlicTransfer?style=for-the-badge&label=latest&color=8a5cf6)](https://github.com/earthonion/GarlicTransfer/releases/latest)
+[![Total downloads](https://img.shields.io/github/downloads/earthonion/GarlicTransfer/total?style=for-the-badge&label=downloads&color=2ea44f)](https://github.com/earthonion/GarlicTransfer/releases)
+[![Latest release downloads](https://img.shields.io/github/downloads/earthonion/GarlicTransfer/latest/total?style=for-the-badge&label=latest%20release&color=0a84ff)](https://github.com/earthonion/GarlicTransfer/releases/latest)
+
+[![Windows](https://img.shields.io/badge/Windows-0078D4?style=flat-square&logo=windows&logoColor=white)](https://github.com/earthonion/GarlicTransfer/releases/latest)
+[![macOS](https://img.shields.io/badge/macOS-000000?style=flat-square&logo=apple&logoColor=white)](https://github.com/earthonion/GarlicTransfer/releases/latest)
+[![Linux](https://img.shields.io/badge/Linux-FCC624?style=flat-square&logo=linux&logoColor=black)](https://github.com/earthonion/GarlicTransfer/releases/latest)
+[![Android](https://img.shields.io/badge/Android-3DDC84?style=flat-square&logo=android&logoColor=white)](https://github.com/earthonion/GarlicTransfer/releases/latest)
+[![iOS](https://img.shields.io/badge/iOS%20%2F%20iPadOS-007AFF?style=flat-square&logo=apple&logoColor=white)](#ios--ipados)
+[![License: GPL-3.0](https://img.shields.io/github/license/earthonion/GarlicTransfer?style=flat-square&color=blue)](LICENSE)
+
+<a href="https://github.com/earthonion/GarlicTransfer/releases/latest"><strong>Download</strong></a> · <a href="https://github.com/earthonion/GarlicTransfer/issues/new">Report a bug</a> · <a href="https://garlicsaves.com">GarlicSaves</a> · <a href="https://ko-fi.com/earthonion">Support</a>
+
 [English](README.md) | [简体中文](README.zh-CN.md)
+
+</div>
 
 > [!NOTE]
 > **THIS ONLY WORKS ON LATEST FIRMWARE**
 > Do not use Sony blocking DNS for this tool
-
-Upload and Download PS5 saves to a latest firmware console. Without a jailbreak.
 
 GarlicTransfer is an Electron application for downloading PS5 save containers to a PC and uploading selected saves back to a console through Sony's Data Transfer protocol. It supports local PPR oracles on a jailbroken PS5 and volunteer workers through HTOS.
 
@@ -29,11 +48,13 @@ Console-to-PC downloading has been exercised on 13.60. On one tested 14.22 conso
 
 ## iOS / iPadOS
 
-Native PS5 save management for iPhone and iPad, developed and maintained by [jxz4y](https://github.com/jxz4y).
+Native PS5 save management for iPhone and iPad. The iOS port was started by [@jxzvyy](https://github.com/jxzvyy) (formerly jxz4y), who is back on GitHub and continues the standalone app in [jxzvyy/GarlicTransfer-iOS](https://github.com/jxzvyy/GarlicTransfer-iOS). The version below is built from [`ios/`](ios/) in this repository and published with every GarlicTransfer release.
 
-[![GitHub Repository](https://img.shields.io/badge/GitHub-GarlicTransfer--iOS-181717?style=for-the-badge&logo=github)](https://github.com/jxz4y/GarlicTransfer-iOS)
-[![Latest Release](https://img.shields.io/github/v/release/jxz4y/GarlicTransfer-iOS?style=for-the-badge&label=Download&color=007AFF)](https://github.com/jxz4y/GarlicTransfer-iOS/releases/latest)
-[![Report an Issue](https://img.shields.io/badge/Report_an_Issue-GitHub-red?style=for-the-badge&logo=github)](https://github.com/jxz4y/GarlicTransfer-iOS/issues)
+[![Download the IPA](https://img.shields.io/github/v/release/earthonion/GarlicTransfer?style=for-the-badge&label=Download%20IPA&logo=apple&color=007AFF)](https://github.com/earthonion/GarlicTransfer/releases/latest)
+[![Report an Issue](https://img.shields.io/badge/Report_an_Issue-GitHub-red?style=for-the-badge&logo=github)](https://github.com/earthonion/GarlicTransfer/issues/new)
+
+> [!WARNING]
+> The old source `https://github.com/jxz4y/GarlicTransfer-iOS/releases/latest/download/sideload-source.json` no longer answers: remove it from SideStore, AltStore or Feather. Then install the IPA from this repository's releases, or follow the new repository, [jxzvyy/GarlicTransfer-iOS](https://github.com/jxzvyy/GarlicTransfer-iOS).
 
 ### Before you install
 
@@ -44,31 +65,11 @@ Native PS5 save management for iPhone and iPad, developed and maintained by [jxz
 
 ### Installation
 
-Choose your sideloading app below to add the update source, or install the IPA manually.
-
-<p>
-  <a href="https://altdirect.app/?url=https%3A%2F%2Fgithub.com%2Fjxz4y%2FGarlicTransfer-iOS%2Freleases%2Flatest%2Fdownload%2Fsideload-source.json&amp;r=feather"><img src="https://img.shields.io/badge/Feather-Add%20Source-3478F6?style=flat" alt="Add source to Feather"></a>
-  <a href="https://altdirect.app/?url=https%3A%2F%2Fgithub.com%2Fjxz4y%2FGarlicTransfer-iOS%2Freleases%2Flatest%2Fdownload%2Fsideload-source.json&amp;r=sidestore"><img src="https://img.shields.io/badge/SideStore-Add%20Source-6854D9?style=flat" alt="Add source to SideStore"></a>
-  <a href="https://altdirect.app/?url=https%3A%2F%2Fgithub.com%2Fjxz4y%2FGarlicTransfer-iOS%2Freleases%2Flatest%2Fdownload%2Fsideload-source.json&amp;r=altstore"><img src="https://img.shields.io/badge/AltStore%20Classic-Add%20Source-198754?style=flat" alt="Add source to AltStore Classic"></a>
-  <a href="https://altdirect.app/?url=https%3A%2F%2Fgithub.com%2Fjxz4y%2FGarlicTransfer-iOS%2Freleases%2Flatest%2Fdownload%2Fsideload-source.json&amp;r=livecontainer"><img src="https://img.shields.io/badge/LiveContainer-Add%20Source-475569?style=flat" alt="Add source to LiveContainer"></a>
-</p>
-
-<details>
-<summary><strong>Manual installation and source URL</strong></summary>
-
-1. Download the IPA from [Releases](https://github.com/jxz4y/GarlicTransfer-iOS/releases/latest).
+1. Download `GarlicTransfer-iOS-<version>.ipa` from the [latest release](https://github.com/earthonion/GarlicTransfer/releases/latest).
 2. Sign and install it using [SideStore](https://sidestore.io/), [AltStore Classic](https://faq.altstore.io/altstore-classic/your-altstore), [Sideloadly](https://sideloadly.io/) or another compatible signing method.
 3. Open GarlicTransfer and allow Local Network access.
 
-Alternatively, copy this source URL into a compatible signing app:
-
-```text
-https://github.com/jxz4y/GarlicTransfer-iOS/releases/latest/download/sideload-source.json
-```
-
-The source lists stable public releases. Signing app compatibility may vary. AltStore PAL is not supported. Preserve existing app data when updating to keep saves and settings.
-
-</details>
+Preserve existing app data when updating to keep saves and settings. AltStore PAL is not supported.
 
 ### First-time setup
 
@@ -81,7 +82,7 @@ The source lists stable public releases. Signing app compatibility may vary. Alt
 > [!IMPORTANT]
 > Keep the app open during transfers and back up saves before uploading.
 
-[Full iOS instructions](https://github.com/jxz4y/GarlicTransfer-iOS#readme) · [Upstream iOS source and build instructions](ios/README.md)
+[iOS source and build instructions](ios/README.md)
 
 ## Requirements
 

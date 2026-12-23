@@ -151,3 +151,122 @@ test('pairing preserves the local relay host and port in the original options', 
   assert.match(source, /await ensureOracle\(Object\.assign\(options, \{ oracleWaitMs: pairWaitSeconds\(options\) \* 1000 \}\), session\)/);
   assert.doesNotMatch(source, /await ensureOracle\(\{ \.\.\.options, oracleWaitMs:/);
 });
+
+// GarlicSaves that does not answer, or answers an error page, is asked again
+// instead of using up the pairing window.
+const KEYS = { key1: '11'.repeat(16), key2: '22'.repeat(16), nonce1: '33'.repeat(4), nonce2: '44'.repeat(4) };
+
+async function relayAgainst(t, handler, options = {}) {
+  const server = http.createServer(handler);
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  const logs = [];
+  const relay = await startRemoteOracle({
+    serverUrl: `http://127.0.0.1:${server.address().port}`, workerKey: 'worker-key', onLog: message => logs.push(message),
+    timing: { submitTimeoutMs: 300, requestTimeoutMs: 300, pauseMs: 50 }, ...options,
+  });
+  t.after(() => {
+    stopRemoteOracle(relay);
+    server.closeAllConnections();
+    server.close();
+  });
+  return { relay, logs };
+}
+
+function askKeys(relay) {
+  const socket = net.createConnection({ host: '127.0.0.1', port: relay.port });
+  const chunks = [];
+  socket.on('data', chunk => chunks.push(chunk));
+  socket.write(Buffer.alloc(32, 7));
+  const done = new Promise(resolve => socket.once('close', () => resolve(Buffer.concat(chunks))));
+  return { socket, done };
+}
+
+test('remote oracle asks again when the job submission does not answer, with the same idempotency key', async t => {
+  const keys = [];
+  const { relay, logs } = await relayAgainst(t, (request, response) => {
+    request.resume();
+    request.on('end', () => {
+      if (request.method === 'POST') {
+        keys.push(request.headers['idempotency-key']);
+        if (keys.length === 1) return; // hangs: the relay gives up on it
+        response.end(JSON.stringify({ job_id: 'ppr-job', job_token: 'read-secret' }));
+      } else if (request.url.endsWith('/result')) response.end(JSON.stringify(KEYS));
+      else response.end(JSON.stringify({ status: 'done', logs: [] }));
+    });
+  });
+  const keysOut = await askKeys(relay).done;
+  assert.equal(keysOut.length, 40, logs.join('\n'));
+  assert.equal(keys.length, 2);
+  assert.equal(keys[0], keys[1]);
+  assert.ok(logs.some(line => /job submission: no answer, trying again/.test(line)), logs.join('\n'));
+  assert.ok(logs.includes('[oracle] asking GarlicSaves for the PPR keys'));
+});
+
+test('remote oracle reads past an HTML error page from GarlicSaves', async t => {
+  let polls = 0;
+  const { relay, logs } = await relayAgainst(t, (request, response) => {
+    request.resume();
+    request.on('end', () => {
+      if (request.method === 'POST') return response.end(JSON.stringify({ job_id: 'ppr-job', job_token: 'read-secret' }));
+      if (request.url.endsWith('/result')) return response.end(JSON.stringify(KEYS));
+      polls++;
+      if (polls === 1) {
+        response.statusCode = 502;
+        return response.end('<html><body><h1>502 Bad Gateway</h1></body></html>');
+      }
+      response.end(JSON.stringify({ status: 'done', logs: [] }));
+    });
+  });
+  const keysOut = await askKeys(relay).done;
+  assert.equal(keysOut.length, 40, logs.join('\n'));
+  assert.ok(logs.some(line => /job status: (?:error page|HTTP 502), trying again/.test(line)), logs.join('\n'));
+});
+
+test('remote oracle stops asking GarlicSaves once the pairing ends', async t => {
+  let polls = 0;
+  const { relay } = await relayAgainst(t, (request, response) => {
+    request.resume();
+    request.on('end', () => {
+      if (request.method === 'POST') return response.end(JSON.stringify({ job_id: 'ppr-job', job_token: 'read-secret' }));
+      polls++;
+      response.end(JSON.stringify({ status: 'queued', queue_position: 9, queue_total: 9, logs: [] }));
+    });
+  });
+  const { done } = askKeys(relay);
+  await new Promise(resolve => setTimeout(resolve, 2500));
+  // The app stops the relay when the pairing ends.
+  stopRemoteOracle(relay);
+  await done;
+  const seen = polls;
+  await new Promise(resolve => setTimeout(resolve, 2500));
+  assert.ok(seen >= 1);
+  assert.ok(polls <= seen + 1, `still polling: ${seen} then ${polls}`);
+});
+
+test('a full free queue is logged as full with GarlicSaves\' own words, not as closed (#112)', async t => {
+  const { FULL } = require('../electron/free_queue.cjs');
+  const { relay, logs } = await relayAgainst(t, (request, response) => {
+    request.resume();
+    request.on('end', () => {
+      response.statusCode = 429;
+      response.end(JSON.stringify({ error: 'The free queue is full. Priority members only until it reopens in 6 minutes.' }));
+    });
+  });
+  await askKeys(relay).done;
+  assert.ok(logs.includes(`[oracle] ${FULL}`), logs.join('\n'));
+  assert.ok(logs.some(line => line.startsWith('[oracle] GarlicSaves said: The free queue is full.')), logs.join('\n'));
+  assert.ok(!logs.some(line => /until further notice/.test(line)), logs.join('\n'));
+});
+
+test('a refusal is reported once, so pairing can stop on the ones that last', async t => {
+  const failures = [];
+  const { relay } = await relayAgainst(t, (request, response) => {
+    request.resume();
+    request.on('end', () => {
+      response.statusCode = 429;
+      response.end(JSON.stringify({ error: 'Daily limit reached: 50 jobs per day.' }));
+    });
+  }, { onFailure: error => failures.push(error.code) });
+  await askKeys(relay).done;
+  assert.deepEqual(failures, ['FREE_DAILY_LIMIT']);
+});

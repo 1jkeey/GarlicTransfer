@@ -96,7 +96,19 @@ jobs:
         run: python3 -m unittest discover -s Scripts -p 'test_*.py'
       - name: Swift core tests
         run: swift test
+      # A runner can lose the network for a moment (ENOTFOUND): try once more.
       - name: Retrieve renamed personal helper
+        id: helper
+        continue-on-error: true
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          name: renamed-personal-helper
+          path: ${{ runner.temp }}/personal-helper
+      - name: Wait before retrieving it again
+        if: steps.helper.outcome == 'failure'
+        run: sleep 60
+      - name: Retrieve renamed personal helper (second try)
+        if: steps.helper.outcome == 'failure'
         uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
         with:
           name: renamed-personal-helper

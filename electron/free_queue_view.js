@@ -23,7 +23,8 @@
   // The same rule as the main process (free_queue.cjs, freeQueueState).
   function state(status) {
     if (!status || typeof status !== 'object' || status.error) return 'unknown';
-    if (status.freeQueueClosed === true) return status.freeQueued === 0 ? 'closed' : 'full';
+    const cooldown = status.freeQueueCooldown === true || (Number.isSafeInteger(status.freeQueueReopenIn) && status.freeQueueReopenIn > 0);
+    if (status.freeQueueClosed === true) return status.freeQueued === 0 && !cooldown ? 'closed' : 'full';
     if (status.freeQueueClosed === false || Number.isSafeInteger(status.freeQueued)) return 'open';
     return 'unknown';
   }
