@@ -1,0 +1,347 @@
+//! Encrypt / Decrypt from the commands of the interface to the files on disk,
+//! with a GarlicSaves of the tests: an "encrypted" image is a header and the
+//! ZIP of the save folder, so what comes back can be compared.
+use garlic_core::app::{App, Places};
+use garlic_core::files;
+use garlic_core::testing::TestHost;
+use serde_json::{json, Value};
+use std::io::{Cursor, Read, Write};
+use std::net::{TcpListener, TcpStream};
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex};
+
+const OWNER: &str = "0011223344556677";
+const TARGET: &str = "0102030405060708";
+const TITLE: &str = "PPSA12345";
+type Files = Vec<(String, Vec<u8>)>;
+
+fn zipped(files: &Files) -> Vec<u8> {
+    let mut archive = zip::ZipWriter::new(Cursor::new(Vec::new()));
+    for (name, data) in files {
+        archive.start_file(name, zip::write::SimpleFileOptions::default()).unwrap();
+        archive.write_all(data).unwrap();
+    }
+    archive.finish().unwrap().into_inner()
+}
+
+fn unzipped(data: &[u8]) -> Files {
+    let mut archive = zip::ZipArchive::new(Cursor::new(data)).unwrap();
+    (0..archive.len()).filter_map(|index| {
+        let mut file = archive.by_index(index).unwrap();
+        let mut data = Vec::new();
+        file.read_to_end(&mut data).unwrap();
+        file.is_file().then(|| (file.name().to_string(), data))
+    }).collect()
+}
+
+fn sfo(account: &str, title: &str) -> Vec<u8> {
+    let account = u64::from_str_radix(account, 16).unwrap().to_le_bytes().to_vec();
+    let values: [(&str, u16, Vec<u8>); 3] = [("ACCOUNT_ID", 4, account), ("DETAIL", 0x0204, format!("{title}-save\0").into_bytes()), ("TITLE_ID", 0x0204, format!("{title}\0").into_bytes())];
+    let (mut table, mut keys, mut data) = (Vec::new(), Vec::new(), Vec::new());
+    for (name, format, value) in &values {
+        table.extend((keys.len() as u16).to_le_bytes());
+        table.extend(format.to_le_bytes());
+        for number in [value.len(), 16, data.len()] {
+            table.extend((number as u32).to_le_bytes());
+        }
+        keys.extend(name.bytes().chain([0]));
+        let mut value = value.clone();
+        value.resize(16, 0);
+        data.extend(value);
+    }
+    let start = 20 + table.len();
+    let mut file = b"\0PSF\x01\x01\0\0".to_vec();
+    for number in [start, start + keys.len(), values.len()] {
+        file.extend((number as u32).to_le_bytes());
+    }
+    [file, table, keys, data].concat()
+}
+
+/// What a decrypted PS5 save holds.
+fn save(name: &str, content: &str) -> Files {
+    let chives = json!({ "schema_version": 1, "platform": "PS5", "title_id": TITLE, "encrypted_name": name, "original_image_size_bytes": 1048576,
+        "pfs": { "version": 2, "block_size_bytes": 32768, "block_count": 32 } });
+    vec![("sce_sys/param.sfo".into(), sfo(OWNER, TITLE)), ("sce_sys/keystone".into(), vec![1; 96]), ("chives.json".into(), chives.to_string().into_bytes()),
+        ("game.dat".into(), content.into()), ("PS5IMAGE".into(), b"image".to_vec())]
+}
+
+fn image(files: &Files, account: &str) -> Vec<u8> {
+    let mut data = vec![0; 0x900];
+    data[0x800..0x808].copy_from_slice(b"pfsSKKey");
+    data[0x20..0x30].copy_from_slice(account.as_bytes());
+    data.extend(zipped(files));
+    // Far enough from the end not to be taken for a ZIP.
+    data.resize(data.len() + 70_000, 0);
+    data
+}
+
+/// The ZIP ends where its last record ends: the rest of the image is empty.
+fn saved(image: &[u8]) -> Files {
+    let end = image.windows(4).rposition(|four| four == b"PK\x05\x06").unwrap() + 22;
+    unzipped(&image[0x900..end])
+}
+
+fn content(image: &[u8]) -> (String, String) {
+    let files = saved(image);
+    let game = files.iter().find(|file| file.0 == "game.dat").unwrap();
+    (String::from_utf8_lossy(&image[0x20..0x30]).into(), String::from_utf8_lossy(&game.1).into())
+}
+
+// ---- GarlicSaves ----
+
+struct Form { fields: Vec<(String, String)>, files: Files }
+
+fn form(boundary: &str, body: &[u8]) -> Form {
+    let mark = format!("--{boundary}").into_bytes();
+    let starts: Vec<usize> = body.windows(mark.len()).enumerate().filter(|(_, part)| *part == mark).map(|(at, _)| at).collect();
+    let mut form = Form { fields: Vec::new(), files: Vec::new() };
+    for pair in starts.windows(2) {
+        let part = &body[pair[0] + mark.len() + 2..pair[1] - 2];
+        let end = part.windows(4).position(|four| four == b"\r\n\r\n").unwrap();
+        let (head, data) = (String::from_utf8_lossy(&part[..end]).to_string(), part[end + 4..].to_vec());
+        let quoted = |name: &str| head.split(&format!("{name}=\"")).nth(1).map(|rest| rest.split('"').next().unwrap().to_string());
+        match quoted("filename") { Some(file) => form.files.push((file, data)), None => form.fields.push((quoted(" name").unwrap(), String::from_utf8(data).unwrap())) }
+    }
+    form
+}
+
+/// The account of param.sfo goes to PS5 workers in its byte order.
+fn account_of(sent: &str) -> String {
+    let mut bytes = hex::decode(sent).unwrap();
+    bytes.reverse();
+    hex::encode(bytes)
+}
+
+fn work(form: &Form) -> Vec<u8> {
+    let field = |name: &str| form.fields.iter().find(|field| field.0 == name).map_or("", |field| &field.1);
+    match field("operation") {
+        "decrypt" if form.files.len() == 1 => zipped(&saved(&form.files[0].1)),
+        "decrypt" => zipped(&form.files.iter().flat_map(|(name, data)| saved(data).into_iter().map(move |(file, data)| (format!("{name}/{file}"), data))).collect()),
+        "resign" => zipped(&vec![(form.files[0].0.clone(), image(&saved(&form.files[0].1), &account_of(field("account_id"))))]),
+        _ => {
+            // One save at the root of the ZIP, or one folder for each save.
+            let sent = unzipped(&form.files[0].1);
+            let mut saves: Vec<(String, Files)> = Vec::new();
+            for (name, data) in sent {
+                let root = name.strip_suffix("game.dat").or(name.strip_suffix("chives.json")).or(name.strip_suffix("PS5IMAGE"))
+                    .or(name.split_once("sce_sys/").map(|parts| parts.0)).unwrap().to_string();
+                let file = name[root.len()..].to_string();
+                match saves.iter_mut().find(|save| save.0 == root) { Some(save) => save.1.push((file, data)), None => saves.push((root, vec![(file, data)])) }
+            }
+            zipped(&saves.into_iter().map(|(_, files)| {
+                let chives: Value = serde_json::from_slice(&files.iter().find(|file| file.0 == "chives.json").unwrap().1).unwrap();
+                let name = chives["encrypted_name"].as_str().unwrap();
+                let mut image = image(&files, &account_of(field("account_id")));
+                image.resize(1_048_576, 0);
+                (name.to_string(), image)
+            }).collect())
+        }
+    }
+}
+
+fn serve(mut socket: TcpStream, jobs: Arc<Mutex<Vec<Vec<u8>>>>, orders: Arc<Mutex<Vec<String>>>) {
+    let (mut request, mut buffer) = (Vec::new(), vec![0; 1 << 16]);
+    let (head, start) = loop {
+        let size = socket.read(&mut buffer).unwrap();
+        request.extend(&buffer[..size]);
+        if let Some(at) = request.windows(4).position(|four| four == b"\r\n\r\n") {
+            break (String::from_utf8_lossy(&request[..at]).to_string(), at + 4);
+        }
+        assert!(size > 0);
+    };
+    let header = |name: &str| head.lines().find(|line| line.to_lowercase().starts_with(name)).map(|line| line[name.len()..].trim().to_string()).unwrap_or_default();
+    let length: usize = header("content-length:").parse().unwrap_or(0);
+    while request.len() < start + length {
+        let size = socket.read(&mut buffer).unwrap();
+        assert!(size > 0);
+        request.extend(&buffer[..size]);
+    }
+    let path = head.split(' ').nth(1).unwrap().to_string();
+    let answer = if head.starts_with("POST") {
+        let form = form(header("content-type:").split("boundary=").nth(1).unwrap(), &request[start..]);
+        orders.lock().unwrap().push(form.fields.iter().map(|(name, value)| format!("{name}={value}")).collect::<Vec<_>>().join("&"));
+        let mut jobs = jobs.lock().unwrap();
+        jobs.push(work(&form));
+        json!({ "job_id": format!("j{}", jobs.len() - 1), "job_token": "token" }).to_string().into_bytes()
+    } else if path.ends_with("/result") {
+        let id: usize = path.split('/').rev().nth(1).unwrap()[1..].parse().unwrap();
+        jobs.lock().unwrap()[id].clone()
+    } else {
+        br#"{"status":"done","logs":[]}"#.to_vec()
+    };
+    write!(socket, "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n", answer.len()).unwrap();
+    socket.write_all(&answer).unwrap();
+}
+
+// ---- The app ----
+
+struct Fixture { root: PathBuf, app: Arc<App>, host: Arc<TestHost>, address: String, orders: Arc<Mutex<Vec<String>>> }
+
+impl Drop for Fixture {
+    fn drop(&mut self) {
+        self.app.close();
+        let _ = files::remove_tree(&self.root);
+    }
+}
+
+impl Fixture {
+    fn new() -> Self {
+        let root = files::real_path(files::temporary_folder(&std::env::temp_dir(), "garlic-jobs-").unwrap()).unwrap();
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let address = format!("http://{}", listener.local_addr().unwrap());
+        let (jobs, orders) = (Arc::default(), Arc::<Mutex<Vec<String>>>::default());
+        let kept = orders.clone();
+        std::thread::spawn(move || for socket in listener.incoming() {
+            let (jobs, orders) = (Arc::clone(&jobs), Arc::clone(&kept));
+            std::thread::spawn(move || serve(socket.unwrap(), jobs, orders));
+        });
+        let host = Arc::new(TestHost::default());
+        let places = Places { data: root.join("data"), documents: root.clone(), downloads: root.clone(), temp: root.join("temp"), library: root.join("library"),
+            config: root.join("data/config.ini"), skins: root.join("Skins"), resources: Path::new(env!("CARGO_MANIFEST_DIR")).join("../.."), version: "0.6.0".into(), ..Places::default() };
+        std::fs::create_dir_all(root.join("library")).unwrap();
+        let app = App::new(places, host.clone());
+        Self { root, app, host, address, orders }
+    }
+
+    fn call(&self, command: &str, options: Value) -> Result<Value, String> {
+        self.app.call(command, &[options]).map_err(|error| error.message)
+    }
+
+    /// The options of the page, with the storage it shows.
+    fn options(&self, more: Value) -> Value {
+        let state = self.call("storage:state", Value::Null).unwrap();
+        let mut options = json!({ "useRemoteOracle": true, "serverUrl": self.address, "workerKey": "key", "proxyUrl": "", "oracleHost": "", "storageRoot": state["root"], "localRoot": state["root"], "localSource": "pc" });
+        options.as_object_mut().unwrap().extend(more.as_object().unwrap().clone());
+        options
+    }
+
+    fn stored(&self, account: &str, name: &str) -> PathBuf {
+        self.root.join("library/Saves").join(account).join(TITLE).join(name)
+    }
+
+    fn store(&self, name: &str, text: &str) {
+        let file = self.stored(OWNER, name);
+        std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+        std::fs::write(file, image(&save(name, text), OWNER)).unwrap();
+    }
+
+    /// {entryId, files, scope} of the only game folder of the storage.
+    fn game(&self) -> Value {
+        let inventory = self.call("storage:inventory", Value::Null).unwrap();
+        let entries = inventory["entries"].as_array().unwrap();
+        let chosen: Vec<Value> = entries.iter().flat_map(|entry| entry["files"].as_array().unwrap().iter().map(|file| json!({ "entryId": entry["id"], "filename": file["file"] }))).collect();
+        json!({ "entryId": entries[0]["id"], "filename": chosen[0]["filename"], "files": chosen, "scope": { "owner": OWNER, "titleId": TITLE, "platform": "ps5" } })
+    }
+
+    fn game_options(&self, more: Value) -> Value {
+        let mut options = self.options(self.game());
+        options.as_object_mut().unwrap().extend(more.as_object().unwrap().clone());
+        options
+    }
+}
+
+#[test]
+fn decrypts_edits_and_encrypts_a_save_of_the_library() {
+    let f = Fixture::new();
+    f.store("SLOT1", "first");
+    let opened = f.call("save-editor:decrypt-selection", f.game_options(json!({}))).unwrap();
+    let workspace = opened["workspace"].as_str().unwrap();
+    assert_eq!((opened["saveCount"].as_u64(), opened["info"]["titleId"].as_str()), (Some(1), Some(TITLE)));
+    let read = f.call("save-editor:read", json!({ "root": workspace, "path": "game.dat" })).unwrap();
+    assert_eq!(read["data"], "Zmlyc3Q=");
+    f.call("save-editor:write", json!({ "root": workspace, "path": "game.dat", "data": "c2Vjb25k" })).unwrap();
+    // Exported as a ZIP of the decrypted files.
+    f.host.answer_files(&[&f.root.join("decrypted.zip")]);
+    f.call("save-editor:export-decrypted", opened["temporaryId"].clone()).unwrap();
+    assert!(unzipped(&files::read(f.root.join("decrypted.zip")).unwrap()).iter().any(|file| file.1 == b"second"));
+    // Encrypted for the original, then for a file.
+    let made = f.call("save-editor:encrypt-local", f.options(json!({ "workspace": workspace, "useCurrentAccount": true, "batchSaveName": "SLOT1" }))).unwrap();
+    assert_eq!(content(&files::read(made["output"].as_str().unwrap()).unwrap()), (OWNER.into(), "second".into()));
+    let output = f.root.join("encrypted.zip");
+    f.call("save-editor:job", f.options(json!({ "operation": "encrypt", "workspace": workspace, "accountId": TARGET, "output": output }))).unwrap();
+    assert_eq!(content(&unzipped(&files::read(&output).unwrap())[0].1), (TARGET.into(), "second".into()));
+    // Closed: the temporary files go away.
+    assert_eq!(f.call("save-editor:release-temporary", opened["temporaryId"].clone()).unwrap(), true);
+    assert!(!Path::new(workspace).exists());
+    assert_eq!(content(&files::read(f.stored(OWNER, "SLOT1")).unwrap()).1, "first", "the original is untouched");
+}
+
+#[test]
+fn several_saves_go_through_one_job_and_come_back_together() {
+    let f = Fixture::new();
+    f.store("SLOT1", "one");
+    f.store("SLOT2", "two");
+    let opened = f.call("save-editor:decrypt-selection", f.game_options(json!({}))).unwrap();
+    assert_eq!((opened["saveCount"].as_u64(), f.orders.lock().unwrap().len()), (Some(2), 1));
+    let output = f.root.join("batch.zip");
+    let done = f.call("save-editor:job", f.options(json!({ "operation": "encrypt", "workspace": opened["workspace"], "accountId": TARGET, "output": output }))).unwrap();
+    assert_eq!(done["saveCount"], 2);
+    let mut found: Vec<_> = unzipped(&files::read(&output).unwrap()).into_iter().map(|(name, data)| (name, content(&data))).collect();
+    found.sort();
+    assert_eq!(found, [(format!("{TITLE}/SLOT1"), (TARGET.into(), "one".into())), (format!("{TITLE}/SLOT2"), (TARGET.into(), "two".into()))]);
+}
+
+#[test]
+fn a_resigned_save_is_moved_or_exported() {
+    let f = Fixture::new();
+    f.store("SLOT1", "one");
+    let options = f.game_options(json!({ "accountId": TARGET }));
+    let prepared = f.call("save-editor:prepare-resign", options.clone()).unwrap();
+    assert!(f.call("save-editor:prepare-resign", options.clone()).unwrap_err().starts_with("Finish or cancel the prepared"));
+    let finish = |action: &str, prepared: &Value| f.call("save-editor:finish-resign", f.options(json!({ "action": action, "temporaryId": prepared["temporaryId"] })));
+    finish("move", &prepared).unwrap();
+    assert_eq!(content(&files::read(f.stored(TARGET, "SLOT1")).unwrap()), (TARGET.into(), "one".into()));
+    f.store("SLOT1", "changed");
+    let mut again = options;
+    again["files"] = Value::Null;
+    let prepared = f.call("save-editor:prepare-resign", again).unwrap();
+    assert!(finish("move", &prepared).is_err(), "never replaced without asking");
+    f.host.answer_files(&[&f.root.join("resigned.zip")]);
+    finish("export", &prepared).unwrap();
+    let made = unzipped(&files::read(f.root.join("resigned.zip")).unwrap());
+    assert_eq!((made[0].0.as_str(), content(&made[0].1).0.as_str()), ("PPSA12345/SLOT1", TARGET));
+    assert!(finish("export", &prepared).is_err(), "nothing is left open");
+}
+
+#[test]
+fn a_decrypted_save_of_the_pc_is_encrypted_to_the_storage() {
+    let f = Fixture::new();
+    std::fs::write(f.root.join("mine.zip"), zipped(&save("SLOT9", "mine"))).unwrap();
+    let opened = f.call("save-editor:prepare-external-encrypt", json!(f.root.join("mine.zip"))).unwrap();
+    let options = f.options(json!({ "temporaryId": opened["temporaryId"], "accountId": TARGET }));
+    assert_eq!(f.call("save-editor:encrypt-external", options.clone()).unwrap()["saveCount"], 1);
+    assert_eq!(content(&files::read(f.stored(TARGET, "SLOT9")).unwrap()), (TARGET.into(), "mine".into()));
+    let orders = f.orders.lock().unwrap().len();
+    assert!(f.call("save-editor:encrypt-external", options.clone()).is_err());
+    assert_eq!(f.orders.lock().unwrap().len(), orders, "known before the long part");
+    let mut replace = options;
+    replace["replace"] = true.into();
+    f.call("save-editor:encrypt-external", replace).unwrap();
+}
+
+#[test]
+fn a_save_of_localfolder_goes_to_its_account() {
+    let f = Fixture::new();
+    let folder = f.call("save-editor:localfolder-state", f.options(json!({}))["storageRoot"].clone()).unwrap()["root"].as_str().unwrap().to_string();
+    std::fs::write(Path::new(&folder).join("SLOT3"), image(&save("SLOT3", "local"), OWNER)).unwrap();
+    let inventory = f.call("storage:inventory", Value::Null).unwrap();
+    let entry = inventory["entries"].as_array().unwrap().iter().find(|entry| entry["files"][0]["file"] == "SLOT3").unwrap().clone();
+    let options = f.options(json!({ "operation": "resign", "localSource": "localfolder", "entryId": entry["id"], "filename": "SLOT3", "accountId": TARGET }));
+    f.call("save-editor:publish-localfolder", options).unwrap();
+    assert_eq!(content(&files::read(f.stored(TARGET, "SLOT3")).unwrap()), (TARGET.into(), "local".into()));
+}
+
+#[test]
+fn the_originals_are_exported_and_backed_up() {
+    let f = Fixture::new();
+    f.store("SLOT1", "one");
+    f.host.answer_files(&[&f.root.join("originals.zip")]);
+    f.call("save-editor:export-original-selection", f.game_options(json!({}))).unwrap();
+    assert_eq!(content(&unzipped(&files::read(f.root.join("originals.zip")).unwrap())[0].1).1, "one");
+    let copy = f.call("save-editor:backup-local", f.game_options(json!({}))).unwrap();
+    assert!(Path::new(copy.as_str().unwrap()).exists());
+    assert!(f.call("save-editor:decrypt-selection", f.options(json!({ "entryId": 99, "filename": "SLOT1" }))).is_err());
+    let mut without_key = f.game_options(json!({}));
+    without_key["workerKey"] = "".into();
+    assert_eq!(f.call("save-editor:decrypt-selection", without_key).unwrap_err(), "Authorize the app first!");
+}

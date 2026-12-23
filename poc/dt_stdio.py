@@ -1,6 +1,6 @@
 """UTF-8 standard streams for the backend, whatever the Windows code page.
 
-Electron sends JSON options in UTF-8 on standard input. On a Windows set to
+The app sends JSON options in UTF-8 on standard input. On a Windows set to
 a non-UTF-8 code page (Chinese GBK, for example), Python read them with that
 code page: a folder name in Chinese could turn into a stray backslash and
 stop pairing with "JSONDecodeError: Invalid \\escape" (issue #108).

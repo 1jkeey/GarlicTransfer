@@ -3,12 +3,12 @@
 Context
 -------
 GarlicTransfer already ships a full GarlicSaves decrypt/encrypt/resign
-client (electron/save_editor.cjs -> runSaveJob), but today it is only wired
+client (src-tauri/core/src/hosted.rs), but today it is only wired
 into the manual "Save Editor" UI: the user has to type in a 16-hex account
 ID by hand and resign one file at a time.
 
-The normal "Upload Saves" flow (electron/renderer.js -> startUpload /
-createMetadata in electron/main.cjs -> poc/dt_metadata.py) lets the user pick
+The normal "Upload Saves" flow (src/renderer.ts -> startUpload,
+src-tauri/core/src/transfer.rs -> poc/dt_metadata.py) lets the user pick
 a *destination* local user from a dropdown, but it never compares that
 destination against the save's *original owner*, and it never calls the
 resign endpoint. If the destination account differs from the save's signed

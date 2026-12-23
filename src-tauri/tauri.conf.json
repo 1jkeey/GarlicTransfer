@@ -1,46 +1,59 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "GarlicTransfer",
-  "version": "0.2.17",
+  "mainBinaryName": "GarlicTransfer",
+  "version": "../package.json",
   "identifier": "com.earthonion.garlictransfer",
   "build": {
-    "frontendDist": "../electron"
+    "beforeBuildCommand": {
+      "script": "npm run build:ui && npm run build:resources",
+      "cwd": ".."
+    },
+    "frontendDist": "../dist/ui"
   },
   "app": {
-    "withGlobalTauri": true,
-    "windows": [
-      {
-        "title": "GarlicTransfer",
-        "width": 1120,
-        "height": 860,
-        "minWidth": 900,
-        "minHeight": 680,
-        "backgroundColor": "#11151b",
-        "resizable": true
-      }
-    ],
+    "windows": [],
     "security": {
-      "csp": "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:"
+      "csp": null,
+      "capabilities": [
+        "main"
+      ]
     }
   },
   "bundle": {
     "active": true,
     "targets": "all",
+    "publisher": "earthonion",
+    "copyright": "GPL-3.0",
+    "homepage": "https://github.com/earthonion/GarlicTransfer",
+    "category": "Utility",
+    "shortDescription": "PS5 save download and upload",
+    "longDescription": "Guided PS5 save download, edit and upload using local or volunteer PPR oracles.",
     "icon": [
+      "../build/icons/32x32.png",
+      "../build/icons/128x128.png",
+      "../build/icons/256x256.png",
+      "../build/icons/512x512.png",
       "icons/icon.ico",
-      "icons/16x16.png",
-      "icons/32x32.png",
-      "icons/48x48.png",
-      "icons/128x128.png",
-      "icons/256x256.png",
-      "icons/512x512.png"
+      "icons/icon.icns"
     ],
-    "resources": [
-      "../poc/dt_*.py",
-      "../poc/templates/single-save.db",
-      "../poc/ncdt_oracle/ncdt_oracle_server.elf",
-      "../data/PS4_Titles.tsv",
-      "../data/PS5_Titles.tsv"
-    ]
+    "resources": {
+      "../dist/resources": ""
+    },
+    "windows": {
+      "webviewInstallMode": {
+        "type": "downloadBootstrapper"
+      },
+      "nsis": {
+        "installMode": "currentUser",
+        "installerIcon": "icons/icon.ico",
+        "installerHooks": "../build/windows/installer.nsh",
+        "displayLanguageSelector": false,
+        "languages": [
+          "English",
+          "SimpChinese"
+        ]
+      }
+    }
   }
 }

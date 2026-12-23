@@ -1,7 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { JSDOM } = require('jsdom');
-const { normalizeFirmware, formatFirmware, firmwareEligible, canonicalIPv4, create } = require('../electron/console_locator.js');
+const { normalizeFirmware, formatFirmware, firmwareEligible, canonicalIPv4, create } = require('../dist/ui/console_locator.js');
 
 // Function = Locator Fixture
 function fixture(t, isBusy = () => false, options = {}) {

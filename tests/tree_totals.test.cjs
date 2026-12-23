@@ -1,7 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { JSDOM } = require('jsdom');
-const { createTree } = require('../electron/cmp_skin.js');
+const { createTree } = require('../dist/ui/cmp_skin.js');
 
 const MIB = 0x100000;
 

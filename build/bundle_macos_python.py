@@ -9,8 +9,10 @@ import tarfile
 import tempfile
 import urllib.request
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from slim_python import slim_macos  # noqa: E402
 
-ROOT = Path(__file__).resolve().parent.parent
+ROOT = Path(__file__).resolve().parents[1]
 RELEASE = "20261201"
 PYTHON_VERSION = "3.12.16"
 # Immutable python-build-standalone release assets and their published digests.
@@ -66,6 +68,7 @@ def bundle():
             if not (runtime / "bin" / "python3").is_file():
                 raise FileNotFoundError(f"Portable Python executable is missing for {arch}")
             install_dependencies(runtime, platform_tag, ROOT / "requirements.txt")
+            slim_macos(runtime, arch)
             shutil.move(str(runtime), prepared / arch)
         (prepared / "runtime.json").write_text(json.dumps({
             "python": PYTHON_VERSION, "release": RELEASE, "architectures": list(RUNTIMES),

@@ -13,7 +13,8 @@ dist/
 out/
 poc/bin/
 .DS_Store
-build/python/
+build/windows-python/
+build/wheels/
 .tooling/
 src-tauri/target/
 src-tauri/gen/schemas/

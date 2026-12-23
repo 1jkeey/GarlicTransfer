@@ -5,7 +5,7 @@ const fsp = require('node:fs/promises');
 const os = require('node:os');
 const path = require('node:path');
 const { JSDOM, VirtualConsole } = require('jsdom');
-const { AccountStore } = require('../electron/account_store.cjs');
+const { AccountStore } = require('./support/account_store.cjs');
 
 const root = path.resolve(__dirname, '..');
 const FIRST = '1122334455667788', SECOND = '8877665544332211', TARGET = '0011223344556677';
@@ -42,12 +42,12 @@ async function fixture(t, { layout = 'cmp', known = [], name = users[0].name } =
   const errors = [], calls = { adds: [], reads: 0 };
   const virtualConsole = new VirtualConsole();
   virtualConsole.on('jsdomError', error => errors.push(error.message));
-  const dom = new JSDOM(fs.readFileSync(path.join(root, 'electron/index.html'), 'utf8'), {
-    url: `file://${path.join(root, 'electron/index.html')}`, runScripts: 'dangerously', resources: 'usable', virtualConsole,
+  const dom = new JSDOM(fs.readFileSync(path.join(root, 'dist/ui/index.html'), 'utf8'), {
+    url: `file://${path.join(root, 'dist/ui/index.html')}`, runScripts: 'dangerously', resources: 'usable', virtualConsole,
     beforeParse(window) {
       window.TextEncoder = TextEncoder; window.TextDecoder = TextDecoder;
       window.eval(fs.readFileSync(path.join(__dirname, 'fixtures/cmp_bridge.js'), 'utf8'));
-      const loader = require('../electron/skins.cjs'), bundled = path.join(root, 'electron/skins');
+      const loader = require('./support/skins.cjs'), bundled = path.join(root, 'data/skins');
       window.saveTransfer.getSkins = async () => loader.loadSkins(bundled, '/nonexistent');
       window.saveTransfer.getSkinMascot = async id => loader.getSkinMascot(bundled, '/nonexistent', id);
       window.saveTransfer.checkForUpdates = async () => ({ updateAvailable: false });

@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { JSDOM, VirtualConsole } = require('jsdom');
-const { create } = require('../electron/ui_actions.js');
+const { create } = require('../dist/ui/ui_actions.js');
 
 const root = path.resolve(__dirname, '..');
 const account = '0102030405060708';
@@ -29,8 +29,8 @@ async function app(t) {
   const result = { temporaryId: 'theme-workspace', workspace: info.root, archivePath: '/private/decrypted.zip', info };
   const storage = { libraryRoot: '/pc', root: '/pc/Saves', users: [], entries: [], warnings: [] };
   let loadStorage = async () => storage;
-  const dom = new JSDOM(fs.readFileSync(path.join(root, 'electron/index.html'), 'utf8'), {
-    url: `file://${path.join(root, 'electron/index.html')}`, runScripts: 'dangerously', resources: 'usable', virtualConsole: console,
+  const dom = new JSDOM(fs.readFileSync(path.join(root, 'dist/ui/index.html'), 'utf8'), {
+    url: `file://${path.join(root, 'dist/ui/index.html')}`, runScripts: 'dangerously', resources: 'usable', virtualConsole: console,
     beforeParse(window) {
       window.TextEncoder = TextEncoder;
       window.TextDecoder = TextDecoder;

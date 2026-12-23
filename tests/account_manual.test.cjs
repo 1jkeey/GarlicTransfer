@@ -3,7 +3,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { JSDOM } = require('jsdom');
-const { create, parseAccountId } = require('../electron/accounts_ui.js');
+const { create, parseAccountId } = require('../dist/ui/accounts_ui.js');
 
 const tick = () => new Promise(resolve => setImmediate(resolve));
 
