@@ -128,8 +128,8 @@ Do not run the whole application as root. Upload will display a PolicyKit authen
 
 Open **Settings** in the app and choose **Save settings** to create `config.ini`. This file may contain your worker key and is deliberately excluded from git. `config.example.ini` documents the available settings.
 
-**Settings → Language** offers Automatic (system language), English, and
-简体中文 (Simplified Chinese). Saving a different interface language reloads
+**Settings → Language** offers Automatic (system language), English,
+简体中文 (Simplified Chinese), and Português (Brasil). Saving a different interface language reloads
 the Settings view. If a transfer or editing session is open, finish it and
 save settings again to apply the language. Automatic uses the operating
 system's preferred languages and falls back to English. See

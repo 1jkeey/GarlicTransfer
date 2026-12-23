@@ -6,6 +6,7 @@ const { pathToFileURL } = require('node:url');
 const { JSDOM, VirtualConsole } = require('jsdom');
 const i18n = require('../dist/ui/i18n.js');
 require('../dist/ui/locales/zh-CN.js');
+require('../dist/ui/locales/pt-BR.js');
 
 test('automatic language follows preferred system languages and defaults to English', () => {
   assert.equal(i18n.resolve('auto', ['zh-CN', 'en-US']), 'zh-CN');
@@ -111,7 +112,7 @@ test('Chinese renderer localizes settings, markup, and dynamic status and saves 
   assert.equal(byId('pairBtn'), null);
   assert.equal(byId('pairingCard').querySelector('h3'), null);
   const select = byId('uiLanguage');
-  assert.deepEqual(Array.from(select.options, option => option.value), ['auto', 'en', 'zh-CN']);
+  assert.deepEqual(Array.from(select.options, option => option.value), ['auto', 'en', 'zh-CN', 'pt-BR']);
   assert.equal(select.value, 'auto');
   assert.equal(select.options[0].textContent, '自动（跟随系统）');
   assert.equal(byId('rememberPairing').checked, false);
@@ -278,4 +279,20 @@ test('Chinese save inspector translates progress and preserves file data and ans
   byId('wildsInventorySearch').value = 'missing';
   byId('wildsInventorySearch').dispatchEvent(new window.Event('input'));
   assert.equal(byId('wildsInventoryStatus').textContent, '显示 0 组物品，共 1 组');
+});
+
+test('every locale translates the same texts, with values that exist', () => {
+  const read = tag => {
+    let messages;
+    const source = fs.readFileSync(path.join(__dirname, `../dist/ui/locales/${tag}.js`), 'utf8');
+    new Function('module', 'globalThis', source)(undefined, { GarlicI18n: { register: (_tag, _name, texts) => { messages = texts; } } });
+    return messages;
+  };
+  const values = text => text.match(/\{\d+\}/g) || [];
+  const chinese = read('zh-CN'), portuguese = read('pt-BR');
+  assert.deepEqual(Object.keys(portuguese).filter(text => !(text in chinese)), []);
+  assert.deepEqual(Object.keys(chinese).filter(text => !(text in portuguese)), []);
+  for (const messages of [chinese, portuguese]) {
+    for (const [text, translated] of Object.entries(messages)) assert.deepEqual(values(translated).filter(value => !values(text).includes(value)), [], text);
+  }
 });

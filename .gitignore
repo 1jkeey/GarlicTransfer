@@ -2,6 +2,7 @@ node_modules/
 .venv/
 __pycache__/
 *.py[cod]
+*.whl
 config.ini
 .forgejo-askpass.sh
 dt_downloads/

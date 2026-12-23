@@ -51,7 +51,8 @@
         "displayLanguageSelector": false,
         "languages": [
           "English",
-          "SimpChinese"
+          "SimpChinese",
+          "PortugueseBR"
         ]
       }
     }
