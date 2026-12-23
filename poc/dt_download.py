@@ -2,19 +2,27 @@
 import argparse
 import hashlib
 import json
+import math
 import os
 import socket
 import sqlite3
 import struct
 import time
+from collections import deque
+from contextlib import closing
 from pathlib import Path
 
+from poc.dt_console_manifest import safe_save_name
+from poc.dt_layout import payload_directory, metadata_file, entry_manifest
 from poc.dt_ppr_client import derive_with_oracle
 from poc.dt_ppr_power import CAPTURED_BODY
 from poc.dt_psk_client import command_header, derive_keys, recv_exact, recv_record, send_record
 
 SRCH = b"SRCH * HTTP/1.1\ndevice-discovery-protocol-version:00030000\n"
 LAUNCH4 = b"LAUNCH4 * HTTP/1.1\ndevice-discovery-protocol-version:00030000\n"
+A0_TIMEOUT_SECONDS = int(os.environ.get("DT_A0_TIMEOUT_SECONDS", "600"))
+ACCOUNT_REGISTRY = ((0x8C0, 1, 3),)
+USER_REGISTRY_RECORD = 0x35525547
 
 
 def launch_console(host, skip_launch=False):
@@ -112,8 +120,9 @@ class DtChannel:
 
 
 def download_metadata(channel, output):
+    """Download console catalogue."""
     sub = channel.request(0xA0, struct.pack("<Q", 11))
-    deadline = time.monotonic() + 120
+    deadline = time.monotonic() + A0_TIMEOUT_SECONDS
     while True:
         result, _ = channel.response(0xA0, sub)
         if result == 0:
@@ -128,19 +137,73 @@ def download_metadata(channel, output):
     result, metadata = channel.response(0xB2, sub)
     if result != 0:
         raise ValueError(f"metadata request failed: {result:#x}")
-    output.mkdir(parents=True, exist_ok=True)
-    (output / "metadata.db").write_bytes(metadata)
-    print(f"[metadata] {len(metadata)} bytes -> {output / 'metadata.db'}")
+    destination = metadata_file(output, for_write=True)
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    destination.write_bytes(metadata)
+    print(f"[metadata] {len(metadata)} bytes -> {destination}")
 
 
-def download_entry(channel, entry_id, output, package_only=False):
+def read_user_registry(channel, user_id, key, value_type, size):
+    """Read one account registry value, or None when the console declines."""
+    sub = channel.request(0xB5, struct.pack("<IIIIQ", user_id, key, value_type, 0, size))
+    result, body = channel.response(0xB5, sub)
+    if result != 0:
+        return None
+    if body:
+        raise ValueError(f"unexpected {len(body)}-byte 0xB5 response body")
+    record = recv_record(channel.sock, channel.recv_key, channel.recv_nonce, channel.recv_sequence)
+    channel.recv_sequence += 1
+    if len(record) != 24 or record[:16] != struct.pack("<IIII", USER_REGISTRY_RECORD, user_id, key, value_type):
+        raise ValueError(f"unexpected GUR5 record: {len(record)} bytes")
+    value_size = struct.unpack_from("<Q", record, 16)[0]
+    if value_size > 0x1000:
+        raise ValueError(f"registry value too large: {value_size} bytes")
+    return channel.recv_body(value_size)
+
+
+class FileProgress:
+    # Function = File Progress
+    def __init__(self, callback, entry_id, path, total):
+        self.callback = callback
+        self.entry_id = entry_id
+        self.path = path
+        self.total = total
+        self.updated = time.monotonic()
+        self.samples = deque(maxlen=22)
+        self.report(0)
+
+    # Function = Progress Report
+    def report(self, received, complete=False):
+        self.samples.append((self.updated, received))
+        while len(self.samples) > 2 and self.samples[1][0] <= self.updated - 10:
+            self.samples.popleft()
+        elapsed = self.updated - self.samples[0][0]
+        transferred = received - self.samples[0][1]
+        rate = transferred / elapsed if elapsed >= 1 and transferred > 0 else None
+        eta = None
+        if complete:
+            eta = 0
+        elif rate is not None:
+            eta = max(1, math.ceil((self.total - received) / rate))
+        self.callback({"entryId": self.entry_id, "path": self.path,
+                       "received": received, "total": self.total, "complete": complete,
+                       "bytesPerSecond": rate, "etaSeconds": eta})
+
+    # Function = Progress Update
+    def update(self, received, complete=False):
+        now = time.monotonic()
+        if complete or now - self.updated >= 0.5:
+            self.updated = now
+            self.report(received, complete)
+
+
+def download_entry(channel, entry_id, output, package_only=False, on_progress=None):
+    """Download one entry."""
     sub = channel.request(0xB2, struct.pack("<II", 2, entry_id))
     result, _ = channel.response(0xB2, sub)
     if result != 0:
         raise ValueError(f"entry {entry_id} request failed: {result:#x}")
 
-    entry_output = output / str(entry_id)
-    entry_output.mkdir(parents=True, exist_ok=True)
     files = []
     while True:
         header = recv_record(channel.sock, channel.recv_key, channel.recv_nonce, channel.recv_sequence)
@@ -159,11 +222,20 @@ def download_entry(channel, entry_id, output, package_only=False):
         if not name:
             raise ValueError(f"invalid source path: {source_path!r}")
         keep = not package_only or source_path.lower().endswith(".pkg")
+        if keep and not safe_save_name(name):
+            # Windows cannot even create such a file ("bad?name"): stop with
+            # the same message on every system, before writing anything.
+            shown = "".join("?" if ord(char) < 32 else char for char in name)[:80]
+            title = next((part for part in source_path.split("/") if len(part) == 9 and part[:4] in ("PPSA", "CUSA") and part[4:].isdigit()), "")
+            raise ValueError(f"The download contains an unsupported encrypted save filename: {shown!r}{f' ({title})' if title else ''}.")
+        entry_output = payload_directory(output, entry_id, source_path)
+        entry_output.mkdir(parents=True, exist_ok=True)
         destination = entry_output / name
         partial = destination.with_suffix(destination.suffix + ".part")
         digest = hashlib.sha256()
         remaining = size
         print(f"[file] {source_path} ({size} bytes)")
+        progress = FileProgress(on_progress, entry_id, source_path, size) if keep and on_progress is not None else None
         with (partial.open("wb") if keep else open(os.devnull, "wb")) as stream:
             while remaining:
                 chunk = recv_record(channel.sock, channel.recv_key, channel.recv_nonce, channel.recv_sequence)
@@ -174,10 +246,20 @@ def download_entry(channel, entry_id, output, package_only=False):
                 if keep:
                     digest.update(chunk)
                 remaining -= len(chunk)
+                if progress is not None:
+                    progress.update(size - remaining)
         if not keep:
             print(f"[file] ignored non-PKG payload {source_path}")
             continue
         partial.replace(destination)
+        # GarlicTransfer Enhanced: keep the PS5 modification time (0xD0) on
+        # the file, so the Library and a later upload show the real date.
+        modified = struct.unpack_from("<Q", header, 0xD0)[0]
+        if 0 < modified < 2 ** 33:
+            try:
+                os.utime(destination, (modified, modified))
+            except OSError:
+                pass
         files.append({
             "path": source_path,
             "file": name,
@@ -185,9 +267,13 @@ def download_entry(channel, entry_id, output, package_only=False):
             "sha256": digest.hexdigest(),
             "header": header.hex(),
         })
+        if progress is not None:
+            progress.update(size, complete=True)
         print(f"[file] saved {destination} sha256={digest.hexdigest()}")
 
-    (entry_output / "manifest.json").write_text(json.dumps({
+    manifest_path = entry_manifest(output, entry_id, for_write=True)
+    manifest_path.parent.mkdir(parents=True, exist_ok=True)
+    manifest_path.write_text(json.dumps({
         "entry_id": entry_id,
         "files": files,
         str(entry_id): {
@@ -199,11 +285,10 @@ def download_entry(channel, entry_id, output, package_only=False):
 
 
 def browse_entries(metadata_path):
-    db = sqlite3.connect(metadata_path)
-    rows = db.execute(
-        "SELECT id, path, actual_size FROM dir_entry_info_tbl WHERE target_type = 3 ORDER BY id"
-    ).fetchall()
-    db.close()
+    with closing(sqlite3.connect(metadata_path)) as db:
+        rows = db.execute(
+            "SELECT id, path, actual_size FROM dir_entry_info_tbl WHERE target_type = 3 ORDER BY id"
+        ).fetchall()
     print("[browser] save entries:")
     for entry_id, path, size in rows:
         parts = path.strip("/").split("/")
@@ -257,7 +342,7 @@ def main():
         download_metadata(data, args.out)
         entry_id = args.entry_id
         if args.browse:
-            entry_id = browse_entries(args.out / "metadata.db")
+            entry_id = browse_entries(metadata_file(args.out))
         if entry_id is not None:
             download_entry(data, entry_id, args.out)
     finally:

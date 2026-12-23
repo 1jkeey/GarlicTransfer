@@ -1,18 +1,32 @@
 #!/usr/bin/env python3
 import argparse
 import os
+import re
 import socket
 import struct
 
 from poc.dt_psk_client import command_header, recv_exact, recv_record, send_record
 
 
+# Function = Oracle Keys
+# Reads the 40 key bytes. A key oracle that closes without them (a local
+# GarlicWorker whose PS5 cannot make the keys, issue #80) is named as such,
+# not as "the PS5 closed the connection".
+def read_oracle_keys(reader):
+    try:
+        return recv_exact(reader, 40)
+    except EOFError as exc:
+        match = re.search(r"after (\d+)/40 bytes", str(exc))
+        got = match.group(1) if match else "0"
+        raise EOFError(f"key oracle closed the connection without keys ({got}/40 bytes)") from None
+
+
 def derive_with_oracle(host, port, client_value, server_value):
     with socket.create_connection((host, port), timeout=5) as sock:
         # Volunteer workers can take longer than the TCP connect timeout.
-        sock.settimeout(30)
+        sock.settimeout(600)
         sock.sendall(client_value + server_value)
-        response = recv_exact(sock, 40)
+        response = read_oracle_keys(sock)
     return response[:16], response[16:32], response[32:36], response[36:40]
 
 

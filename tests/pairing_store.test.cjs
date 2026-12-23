@@ -3,9 +3,9 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const test = require('node:test');
-const { pairingPrefixPath, existingPairingPrefix } = require('../electron/pairing_store.cjs');
+const { pairingPrefixPath, existingPairingPrefix, pairingInfo, forgetPairings } = require('../electron/pairing_store.cjs');
 
-const consoleIdentity = { hostId: '5c96661f7c1a', systemVersion: '14220000' };
+const consoleIdentity = { hostId: 'a1b2c3d4e5f6', systemVersion: '14220000' };
 
 test('pairing is isolated by console and firmware and requires a 32-byte file', () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'garlic-pair-test-'));
@@ -30,6 +30,79 @@ test('untrusted console identifiers cannot escape the pairing directory', () => 
   assert.throws(() => pairingPrefixPath(root, { ...consoleIdentity, systemVersion: '../firmware' }));
 });
 
+// Function = Forget Pairing Fixture
+function forgetFixture(t) {
+  const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'garlic-forget-pair-')));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const put = (identity, size = 32) => {
+    const file = pairingPrefixPath(root, identity);
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, Buffer.alloc(size, 0x42));
+    return file;
+  };
+  return { root, put };
+}
+
+test('forget removes one console across all firmware versions while keeping other files and consoles', t => {
+  const f = forgetFixture(t), other = { ...consoleIdentity, hostId: '000000000002' };
+  const current = f.put(consoleIdentity), previous = f.put({ ...consoleIdentity, systemVersion: '13600000' }, 3);
+  const kept = f.put(other), note = path.join(path.dirname(current), 'keep.txt');
+  fs.writeFileSync(note, 'keep this file');
+  const malformed = path.join(f.root, 'pairings', `${consoleIdentity.hostId.toUpperCase()}-13600000-extra`);
+  fs.mkdirSync(malformed); fs.writeFileSync(path.join(malformed, 'pairing-prefix.bin'), Buffer.alloc(32));
+  assert.equal(forgetPairings(f.root, { ...consoleIdentity, hostId: consoleIdentity.hostId.toUpperCase() }), 2);
+  assert.equal(fs.existsSync(current), false); assert.equal(fs.existsSync(previous), false);
+  assert.equal(fs.readFileSync(note, 'utf8'), 'keep this file');
+  assert.equal(fs.statSync(kept).size, 32);
+  assert.equal(fs.statSync(path.join(malformed, 'pairing-prefix.bin')).size, 32);
+  assert.deepEqual(pairingInfo(f.root, consoleIdentity), { status: 'unpaired' });
+  assert.equal(forgetPairings(f.root, consoleIdentity), 0);
+});
+
+test('forget handles missing storage without creating folders and rejects malformed identities', t => {
+  const f = forgetFixture(t), missing = path.join(f.root, 'missing');
+  assert.equal(forgetPairings(missing, consoleIdentity), 0);
+  assert.equal(fs.existsSync(missing), false);
+  assert.equal(forgetPairings(f.root, consoleIdentity), 0);
+  assert.equal(fs.existsSync(path.join(f.root, 'pairings')), false);
+  for (const identity of [undefined, null, {}, { ...consoleIdentity, hostId: '../elsewhere' },
+    { ...consoleIdentity, hostId: consoleIdentity.hostId + '\n' },
+    { ...consoleIdentity, systemVersion: consoleIdentity.systemVersion + '\n' },
+    { ...consoleIdentity, systemVersion: '14.22' }]) {
+    assert.throws(() => forgetPairings(missing, identity));
+  }
+  assert.equal(fs.existsSync(missing), false);
+});
+
+test('forget preflights every credential before deleting any of them', t => {
+  const f = forgetFixture(t), kept = f.put(consoleIdentity);
+  const invalid = pairingPrefixPath(f.root, { ...consoleIdentity, systemVersion: '13600000' });
+  fs.mkdirSync(invalid, { recursive: true });
+  assert.throws(() => forgetPairings(f.root, consoleIdentity), /normal file/);
+  assert.equal(fs.statSync(kept).size, 32);
+  assert.equal(fs.statSync(invalid).isDirectory(), true);
+});
+
+for (const linked of ['prefix', 'console-folder', 'pairings-folder', 'storage-root']) {
+  test(`forget refuses a linked ${linked} without changing its target`, t => {
+    const f = forgetFixture(t), outside = path.join(f.root, 'outside');
+    const root = linked === 'storage-root' ? path.join(f.root, 'linked') : path.join(f.root, 'app');
+    fs.mkdirSync(outside); fs.mkdirSync(path.join(outside, 'pairings'), { recursive: true });
+    const externalFile = pairingPrefixPath(outside, consoleIdentity);
+    fs.mkdirSync(path.dirname(externalFile), { recursive: true }); fs.writeFileSync(externalFile, Buffer.alloc(32, 0x37));
+    const current = pairingPrefixPath(root, consoleIdentity);
+    let selected, target, type = process.platform === 'win32' ? 'junction' : 'dir';
+    if (linked === 'storage-root') { selected = root; target = outside; }
+    else if (linked === 'pairings-folder') { fs.mkdirSync(root); selected = path.join(root, 'pairings'); target = path.join(outside, 'pairings'); }
+    else if (linked === 'console-folder') { fs.mkdirSync(path.join(root, 'pairings'), { recursive: true }); selected = path.dirname(current); target = path.dirname(externalFile); }
+    else { fs.mkdirSync(path.dirname(current), { recursive: true }); selected = current; target = externalFile; type = 'file'; }
+    try { fs.symlinkSync(target, selected, type); }
+    catch (error) { if (['EPERM', 'EACCES', 'ENOTSUP'].includes(error.code)) { t.skip('Symbolic links are not available.'); return; } throw error; }
+    assert.throws(() => forgetPairings(root, consoleIdentity), /normal folder|normal file/);
+    assert.deepEqual(fs.readFileSync(externalFile), Buffer.alloc(32, 0x37));
+  });
+}
+
 test('pairing UI uses instructions and a green paired state without account ID or USB controls', () => {
   const root = path.join(__dirname, '..');
   const html = fs.readFileSync(path.join(root, 'electron', 'index.html'), 'utf8');
@@ -40,8 +113,8 @@ test('pairing UI uses instructions and a green paired state without account ID o
   assert.match(html, /GarlicTransfer Pairing/);
   assert.doesNotMatch(html, /accountId|findAccountIdBtn/);
   assert.match(renderer, /event\.type === 'pairingStarted'/);
-  assert.match(renderer, /event\.type === 'paired'[\s\S]*?hidePairingModal\(\)[\s\S]*?classList\.add\('paired'\)/);
-  assert.match(style, /#pairingState\.paired\s*\{[^}]*color:\s*#[0-9a-f]{6}/i);
+  assert.match(renderer, /event\.type === 'paired'[\s\S]*?hidePairingModal\(\)[\s\S]*?refreshLocatorPairing\(\)/);
+  assert.match(style, /\.console-locator-pairing\[data-pairing="paired"\]\s*\{[^}]*var\(--success\)/i);
   assert.doesNotMatch(main, /dialog:account-id|accountIdFromBackupDirectory/);
 });
 
@@ -49,10 +122,31 @@ test('upload button opens dismissible console instructions', () => {
   const root = path.join(__dirname, '..');
   const html = fs.readFileSync(path.join(root, 'electron', 'index.html'), 'utf8');
   const renderer = fs.readFileSync(path.join(root, 'electron', 'renderer.js'), 'utf8');
-  assert.match(html, /id="confirmUploadBtn"[^>]*>Upload save<\/button>/);
-  assert.match(html, /id="uploadModal"[\s\S]*?Delete the selected save data[\s\S]*?GarlicTransfer[\s\S]*?import the data/);
+  assert.match(html, /id="confirmUploadBtn"[^>]*>Upload<\/button>/);
+  assert.match(html, /id="uploadModal"[\s\S]*?If replacing an existing save, delete it on the PS5[\s\S]*?GarlicTransfer[\s\S]*?import the data/);
   assert.doesNotMatch(html, /Delete selected original saves and start upload/);
   assert.match(renderer, /activeTransfer = 'upload';\s*showUploadModal\(\);/);
   assert.match(renderer, /uploadModalCloseBtn\.addEventListener\('click', hideUploadModal\)/);
-  assert.match(renderer, /if \(!value\) \{[\s\S]*?hideUploadModal\(\);/);
+});
+
+test('Clear remembered pairings removes every PS5 pairing and counts each PS5 once', t => {
+  const { clearPairings } = require('../electron/pairing_store.cjs');
+  const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'garlic-clear-pair-')));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  assert.equal(clearPairings(root), 0, 'no pairings folder');
+  const put = identity => {
+    const file = pairingPrefixPath(root, identity);
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, Buffer.alloc(32, 1));
+    return file;
+  };
+  const first = put(consoleIdentity);
+  const firstOld = put({ ...consoleIdentity, systemVersion: '13600000' });
+  const second = put({ hostId: '0123456789AB', systemVersion: '14400005' });
+  fs.writeFileSync(path.join(root, 'pairings', 'notes.txt'), 'keep');
+  assert.equal(clearPairings(root), 2);
+  for (const file of [first, firstOld, second]) assert.equal(fs.existsSync(file), false);
+  assert.equal(fs.readFileSync(path.join(root, 'pairings', 'notes.txt'), 'utf8'), 'keep', 'other files stay');
+  assert.equal(clearPairings(root), 0);
+  assert.equal(existingPairingPrefix(root, consoleIdentity), null);
 });

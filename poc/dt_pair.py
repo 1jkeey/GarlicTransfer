@@ -19,6 +19,7 @@ import tempfile
 import time
 from pathlib import Path
 
+from poc.dt_ppr_client import read_oracle_keys
 from poc.dt_psk_client import recv_exact, recv_record
 
 
@@ -39,7 +40,10 @@ class DeadlineReader:
         remaining = self.deadline - time.monotonic()
         if remaining <= 0:
             raise TimeoutError("pairing timed out while reading a connection")
-        self.sock.settimeout(min(30, remaining))
+        # GarlicTransfer Enhanced 0.5.5: no 30 s limit per read. The GarlicSaves
+        # keys can wait minutes in the queue; the pairing window (5 to 30
+        # minutes) is the only limit.
+        self.sock.settimeout(remaining)
         return self.sock.recv(size)
 
 
@@ -82,7 +86,7 @@ def derive_receive_key(oracle_host, oracle_port, client_value, server_value, dea
         raise TimeoutError("pairing timed out before key derivation")
     with socket.create_connection((oracle_host, oracle_port), timeout=min(5, remaining)) as oracle:
         oracle.sendall(client_value + server_value)
-        derived = recv_exact(DeadlineReader(oracle, deadline), 40)
+        derived = read_oracle_keys(DeadlineReader(oracle, deadline))
     return derived[:16], derived[32:36]
 
 
@@ -181,12 +185,15 @@ def drop_privileges_from_environment():
 
 def pair(options, discovery_port=1006, command_port=1004, bind_ip=None):
     ps5_ip, host_id, system_version, oracle_host, oracle_port, destination, duration = validate_options(options)
-    bind_ip = bind_ip or local_ipv4_for(ps5_ip)
+    advertise_ip = bind_ip or local_ipv4_for(ps5_ip)
+    listen_ip = "0.0.0.0" if sys.platform == "darwin" else advertise_ip
     deadline = time.monotonic() + duration
     with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as discovery, \
          socket.socket(socket.AF_INET, socket.SOCK_STREAM) as command:
+        discovery.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        command.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         discovery.bind(("0.0.0.0", discovery_port))
-        command.bind((bind_ip, command_port))
+        command.bind((listen_ip, command_port))
         command.listen(1)
         drop_privileges_from_environment()
         emit("status", message="Pairing listener ready. Select GarlicTransfer Pairing on the PS5.")
@@ -202,7 +209,7 @@ def pair(options, discovery_port=1006, command_port=1004, bind_ip=None):
                     packet, address = discovery.recvfrom(4096)
                     if address[0] != ps5_ip:
                         continue
-                    reply = discovery_reply(packet.split(b" ", 1)[0], bind_ip, system_version, command_port)
+                    reply = discovery_reply(packet.split(b" ", 1)[0], advertise_ip, system_version, command_port)
                     if reply is not None:
                         discovery.sendto(reply, address)
                 else:
@@ -227,7 +234,8 @@ def main():
         pair(json.loads(sys.stdin.readline()))
     except (EOFError, KeyError, OSError, TimeoutError, TypeError, ValueError) as exc:
         # Do not print the console request, pairing prefix, or account identifier.
-        emit("error", message=f"Pairing stopped ({type(exc).__name__}). Check the PS5, network, and oracle.")
+        detail = str(exc) or type(exc).__name__
+        emit("error", message=f"Pairing stopped ({type(exc).__name__}): {detail}")
         raise SystemExit(1)
 
 

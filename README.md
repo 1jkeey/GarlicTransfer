@@ -1,6 +1,12 @@
 # GarlicTransfer
 
-**Alpha release — 0.2.16**
+[English](README.md) | [简体中文](README.zh-CN.md)
+
+> [!NOTE]
+> **THIS ONLY WORKS ON LATEST FIRMWARE**
+> Do not use Sony blocking DNS for this tool
+
+Upload and Download PS5 saves to a latest firmware console. Without a jailbreak.
 
 GarlicTransfer is an Electron application for downloading PS5 save containers to a PC and uploading selected saves back to a console through Sony's Data Transfer protocol. It supports local PPR oracles on a jailbroken PS5 and volunteer workers through HTOS.
 
@@ -13,11 +19,69 @@ This is research software. Back up your saves before using Upload. Upload can ov
 - Offline PS4/PS5 title names from [PlayStation-Titles](https://github.com/andshrew/PlayStation-Titles).
 - A persistent console-to-PC session: browse once, then download one or more saves without re-entering Data Transfer mode.
 - Multi-save upload selection with filtered metadata and selectable destination users.
+- External single-save and multi-file folder uploads for one PPSA title, with per-file transfer metadata and fresh staging.
+- A local-save library with per-file export and confirmed import replacement.
 - Filtered upload metadata and save-only transfer behavior based on a captured working transfer.
 - Automatic source power signal and optional clean `DisconnectPS5` reboot after downloading.
 - Local or volunteer PPR oracle support.
 
 Console-to-PC downloading has been exercised on 13.60. On one tested 14.22 console, browsing from the home screen and downloading the save list worked with the decimal PSN account ID. GarlicTransfer accepts that ID directly or reads it from a standard PS4 USB backup folder. The one-time Data Transfer menu pairing alternative is experimental: its listener has automated protocol tests but has not yet completed a live PS5 pairing. Other firmware versions use the inferred major-version mapping and remain unverified.
+
+## iOS / iPadOS
+
+Native PS5 save management for iPhone and iPad, developed and maintained by [jxz4y](https://github.com/jxz4y).
+
+[![GitHub Repository](https://img.shields.io/badge/GitHub-GarlicTransfer--iOS-181717?style=for-the-badge&logo=github)](https://github.com/jxz4y/GarlicTransfer-iOS)
+[![Latest Release](https://img.shields.io/github/v/release/jxz4y/GarlicTransfer-iOS?style=for-the-badge&label=Download&color=007AFF)](https://github.com/jxz4y/GarlicTransfer-iOS/releases/latest)
+[![Report an Issue](https://img.shields.io/badge/Report_an_Issue-GitHub-red?style=for-the-badge&logo=github)](https://github.com/jxz4y/GarlicTransfer-iOS/issues)
+
+### Before you install
+
+- iPhone or iPad running iOS or iPadOS 17 or later.
+- PS5 on the same local network via Wi-Fi or Ethernet.
+- GarlicSaves account and installation authorization for remote services, or a compatible jailbroken PS5 for local services.
+- A signing app such as [SideStore](https://sidestore.io/), [AltStore Classic](https://faq.altstore.io/altstore-classic/your-altstore) or [Sideloadly](https://sideloadly.io/).
+
+### Installation
+
+Choose your sideloading app below to add the update source, or install the IPA manually.
+
+<p>
+  <a href="https://altdirect.app/?url=https%3A%2F%2Fgithub.com%2Fjxz4y%2FGarlicTransfer-iOS%2Freleases%2Flatest%2Fdownload%2Fsideload-source.json&amp;r=feather"><img src="https://img.shields.io/badge/Feather-Add%20Source-3478F6?style=flat" alt="Add source to Feather"></a>
+  <a href="https://altdirect.app/?url=https%3A%2F%2Fgithub.com%2Fjxz4y%2FGarlicTransfer-iOS%2Freleases%2Flatest%2Fdownload%2Fsideload-source.json&amp;r=sidestore"><img src="https://img.shields.io/badge/SideStore-Add%20Source-6854D9?style=flat" alt="Add source to SideStore"></a>
+  <a href="https://altdirect.app/?url=https%3A%2F%2Fgithub.com%2Fjxz4y%2FGarlicTransfer-iOS%2Freleases%2Flatest%2Fdownload%2Fsideload-source.json&amp;r=altstore"><img src="https://img.shields.io/badge/AltStore%20Classic-Add%20Source-198754?style=flat" alt="Add source to AltStore Classic"></a>
+  <a href="https://altdirect.app/?url=https%3A%2F%2Fgithub.com%2Fjxz4y%2FGarlicTransfer-iOS%2Freleases%2Flatest%2Fdownload%2Fsideload-source.json&amp;r=livecontainer"><img src="https://img.shields.io/badge/LiveContainer-Add%20Source-475569?style=flat" alt="Add source to LiveContainer"></a>
+</p>
+
+<details>
+<summary><strong>Manual installation and source URL</strong></summary>
+
+1. Download the IPA from [Releases](https://github.com/jxz4y/GarlicTransfer-iOS/releases/latest).
+2. Sign and install it using [SideStore](https://sidestore.io/), [AltStore Classic](https://faq.altstore.io/altstore-classic/your-altstore), [Sideloadly](https://sideloadly.io/) or another compatible signing method.
+3. Open GarlicTransfer and allow Local Network access.
+
+Alternatively, copy this source URL into a compatible signing app:
+
+```text
+https://github.com/jxz4y/GarlicTransfer-iOS/releases/latest/download/sideload-source.json
+```
+
+The source lists stable public releases. Signing app compatibility may vary. AltStore PAL is not supported. Preserve existing app data when updating to keep saves and settings.
+
+</details>
+
+### First-time setup
+
+1. **Connect:** Allow Local Network access, discover your PS5 or enter its IP address, then follow the pairing instructions.
+2. **Authorize:** If using remote services, connect [GarlicSaves](https://garlicsaves.com) in Settings → Oracle.
+3. **Back up:** Use Download Saves to keep a copy of your original saves.
+4. **Process:** Choose decrypt, encrypt or resign in Saves, then start the queue in Activity.
+5. **Upload:** Review the target account and title ID, then follow the prompts on your PS5.
+
+> [!IMPORTANT]
+> Keep the app open during transfers and back up saves before uploading.
+
+[Full iOS instructions](https://github.com/jxz4y/GarlicTransfer-iOS#readme) · [Upstream iOS source and build instructions](ios/README.md)
 
 ## Requirements
 
@@ -58,32 +122,72 @@ Do not run the whole Electron application as root. Upload will display a PolicyK
 
 Open **Settings** in the app and choose **Save settings** to create `config.ini`. This file may contain your worker key and is deliberately excluded from git. `config.example.ini` documents the available settings.
 
+**Settings → Language** offers Automatic (system language), English, and
+简体中文 (Simplified Chinese). Saving a different interface language reloads
+the Settings view. If a transfer or editing session is open, finish it and
+save settings again to apply the language. Automatic uses the operating
+system's preferred languages and falls back to English. See
+[the locale directory](electron/locales/README.md) to add a translation.
+
 Oracle choices:
 
-- **Volunteer workers:** enter the HTOS server URL and a worker/API key from the server's Contribute page. The server must support `ppr_derive`; the corresponding worker implementation is in garlic-worker 1.1.7 or newer.
-- **Local oracle:** disable volunteer workers and enter the jailbroken console's address. GarlicTransfer can deploy the included `poc/ncdt_oracle/ncdt_oracle_server.elf` through the console's payload listener on port 9021. The oracle listens on port 9022.
+- **Volunteer workers:** click **Authorize this installation** in Settings and approve the request with your GarlicSaves account. Each installation receives a separate revocable credential and can access only its own jobs. The server must support `ppr_derive`; the corresponding worker implementation is in garlic-worker 1.1.7 or newer.
+- **Local oracle:** disable volunteer workers and enter the jailbroken PS5's IPv4 address. GarlicTransfer deploys `poc/local_worker/garlic-local-worker.elf` through the console's payload listener on port 9021 when needed. The combined helper provides transfer keys on port 9022 and local decrypt, encrypt and resign jobs on port 9023. See [LOCAL-WORKER.md](LOCAL-WORKER.md) for setup.
 
-### Get a volunteer worker token
+### Authorize an installation
 
 1. Create an account at [garlicsaves.com/register](https://garlicsaves.com/register), or sign in at [garlicsaves.com/login](https://garlicsaves.com/login).
-2. Open [garlicsaves.com/contribute](https://garlicsaves.com/contribute).
-3. Under **Generate Key**, enter a recognizable name such as `GarlicTransfer`, then click **Generate**.
-4. Copy the new worker key immediately. HTOS shows it only once.
-5. In GarlicTransfer, open **Settings**, keep **Use volunteer workers** enabled, paste the key into **Worker/API key**, and click **Save settings**.
+2. In GarlicTransfer, open **Settings**, keep **Use volunteer workers** enabled, and click **Authorize this installation**.
+3. In the browser, check that the code matches the app and approve the request. If the browser asks you to sign in, sign in and reopen the authorization link.
+4. Return to GarlicTransfer after the browser confirms approval. The credential is stored locally in `config.ini`, which is excluded from git.
 
-This is an HTOS worker key, not a Forgejo token or a PSN credential. You do not need to run a worker console yourself to submit jobs to the volunteer oracle. The key is stored locally in `config.ini`, which is excluded from git.
+Advanced users can still paste an HTOS worker/API key generated from the server's Contribute page into **Server key**. This is an HTOS worker key, not a Forgejo token or a PSN credential. You do not need to run a worker console yourself to submit jobs to the volunteer oracle.
 
 The profile root defaults to `dt_downloads`. Downloads are separated as:
 
 ```text
-dt_downloads/
-  <console-host-id>/
+dt_downloads/<console-host-id>/
+  Saves/<user-id>/<PPSA-or-CUSA-title-id>/<encrypted-save-files>
+  Transfer-Metadata/
     metadata.db
     manifest.json
-    <save-entry-id>/
-      manifest.json
-      <save containers>
+    <entry-id>/manifest.json
+    generated-metadata.db
+    generated-upload-manifest.json
+    dt-source.log
+  Other Needed Data/
+    <entry-id>/<non-save-files>
+    Backups/<entry-id>/<editor-backups>
+    external-save-<timestamp>/<upload-staging>
 ```
+
+Save folders contain payloads only. New download manifests are stored separately
+under `Transfer-Metadata`. Existing numeric entry folders are still supported
+and are not automatically moved. My Saves, Import/Export, the save editor,
+uploads, and FTP resolve both layouts. Nested console save directories are
+preserved.
+
+Folder lookup is shared by the renderer/main-process helpers and the Python
+layout helper. Manifest lookup prefers the organized index and entry, then
+the legacy index and entry. Missing index entries fall back to individual
+manifests. New downloads always write to the organized layout. Folder-related
+functions include short purpose notes.
+
+## Skins and tree layout
+
+Select a skin in the **left sidebar below USER · source saves** for the CMP sidebar, source-user
+filter and expandable User → Game → Files trees. The selection saves automatically;
+Classic remains available. Tree actions use the existing Garlic transfer and save
+workflows. Source filters do not change the selected upload destination.
+Tree data uses exact user/title/entry matching and shared indexed adapters.
+Selection-only updates keep existing rows. Inventory changes restore scroll,
+expanded branches and matching focus, while stale local refreshes are ignored.
+
+Spicy Garlic, Chill Onion, Onion, Green Onion and Evil Onion use one shared
+layout. External add-ins contain only `skin.json` and PNG artwork. Click
+**Open** in the sidebar, copy in a skin folder, then click **Reload**.
+External skins live in `%root%/Skins` beside `GarlicTransfer.exe`.
+See [SKINS.md](SKINS.md) for the format and fallback behavior.
 
 ## Download saves
 
@@ -99,7 +203,7 @@ The account ID is used to construct the local Data Transfer approval request. It
 
 If the PS5 rejects a stored pairing with result `0x11`, it may belong to a different PSN user. Pair this PS5 again on Windows or enter the correct decimal account ID.
 
-Downloaded entry folders contain the save containers and a manifest with paths, sizes, SHA-256 hashes, and GFP5 headers.
+Downloaded save folders contain the encrypted containers. Separate manifests under Transfer-Metadata record paths, sizes, SHA-256 hashes, and GFP5 headers.
 
 ## Upload saves
 
@@ -110,30 +214,41 @@ Downloaded entry folders contain the save containers and a manifest with paths, 
 5. Confirm in GarlicTransfer and authenticate the backend if prompted.
 6. On the console, open **Settings → System → System Software → Data Transfer**, press **Continue**, select **GarlicTransfer**, then **Start transfer**.
 
-The source power signal is sent automatically after one second. Upload generates a filtered metadata database containing one user and only the selected save entries.
+The source power signal is sent automatically after one second. If the PS5 asks you to press the **source console** power button during upload, wait for GarlicTransfer to acknowledge it; do not press the destination PS5 power button. This differs from downloading, where you may need to press the physical PS5 power button. Upload generates a filtered metadata database containing one user and only the selected save entries.
 
-## Firmware mapping
+## Local saves
 
-The DDP `system-version` determines both the command protocol and power-body firmware value:
+Open a file in a decrypted workspace and expand **Ask about this save** to ask the local Ollama model about the selected file. Install and start [Ollama](https://ollama.com/download), then run `ollama pull qwen2.5:3b` once. The assistant runs for any game and uses the file name, game name when available, file size, and up to the first 4 KiB from the saved file. Its answers are read-only and may be limited for compressed or undocumented formats.
 
-| Firmware | Command protocol |
-| --- | --- |
-| 1.02 | `0x010` |
-| 13.60 | `0x130` |
-| 14.22 | `0x140` |
-| 15.00 | `0x150` |
-| 21.00 | `0x210` |
+For Monster Hunter Wilds PS5, open `data001Slot.bin` and expand **Monster Hunter Wilds inventory** for a searchable list of item names and quantities from the Item Box, Item Pouch, Ammo Pouch, and saved loadouts. The inventory reader works independently of Ollama. The item-name mapping uses data from [RE Engine Save Editor](https://github.com/kvasszn/ree-save-editor).
 
-Only 13.x/14.x are live-verified. The remaining mappings are inferred from the major-version pattern.
+Click **Browse local saves** to list files downloaded from the selected console profile. **Export** copies a file to a directory of your choice. **Import** replaces the selected local file after a backup confirmation and regenerates its size, SHA-256, GFP5 header, and local manifests for the next upload.
+
+A [macOS / PS5 14.22 field report](docs/macos-ps5-14.22-report.md) records a tested
+backend workflow and its validation limits.
+
+## Browser preview
+
+Run `npm run preview` from the repository root and open the [Simplified Chinese preview](http://127.0.0.1:4173/) or [English preview](http://127.0.0.1:4173/?language=en). Only Node.js and npm are needed. The preview uses simulated consoles and saves. It never connects to a PS5, transfers saves or writes to `config.ini`.
+
+Open [Settings](http://127.0.0.1:4173/?language=en&page=settings) or try the [Spicy Garlic skin](http://127.0.0.1:4173/?language=en&skin=cmp). Refresh after editing UI text or styles. The server listens on loopback only. Forward the port for remote development, or choose a different port with `npm run preview -- 4174`. Press `Ctrl+C` to stop.
 
 ## Development checks
 
 ```bash
 npm run check
-python3 -m py_compile poc/dt_backend.py poc/dt_download.py poc/dt_metadata.py poc/dt_source.py poc/dt_discovery.py
-node --test tests/account_id.test.cjs tests/pairing_store.test.cjs
+python3 -m py_compile poc/dt_backend.py poc/dt_download.py poc/dt_metadata.py poc/dt_source.py poc/dt_discovery.py poc/dt_local_saves.py
+node --test tests/*.test.cjs
 python3 -m unittest discover -s tests -p 'test_*.py'
 ```
+
+## Android port
+
+A native Kotlin/Android port lives in [`android/`](android/README.md): a pure-Kotlin
+protocol library (`:core`, JVM-tested against an emulated console on loopback) plus a
+Jetpack Compose app (`:app`). Upload on Android needs root for the low port bindings
+(TCP 1004/1005, UDP 1006) — the app says so and can lower the port floor via `sysctl`
+through libsu. Build with `cd android && ./gradlew :app:assembleDebug`.
 
 ## Title data
 

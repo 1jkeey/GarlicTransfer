@@ -21,3 +21,4 @@ dt-app-dump/
 poc/windows-v028/
 poc/wine-prefix/
 savedata-*.db
+build/macos-python/

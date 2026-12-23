@@ -18,7 +18,7 @@ rem      build.bat embed            also bundle a private Python runtime, so the
 rem                                 installer does not need Python on the target PC
 rem      build.bat embed notest     both
 rem
-rem  Requirements: Node.js 18+ (CI uses 22), and Python 3.10+ for the tests.
+rem  Requirements: Node.js 22.22.2+ on 22, 24.15+ on 24, or 26+ (CI uses 24.15), and Python 3.10+ for the tests.
 rem  The first electron-builder run downloads Electron + winCodeSign from GitHub,
 rem  so it needs network access and can take several minutes.
 rem ============================================================================
@@ -41,11 +41,16 @@ rem ---------------------------------------------------------------- preflight
 where node >nul 2>&1
 if errorlevel 1 (
     echo [ERROR] Node.js was not found on PATH.
-    echo         Install Node.js 18 or newer from https://nodejs.org and reopen this shell.
+    echo         Install Node.js 24.15 or newer from https://nodejs.org and reopen this shell.
     goto :fail
 )
 for /f "delims=" %%v in ('node -v') do set "NODEVER=%%v"
 echo [OK] node %NODEVER%
+node -e "const [a,b,c]=process.versions.node.split('.').map(Number);process.exit(a===22&&(b>22||b===22&&c>=2)||a===24&&b>=15||a>=26?0:1)"
+if errorlevel 1 (
+    echo [ERROR] Unsupported Node.js version for the locked dependencies.
+    goto :fail
+)
 
 where npm >nul 2>&1
 if errorlevel 1 (
@@ -96,7 +101,7 @@ if "%RUNTESTS%"=="1" (
     if errorlevel 1 goto :fail
 
     echo [CHECK] node --test
-    call node --test tests/account_id.test.cjs tests/pairing_store.test.cjs
+    call node --test tests/*.test.cjs
     if errorlevel 1 goto :fail
 
     if "%HAVEPY%"=="1" (

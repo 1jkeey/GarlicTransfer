@@ -2,6 +2,8 @@ name: Build
 
 on:
   push:
+    branches:
+      - windows-batching
     tags:
       - 'v*'
   workflow_dispatch:
@@ -10,13 +12,13 @@ jobs:
   build-linux:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with:
-          node-version: 22
+          node-version: '24.15.0'
       - run: npm ci
       - run: npx electron-builder --linux --publish never
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         if: ${{ github.server_url == 'https://github.com' }}
         with:
           name: linux
@@ -33,24 +35,27 @@ jobs:
   build-windows:
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with:
-          node-version: 22
+          node-version: '24.15.0'
       - name: Bundle Windows Python
         shell: pwsh
         run: |
           Invoke-WebRequest -Uri 'https://www.python.org/ftp/python/3.12.10/python-3.12.10-embed-amd64.zip' -OutFile build/python-embed.zip
           Expand-Archive -Path build/python-embed.zip -DestinationPath build/windows-python -Force
-          python -m pip download --only-binary=:all: --python-version 312 --platform win_amd64 'cryptography==44.0.3' --dest build/wheels
+          python -m pip download --only-binary=:all: --python-version 312 --platform win_amd64 'cryptography==44.0.3' 'psutil>=7.0.0,<8.0.0' --dest build/wheels
           Get-ChildItem build/wheels/*.whl | ForEach-Object { Expand-Archive -Path $_.FullName -DestinationPath build/windows-python -Force }
           Add-Content -Path build/windows-python/python312._pth -Value '..'
           Copy-Item -Recurse poc build/poc
           & build/windows-python/python.exe -c "import cffi; from cryptography.hazmat.primitives import cmac; print(cryptography.__version__)"
           & build/windows-python/python.exe -c "import poc.dt_discovery; print('discovery import ok')"
       - run: npm ci
+      - run: npm run check
+      - run: node --test tests/*.test.cjs
+      - run: npm audit --audit-level=moderate
       - run: npx electron-builder --win --publish never
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         if: ${{ github.server_url == 'https://github.com' }}
         with:
           name: windows
@@ -65,22 +70,38 @@ jobs:
         run: bash .github/scripts/publish-forgejo.sh dist/*.exe dist/*.blockmap
 
   build-macos:
-    runs-on: macos-latest
-    timeout-minutes: 20
+    # Intel runner: the universal build downloads both Python runtimes, and
+    # GitHub's arm64 macOS runners (macos-26, macos-latest) are often out of
+    # capacity: "The job was not acquired by Runner of type hosted even after
+    # multiple attempts".
+    runs-on: macos-15-intel
+    timeout-minutes: 35
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with:
-          node-version: 22
+          node-version: '24.15.0'
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Bundle portable macOS Python and dependencies
+        run: python build/bundle_macos_python.py
       - run: npm ci
-      - run: npx electron-builder --mac --publish never
+      - run: node build/stable-asar-compat.cjs
+      - run: npx electron-builder --mac dmg --universal --publish never --config electron-builder.macos.cjs -c.mac.identity=-
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
-      - uses: actions/upload-artifact@v4
+      - name: Verify universal DMG exists
+        shell: bash
+        run: |
+          set -euo pipefail
+          find dist -maxdepth 1 -type f -name '*.dmg' -size +0c | grep .
+      - uses: actions/upload-artifact@v6
         if: ${{ github.server_url == 'https://github.com' }}
         with:
           name: macos
           path: dist/*.dmg
+          if-no-files-found: error
       - name: Publish Forgejo release assets
         if: ${{ startsWith(github.ref, 'refs/tags/') && github.server_url != 'https://github.com' }}
         shell: bash
@@ -88,19 +109,98 @@ jobs:
           TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: bash .github/scripts/publish-forgejo.sh dist/*.dmg
 
+  smoke-macos:
+    if: ${{ github.server_url == 'https://github.com' }}
+    needs: build-macos
+    strategy:
+      fail-fast: false
+      matrix:
+        # The relocated app is checked on the Intel runner only, for the same
+        # reason; its arm64 slice is still in the universal DMG.
+        include:
+          - runner: macos-15-intel
+            arch: x64
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v7
+        with:
+          name: macos
+          path: installer
+      - name: Verify relocated DMG application on ${{ matrix.arch }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          mount="$RUNNER_TEMP/garlic-dmg"
+          relocated="$RUNNER_TEMP/Relocated GarlicTransfer"
+          mkdir -p "$mount" "$relocated"
+          dmg=$(find installer -name '*.dmg' -type f -print -quit)
+          test -n "$dmg"
+          hdiutil attach "$dmg" -mountpoint "$mount" -nobrowse -readonly
+          trap 'hdiutil detach "$mount" || true' EXIT
+          ditto "$mount/GarlicTransfer.app" "$relocated/GarlicTransfer.app"
+          python build/verify_macos_bundle.py "$relocated/GarlicTransfer.app" --arch '${{ matrix.arch }}'
+
+  build-android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v5
+      # The release build goes through R8 (about 1.5 MB instead of 16 MB)
+      # and is signed with the debug key, like the debug APK before it.
+      - name: Test protocol and build APK
+        shell: bash
+        run: |
+          # Maven Central sometimes answers 429 Too Many Requests while Gradle
+          # downloads dependencies (lint of v0.4.28). Only such download errors
+          # are tried again, after a pause; a failing test or build fails at once.
+          set -uo pipefail
+          cd android
+          for attempt in 1 2 3; do
+            ./gradlew :core:test :app:assembleRelease 2>&1 | tee "$RUNNER_TEMP/gradle.log"
+            status=${PIPESTATUS[0]}
+            [ "$status" -eq 0 ] && exit 0
+            if ! grep -qE 'Could not (resolve|GET|HEAD|download)|status code (429|5[0-9][0-9])|Read timed out|Connection reset' "$RUNNER_TEMP/gradle.log"; then exit "$status"; fi
+            [ "$attempt" -lt 3 ] || break
+            echo "::warning::Dependency download failed (attempt $attempt of 3), trying again in $((attempt * 60)) s"
+            sleep $((attempt * 60))
+          done
+          exit 1
+      - name: Name APK
+        run: cp android/app/build/outputs/apk/release/app-release.apk "GarlicTransfer-${GITHUB_REF_NAME#v}.apk"
+      - uses: actions/upload-artifact@v6
+        if: ${{ github.server_url == 'https://github.com' }}
+        with:
+          name: android
+          path: GarlicTransfer-*.apk
+      - name: Publish Forgejo release assets
+        if: ${{ startsWith(github.ref, 'refs/tags/') && github.server_url != 'https://github.com' }}
+        shell: bash
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: bash .github/scripts/publish-forgejo.sh GarlicTransfer-*.apk
+
   smoke-windows:
     if: ${{ github.server_url == 'https://github.com' }}
     runs-on: windows-latest
     needs: build-windows
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v7
         with:
           name: windows
           path: installer
       - name: Install and test packaged app
         shell: pwsh
         run: |
-          $installer = (Get-ChildItem installer/*.exe).FullName
+          $installer = (Get-ChildItem installer/*.exe | Where-Object { $_.Name -notmatch 'Portable' }).FullName
           Start-Process -FilePath $installer -ArgumentList @('/S', "/D=$env:TEMP\smoke-install") -Wait
           $python = "$env:TEMP\smoke-install\resources\python\python.exe"
           $deadline = [DateTime]::UtcNow.AddSeconds(30)
@@ -116,19 +216,88 @@ jobs:
           & $helper /help
           if ($LASTEXITCODE -ne 0) { throw "Firewall helper /help failed with exit code $LASTEXITCODE" }
 
-  release:
+  build-ios:
     if: ${{ github.server_url == 'https://github.com' && startsWith(github.ref, 'refs/tags/v') }}
-    needs: [build-linux, build-windows, smoke-windows]
+    permissions:
+      contents: read
+    uses: ./.github/workflows/ios.yml
+    with:
+      upstream_release: ${{ startsWith(github.ref, 'refs/tags/v') }}
+
+  release:
+    if: ${{ always() && github.server_url == 'https://github.com' && startsWith(github.ref, 'refs/tags/v') }}
+    needs: [build-linux, build-windows, build-macos, build-android, smoke-windows, smoke-macos, build-ios]
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
-      - uses: actions/download-artifact@v4
+      - if: ${{ needs.build-linux.result == 'success' }}
+        uses: actions/download-artifact@v7
         with:
-          merge-multiple: true
+          name: linux
           path: artifacts
-      - run: ls -lh artifacts/
-      - uses: softprops/action-gh-release@v2
+      - if: ${{ needs.build-windows.result == 'success' }}
+        uses: actions/download-artifact@v7
         with:
-          files: artifacts/*
+          name: windows
+          path: artifacts
+      - if: ${{ needs.build-macos.result == 'success' }}
+        uses: actions/download-artifact@v7
+        with:
+          name: macos
+          path: artifacts
+      - if: ${{ needs.build-android.result == 'success' }}
+        uses: actions/download-artifact@v7
+        with:
+          name: android
+          path: artifacts
+      - if: ${{ needs.build-ios.result == 'success' }}
+        uses: actions/download-artifact@v7
+        with:
+          name: ${{ needs.build-ios.outputs.artifact }}
+          path: ios-release
+      - if: ${{ needs.build-ios.result == 'success' }}
+        name: Stage iOS release asset
+        env:
+          IPA_ARTIFACT: ${{ needs.build-ios.outputs.artifact }}
+        run: |
+          set -euo pipefail
+          version="${GITHUB_REF_NAME#v}"
+          [[ "$version" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(\.(0|[1-9][0-9]*))?$ ]]
+          test -f "ios-release/${IPA_ARTIFACT}.ipa"
+          cp "ios-release/${IPA_ARTIFACT}.ipa" "artifacts/GarlicTransfer-iOS-${version}.ipa"
+      - run: ls -lh artifacts/
+      - if: ${{ needs.build-linux.result == 'success' }}
+        name: Publish Linux assets
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            artifacts/*.AppImage
+            artifacts/*.deb
           generate_release_notes: true
+      - if: ${{ needs.build-windows.result == 'success' }}
+        name: Publish Windows assets
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            artifacts/*.exe
+            artifacts/*.blockmap
+          generate_release_notes: false
+      - if: ${{ needs.build-macos.result == 'success' }}
+        name: Publish macOS asset
+        uses: softprops/action-gh-release@v2
+        with:
+          files: artifacts/*.dmg
+          generate_release_notes: false
+      - if: ${{ needs.build-android.result == 'success' }}
+        name: Publish Android asset
+        uses: softprops/action-gh-release@v2
+        with:
+          files: artifacts/*.apk
+          generate_release_notes: false
+      - if: ${{ needs.build-ios.result == 'success' }}
+        name: Publish iOS asset
+        uses: softprops/action-gh-release@v2
+        with:
+          files: artifacts/*.ipa
+          generate_release_notes: false

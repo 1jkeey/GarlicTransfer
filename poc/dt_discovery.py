@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 import argparse
+import errno
 import json
 import select
 import socket
@@ -7,8 +8,10 @@ import time
 
 
 SRCH = b"SRCH * HTTP/1.1\ndevice-discovery-protocol-version:00030000\n"
+UDP_RESET_ERRORS = {errno.ECONNRESET, 10054}
 
 
+# Function = Parse Console
 def parse_response(response, address):
     fields = {}
     for line in response.splitlines():
@@ -27,6 +30,7 @@ def parse_response(response, address):
     }
 
 
+# Function = Discover Consoles
 def discover_routes(routes, timeout, port=1006):
     consoles = {}
     sockets = []
@@ -45,14 +49,20 @@ def discover_routes(routes, timeout, port=1006):
             sockets.append(sock)
 
         deadline = time.monotonic() + timeout
-        while sockets and time.monotonic() < deadline:
+        while sockets:
             remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                break
             readable, _, _ = select.select(sockets, [], [], min(0.2, remaining))
             for sock in readable:
-                while True:
+                while time.monotonic() < deadline:
                     try:
                         response, address = sock.recvfrom(4096)
                     except BlockingIOError:
+                        break
+                    except OSError as error:
+                        if error.errno not in UDP_RESET_ERRORS and getattr(error, "winerror", None) != 10054:
+                            raise
                         break
                     if response.startswith(b"HTTP/1.1"):
                         console = parse_response(response, address)
@@ -63,10 +73,12 @@ def discover_routes(routes, timeout, port=1006):
     return list(consoles.values())
 
 
+# Function = Broadcast Discovery
 def discover(broadcast, timeout):
     return discover_routes([("", broadcast)], timeout)
 
 
+# Function = Discovery Command
 def main():
     parser = argparse.ArgumentParser(description="Discover PS5 consoles using SRCH")
     parser.add_argument("--broadcast", default="255.255.255.255")

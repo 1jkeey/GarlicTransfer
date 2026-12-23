@@ -1,4 +1,6 @@
 const net = require('node:net');
+const { fetchRemote } = require('./proxy.cjs');
+const { CLOSED, closedMessage, DAILY_LIMIT, dailyLimitMessage } = require('./free_queue.cjs');
 
 function apiBase(serverUrl) {
   return serverUrl.replace(/\/+$/, '');
@@ -13,40 +15,54 @@ async function responseJson(response) {
   }
 }
 
-async function submitDerivation(serverUrl, workerKey, clientValue, serverValue) {
+async function submitDerivation(serverUrl, workerKey, clientValue, serverValue, proxyUrl) {
   const form = new FormData();
   form.append('operation', 'ppr_derive');
   form.append('client_value', clientValue);
   form.append('server_value', serverValue);
-  const response = await fetch(`${apiBase(serverUrl)}/api/v1/jobs`, {
+  const response = await fetchRemote(`${apiBase(serverUrl)}/api/v1/jobs`, {
     method: 'POST',
     headers: { 'X-Worker-Key': workerKey },
     body: form,
-  });
+  }, proxyUrl);
   const data = await responseJson(response);
-  if (!response.ok) throw new Error(data.error || `HTOS rejected the derivation (${response.status})`);
+  if (!response.ok) {
+    // A closed free queue does not open again in a few seconds: say so plainly.
+    if (closedMessage(data.error)) throw Object.assign(new Error(CLOSED), { code: 'FREE_QUEUE_CLOSED' });
+    // The free jobs of the day are used: nothing opens again before tomorrow.
+    if (dailyLimitMessage(data.error)) throw Object.assign(new Error(DAILY_LIMIT), { code: 'FREE_DAILY_LIMIT', detail: data.error });
+    throw new Error(data.error || `HTOS rejected the derivation (${response.status})`);
+  }
   if (!data.job_id) throw new Error('HTOS did not return a job ID');
-  return data.job_id;
+  return { jobId: data.job_id, jobToken: data.job_token || '' };
 }
 
-async function derivationResult(serverUrl, workerKey, jobId, onLog) {
-  const deadline = Date.now() + 120000;
+async function derivationResult(serverUrl, workerKey, jobId, jobToken, onLog, proxyUrl, waitMs = 600000) {
+  const deadline = Date.now() + waitMs;
+  let logCount = 0;
+  let queuePosition = 0;
   while (Date.now() < deadline) {
-    const response = await fetch(`${apiBase(serverUrl)}/api/v1/jobs/${jobId}`, {
-      headers: { 'X-Worker-Key': workerKey },
-    });
+    const response = await fetchRemote(`${apiBase(serverUrl)}/api/v1/jobs/${jobId}`, {
+      headers: { 'X-Worker-Key': workerKey, 'X-Job-Token': jobToken },
+    }, proxyUrl);
     const data = await responseJson(response);
     if (!response.ok) throw new Error(data.error || 'Could not read the derivation job');
-    for (const entry of data.logs || []) {
+    const jobLogs = data.logs || [];
+    for (const entry of jobLogs.slice(logCount)) {
       if (entry.msg) onLog(`[worker] ${entry.msg}`);
+    }
+    logCount = jobLogs.length;
+    if (data.status === 'queued' && data.queue_position > 0 && data.queue_position !== queuePosition) {
+      queuePosition = data.queue_position;
+      onLog(`[oracle] Queue position ${queuePosition} of ${data.queue_total}`);
     }
     if (data.status === 'done') break;
     if (data.status === 'failed') throw new Error(data.error || 'The volunteer worker failed');
     await new Promise((resolve) => setTimeout(resolve, 1000));
   }
-  const response = await fetch(`${apiBase(serverUrl)}/api/v1/jobs/${jobId}/result`, {
-    headers: { 'X-Worker-Key': workerKey },
-  });
+  const response = await fetchRemote(`${apiBase(serverUrl)}/api/v1/jobs/${jobId}/result`, {
+    headers: { 'X-Worker-Key': workerKey, 'X-Job-Token': jobToken },
+  }, proxyUrl);
   const data = await responseJson(response);
   if (!response.ok) throw new Error(data.error || 'Could not download the derivation result');
   for (const name of ['key1', 'key2', 'nonce1', 'nonce2']) {
@@ -64,7 +80,9 @@ async function derivationResult(serverUrl, workerKey, jobId, onLog) {
   ]);
 }
 
-async function startRemoteOracle({ serverUrl, workerKey, onLog }) {
+// waitMs: how long a job may wait in the GarlicSaves queue (the pairing
+// window for a pairing, 10 minutes otherwise).
+async function startRemoteOracle({ serverUrl, workerKey, proxyUrl, onLog, waitMs = 600000 }) {
   const sockets = new Set();
   const server = net.createServer({ allowHalfOpen: true }, (socket) => {
     sockets.add(socket);
@@ -78,9 +96,9 @@ async function startRemoteOracle({ serverUrl, workerKey, onLog }) {
       const clientValue = input.subarray(0, 16).toString('hex');
       const serverValue = input.subarray(16, 32).toString('hex');
       (async () => {
-        const jobId = await submitDerivation(serverUrl, workerKey, clientValue, serverValue);
+        const { jobId, jobToken } = await submitDerivation(serverUrl, workerKey, clientValue, serverValue, proxyUrl);
         onLog(`[oracle] submitted PPR job ${jobId}`);
-        const result = await derivationResult(serverUrl, workerKey, jobId, onLog);
+        const result = await derivationResult(serverUrl, workerKey, jobId, jobToken, onLog, proxyUrl, waitMs);
         socket.end(result);
       })().catch((error) => {
         onLog(`[oracle] ${error.message}`);
