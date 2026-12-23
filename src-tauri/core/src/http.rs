@@ -104,7 +104,7 @@ impl<'a> Request<'a> {
             .tls_config(ureq::tls::TlsConfig::builder().root_certs(ureq::tls::RootCerts::PlatformVerifier).build())
             .proxy(proxy).http_status_as_error(false).user_agent("GarlicTransfer")
             .timeout_connect(Some(self.timeout.min(Duration::from_secs(30))))
-            .timeout_recv_response(Some(self.timeout)).timeout_recv_body(Some(Duration::from_secs(3600)))
+            .timeout_recv_response(Some(self.timeout)).timeout_recv_body(Some(Duration::from_secs(4 * 3600)))
             .build().into();
         let mut request = http::Request::builder().method(self.method).uri(self.url);
         for (name, value) in &self.headers {

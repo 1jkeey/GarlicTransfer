@@ -1356,6 +1356,7 @@
   "{0} need administrator rights": "{0} 需要管理员权限",
   "Another program uses {0}": "其他程序正在使用 {0}",
   "Link-local IPv6 on: {0}": "链路本地 IPv6：{0}",
-  "Ports free: {0}": "空闲端口：{0}"
+  "Ports free: {0}": "空闲端口：{0}",
+  "Uploading the save: {0} of {1} MB": "正在上传存档：{0} / {1} MB"
 });
 })(typeof module === 'object' && module.exports ? require('../i18n.js') : globalThis.GarlicI18n);

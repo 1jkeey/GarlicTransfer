@@ -6,7 +6,7 @@ use crate::cancel::{canceled, Cancel};
 use crate::error::{Error, Result};
 use crate::files;
 use crate::host::{Pick, Question};
-use crate::hosted::{worker_account, Order, Server};
+use crate::hosted::{self, worker_account, Order, Server};
 use crate::i18n::t;
 use crate::js::{list, merge, Js};
 use crate::platform::{self, title_platform, Inspection};
@@ -400,17 +400,27 @@ impl App {
         let mut jobs = Vec::new();
         if setup.remote {
             let mut archives = Vec::new();
-            let groups = self.hosted_groups(setup, saves, cancel)?;
-            for (index, group) in groups.iter().enumerate() {
+            let (mut most, mut done) = (GIB, 0);
+            let mut groups = self.hosted_groups(setup, saves, most, cancel)?;
+            while !groups.is_empty() {
                 cancel.check()?;
+                let (index, group) = (archives.len(), groups.remove(0));
                 let path = |name: &str| scratch.join(format!("{name}-{index}"));
                 let (list, input, result, normal) = (path("hosted.json"), path("hosted.zip"), path("hosted-result.zip"), path("hosted-normalized.zip"));
                 let described: Vec<Value> = group.saves.iter().map(|(save, size)| json!({ "root": files::text(&save.root), "label": save.label, "titleId": save.title,
                     "accountId": save.account, "encryptedName": save.name, "imageBytes": size })).collect();
                 std::fs::write(&list, json!({ "saves": described }).to_string())?;
                 self.zip(cancel, "hosted-pack", &[&list, &input])?;
-                self.tell(setup, format!("Encrypting batch {} of {} ({} saves)…", index + 1, groups.len(), group.saves.len()));
-                jobs.push(self.job(setup, "encrypt", "ps5", &group.account, None, &[input], &result, scratch, cancel)?);
+                self.tell(setup, format!("Encrypting batch {} of {} ({} saves)…", index + 1, index + 1 + groups.len(), group.saves.len()));
+                let made = self.job(setup, "encrypt", "ps5", &group.account, None, &[input], &result, scratch, cancel);
+                // GarlicSaves takes less than this batch: smaller batches.
+                if let Some(limit) = made.as_ref().err().and_then(hosted::size_limit).filter(|limit| *limit < most && group.saves.len() > 1) {
+                    most = limit;
+                    groups = self.hosted_groups(setup, &saves[done..], most, cancel)?;
+                    continue;
+                }
+                jobs.push(made?);
+                done += group.saves.len();
                 self.zip(cancel, "hosted-result", &[&list, &result, &normal])?;
                 archives.push(files::text(normal));
             }
@@ -438,8 +448,9 @@ impl App {
         Ok(json!({ "operation": "encrypt", "jobIds": jobs, "output": files::text(output), "saveCount": saves.len() }))
     }
 
-    /// GarlicSaves takes 20 saves of one title and one account at a time.
-    fn hosted_groups(&self, setup: &Setup, saves: &[Save], cancel: &Cancel) -> Result<Vec<Group>> {
+    /// GarlicSaves takes 20 saves of one title and one account at a time, and
+    /// `most` bytes; a save above that goes alone.
+    fn hosted_groups(&self, setup: &Setup, saves: &[Save], most: u64, cancel: &Cancel) -> Result<Vec<Group>> {
         let mut groups: Vec<Group> = Vec::new();
         for save in saves {
             let scan = workspace::scan(&save.root, cancel)?.checked()?;
@@ -457,12 +468,9 @@ impl App {
                 bail!("The files of {} ({}) no longer fit in its PS5 save image ({}). Put back smaller files, or copy them into a save slot with a bigger image.",
                     save.label, mib(content), mib(image));
             }
-            if bytes > GIB || image + 1024 > GIB {
-                bail!("A save exceeds the hosted batch size limit.");
-            }
             let account = setup.account_of(&save.account).to_lowercase();
             let fits = groups.last().is_some_and(|group| group.title == save.title && group.account == account && group.saves.len() < 20
-                && group.bytes + bytes <= GIB && group.images + image + 1024 <= GIB);
+                && group.bytes + bytes <= most && group.images + image + 1024 <= GIB);
             if !fits {
                 groups.push(Group { title: save.title.clone(), account, saves: Vec::new(), bytes: 0, images: 0 });
             }

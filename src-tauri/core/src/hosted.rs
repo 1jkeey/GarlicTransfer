@@ -12,6 +12,9 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 const CHUNK: u64 = 10 * 1024 * 1024;
+const MIB: u64 = 1024 * 1024;
+/// Code of the error for a file above the size that GarlicSaves takes.
+pub const TOO_LARGE: &str = "SAVE_TOO_LARGE";
 pub type Emit<'a> = &'a dyn Fn(&str, Value);
 
 #[derive(Clone)]
@@ -25,16 +28,22 @@ pub struct Order<'a> {
     pub inputs: &'a [PathBuf],
 }
 
+impl Order<'_> {
+    fn bytes(&self) -> u64 {
+        self.inputs.iter().map(|file| files::stat(file).map_or(0, |stat| stat.len())).sum()
+    }
+}
+
 pub struct Job { pub id: String, token: String }
 
-/// Work that must end within an hour.
-struct Limit<'a> { cancel: &'a Cancel, end: Instant, operation: &'a str }
+/// Work that must end in time: an hour, and more for a large save.
+struct Limit<'a> { cancel: &'a Cancel, end: Instant, minutes: u64, operation: &'a str }
 
 impl Limit<'_> {
     fn check(&self) -> Result<()> {
         self.cancel.check()?;
         if Instant::now() >= self.end {
-            return Err(Error::coded("ETIMEDOUT", format!("{} timed out after 60 minutes", self.operation)));
+            return Err(Error::coded("ETIMEDOUT", format!("{} timed out after {} minutes", self.operation, self.minutes)));
         }
         Ok(())
     }
@@ -71,8 +80,9 @@ impl Server {
 
     /// Runs a whole job and writes its result to `output`.
     pub fn run(&self, order: &Order, output: &Path, cancel: &Cancel, emit: Emit) -> Result<String> {
-        let limit = Limit { cancel, end: Instant::now() + Duration::from_secs(3600), operation: order.operation };
-        let job = self.create(order, &limit)?;
+        let minutes = minutes_for(order.bytes());
+        let limit = Limit { cancel, end: Instant::now() + Duration::from_secs(minutes * 60), minutes, operation: order.operation };
+        let job = self.create(order, &limit, emit)?;
         emit("job", json!({ "jobId": job.id, "operation": order.operation }));
         self.follow(&job, &limit, emit)?;
         emit("status", json!({ "message": "Downloading the result…" }));
@@ -80,13 +90,17 @@ impl Server {
         Ok(job.id)
     }
 
-    fn create(&self, order: &Order, limit: &Limit) -> Result<Job> {
-        let total: u64 = order.inputs.iter().map(|file| files::stat(file).map_or(0, |stat| stat.len())).sum();
+    fn create(&self, order: &Order, limit: &Limit, emit: Emit) -> Result<Job> {
+        let total = order.bytes();
         // A large body is cut by the proxies in front of GarlicSaves.
         let mut uploads = Vec::new();
         if total > CHUNK {
+            let mut sent = 0;
             for input in order.inputs {
-                uploads.push(self.upload(input, limit)?);
+                uploads.push(self.upload(input, limit, &mut |size| {
+                    sent += size;
+                    emit("status", json!({ "message": format!("Uploading the save: {} of {} MB", sent / MIB, total.div_ceil(MIB)) }));
+                })?);
             }
         }
         let uploads = json!(uploads).to_string();
@@ -106,7 +120,7 @@ impl Server {
         Ok(Job { id, token: result.key("job_token").string() })
     }
 
-    fn upload(&self, file: &Path, limit: &Limit) -> Result<String> {
+    fn upload(&self, file: &Path, limit: &Limit, sent: &mut dyn FnMut(u64)) -> Result<String> {
         let name = files::name_of(file).replace(['"', '\r', '\n'], "_");
         let mut source = std::fs::File::open(file)?;
         let size = source.metadata()?.len();
@@ -139,6 +153,7 @@ impl Server {
                 }
                 limit.sleep(pause)?;
             }
+            sent(data.len() as u64);
         }
         answer(self.ask(limit, &format!("/api/upload/{id}/complete"), "POST", "", "", Body::Empty, 60)?)?;
         Ok(id)
@@ -241,7 +256,29 @@ fn refusal(response: Response) -> Error {
     let text = response.text(1024 * 1024).unwrap_or_default();
     let message = serde_json::from_str::<Value>(&text).ok().map(|data| data.key("error").string()).filter(|error| !error.is_empty())
         .unwrap_or_else(|| crate::oracle::page_text(&text));
+    if let Some((name, size, most)) = too_large(&message) {
+        return Error::coded(TOO_LARGE, format!("GarlicSaves does not take {name}: it is {size} MB, and its limit is {most} MB per file for now. \
+            Nothing was changed. Your own jailbroken PS5 has no such limit (turn off Use GarlicWorker)."));
+    }
     Error::new(format!("GarlicSaves returned HTTP {status}: {}", crate::js::cut(&message, 300)))
+}
+
+/// "File too large: sdimg_SAVE is 507MB, max is 64MB" → (name, 507, 64)
+fn too_large(message: &str) -> Option<(&str, u64, u64)> {
+    let (file, most) = message.split_once("File too large: ")?.1.rsplit_once("MB, max is ")?;
+    let (name, size) = file.rsplit_once(" is ")?;
+    Some((name, size.trim().parse().ok()?, most.trim().trim_end_matches(['.', 'B', 'M']).trim().parse().ok()?))
+}
+
+/// The limit, in bytes, that an error of GarlicSaves gives.
+pub fn size_limit(error: &Error) -> Option<u64> {
+    let most = error.message.split_once("its limit is ").filter(|_| error.code == TOO_LARGE)?.1.split(' ').next()?;
+    most.parse::<u64>().ok().map(|most| most * MIB)
+}
+
+/// An hour, and one more for each 256 MiB to send and to receive.
+fn minutes_for(bytes: u64) -> u64 {
+    60 + 60 * (bytes / (256 * MIB))
 }
 
 fn answer(response: Response) -> Result {
@@ -315,5 +352,31 @@ mod tests {
         let order = Order { operation: "resign", platform: "ps4", account: "00".into(), inputs: &[] };
         assert_eq!(server.run(&order, Path::new("x"), &Cancel::default(), &|_, _| {}).unwrap_err().message, "GarlicSaves returned HTTP 403: bad key");
         assert_eq!(worker_account("0011223344556677", "ps5"), "7766554433221100");
+    }
+
+    #[test]
+    fn sends_a_large_save_in_parts() {
+        let folder = files::temporary_folder(&std::env::temp_dir(), "garlic-hosted-").unwrap();
+        std::fs::File::create(folder.join("save")).unwrap().set_len(CHUNK + 5).unwrap();
+        let (server, requests) = server(vec![(200, r#"{"upload_id":"u1"}"#), (200, "{}"), (200, "{}"), (200, "{}"), (200, r#"{"job_id":"j1"}"#),
+            (200, r#"{"status":"done"}"#), (200, "ZIP")]);
+        let lines = std::sync::Mutex::new(Vec::new());
+        let order = Order { operation: "decrypt", platform: "ps5", account: String::new(), inputs: &[folder.join("save")] };
+        server.run(&order, &folder.join("out.zip"), &Cancel::default(), &|_, detail| lines.lock().unwrap().push(detail.key("message").string())).unwrap();
+        assert_eq!(lines.lock().unwrap()[..2], ["Uploading the save: 10 of 11 MB", "Uploading the save: 10 of 11 MB"]);
+        let requests = requests.join().unwrap();
+        assert!(requests[0].contains("\"total_size\":10485765") && requests[4].contains("[\"u1\"]"));
+        files::remove_tree(&folder).unwrap();
+    }
+
+    #[test]
+    fn says_that_a_save_is_too_large() {
+        let (server, _) = server(vec![(400, r#"{"error":"File too large: sdimg_my is save0 is 507MB, max is 64MB"}"#)]);
+        let order = Order { operation: "decrypt", platform: "ps5", account: String::new(), inputs: &[] };
+        let error = server.run(&order, Path::new("x"), &Cancel::default(), &|_, _| {}).unwrap_err();
+        assert!(error.message.starts_with("GarlicSaves does not take sdimg_my is save0: it is 507 MB, and its limit is 64 MB per file for now."), "{error}");
+        assert_eq!(size_limit(&error), Some(64 * MIB));
+        assert_eq!((size_limit(&Error::new("its limit is 64 MB")), too_large("File too large")), (None, None));
+        assert_eq!([minutes_for(MIB), minutes_for(507 * MIB), minutes_for(1024 * MIB)], [60, 120, 300]);
     }
 }

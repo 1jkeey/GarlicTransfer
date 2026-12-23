@@ -139,6 +139,9 @@ fn work(form: &Form) -> Vec<u8> {
     }
 }
 
+/// The largest file that GarlicSaves takes here.
+const LARGEST: usize = 1024 * 1024;
+
 fn serve(mut socket: TcpStream, jobs: Arc<Mutex<Vec<Vec<u8>>>>, orders: Arc<Mutex<Vec<String>>>) {
     let (mut request, mut buffer) = (Vec::new(), vec![0; 1 << 16]);
     let (head, start) = loop {
@@ -157,19 +160,25 @@ fn serve(mut socket: TcpStream, jobs: Arc<Mutex<Vec<Vec<u8>>>>, orders: Arc<Mute
         request.extend(&buffer[..size]);
     }
     let path = head.split(' ').nth(1).unwrap().to_string();
+    let mut status = "200 OK";
     let answer = if head.starts_with("POST") {
         let form = form(header("content-type:").split("boundary=").nth(1).unwrap(), &request[start..]);
         orders.lock().unwrap().push(form.fields.iter().map(|(name, value)| format!("{name}={value}")).collect::<Vec<_>>().join("&"));
-        let mut jobs = jobs.lock().unwrap();
-        jobs.push(work(&form));
-        json!({ "job_id": format!("j{}", jobs.len() - 1), "job_token": "token" }).to_string().into_bytes()
+        if let Some((name, data)) = form.files.iter().find(|file| file.1.len() > LARGEST) {
+            status = "400 Bad Request";
+            json!({ "error": format!("File too large: {name} is {}MB, max is 1MB", data.len().div_ceil(LARGEST)) }).to_string().into_bytes()
+        } else {
+            let mut jobs = jobs.lock().unwrap();
+            jobs.push(work(&form));
+            json!({ "job_id": format!("j{}", jobs.len() - 1), "job_token": "token" }).to_string().into_bytes()
+        }
     } else if path.ends_with("/result") {
         let id: usize = path.split('/').rev().nth(1).unwrap()[1..].parse().unwrap();
         jobs.lock().unwrap()[id].clone()
     } else {
         br#"{"status":"done","logs":[]}"#.to_vec()
     };
-    write!(socket, "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n", answer.len()).unwrap();
+    write!(socket, "HTTP/1.1 {status}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n", answer.len()).unwrap();
     socket.write_all(&answer).unwrap();
 }
 
@@ -279,6 +288,34 @@ fn several_saves_go_through_one_job_and_come_back_together() {
     let mut found: Vec<_> = unzipped(&files::read(&output).unwrap()).into_iter().map(|(name, data)| (name, content(&data))).collect();
     found.sort();
     assert_eq!(found, [(format!("{TITLE}/SLOT1"), (TARGET.into(), "one".into())), (format!("{TITLE}/SLOT2"), (TARGET.into(), "two".into()))]);
+}
+
+#[test]
+fn a_batch_above_the_limit_of_garlicsaves_is_split() {
+    let f = Fixture::new();
+    let text = |letter: &str| letter.repeat(400_000);
+    for (name, letter) in [("SLOT1", "a"), ("SLOT2", "b"), ("SLOT3", "c")] {
+        f.store(name, &text(letter));
+    }
+    let opened = f.call("save-editor:decrypt-selection", f.game_options(json!({}))).unwrap();
+    let output = f.root.join("batch.zip");
+    let done = f.call("save-editor:job", f.options(json!({ "operation": "encrypt", "workspace": opened["workspace"], "accountId": TARGET, "output": output }))).unwrap();
+    assert_eq!((done["saveCount"].as_u64(), done["jobIds"].as_array().unwrap().len()), (Some(3), 2));
+    let mut found: Vec<_> = unzipped(&files::read(&output).unwrap()).into_iter().map(|(name, data)| (name, content(&data).1)).collect();
+    found.sort();
+    assert_eq!(found, [("SLOT1", "a"), ("SLOT2", "b"), ("SLOT3", "c")].map(|(name, letter)| (format!("{TITLE}/{name}"), text(letter))));
+}
+
+#[test]
+fn a_save_above_the_limit_of_garlicsaves_says_so() {
+    let f = Fixture::new();
+    f.store("SLOT1", "one");
+    std::fs::OpenOptions::new().write(true).open(f.stored(OWNER, "SLOT1")).unwrap().set_len(3 * LARGEST as u64).unwrap();
+    for (command, more) in [("save-editor:decrypt-selection", json!({})), ("save-editor:prepare-resign", json!({ "accountId": TARGET }))] {
+        let error = f.call(command, f.game_options(more)).unwrap_err();
+        assert!(error.contains("GarlicSaves does not take SLOT1: it is 3 MB, and its limit is 1 MB"), "{error}");
+    }
+    assert_eq!(files::stat(f.stored(OWNER, "SLOT1")).unwrap().len(), 3 * LARGEST as u64);
 }
 
 #[test]
