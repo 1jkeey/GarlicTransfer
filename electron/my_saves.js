@@ -1735,8 +1735,25 @@ async function uploadCurrentSave() {
   }
   if (accountClosing) return;
   document.querySelector('[data-page="upload"]').click();
+  gtmodArmCloseAfterUpload();
   await startUpload(selection);
 }
+
+// gtmod: once this save has gone to the PS5, offer to close the decrypted files.
+let gtmodCloseAfterUpload = null;
+function gtmodArmCloseAfterUpload() {
+  gtmodCloseAfterUpload = decryptedWorkspace ? { temporaryId: decryptedTemporaryId, uploading: false } : null;
+}
+window.saveTransfer.onEvent(async (event) => {
+  const pending = gtmodCloseAfterUpload;
+  if (!pending) return;
+  try { if (activeTransfer === 'upload') pending.uploading = true; } catch {}
+  if (event.type === 'error' || (event.type === 'status' && event.message === 'Transfer stopped.')) { gtmodCloseAfterUpload = null; return; }
+  if (event.type !== 'done' || event.metadataOnly) return;
+  gtmodCloseAfterUpload = null;
+  if (!pending.uploading || !decryptedWorkspace || decryptedTemporaryId !== pending.temporaryId) return;
+  if (await confirmSaveAction(uiText('The save is on your PS5. Close the decrypted files?'))) await closeMyWorkspace();
+});
 
 myControls.uploadSaveBtn.addEventListener('click', uploadCurrentSave);
 myControls.uploadEncryptedBtn.addEventListener('click', uploadCurrentSave);
