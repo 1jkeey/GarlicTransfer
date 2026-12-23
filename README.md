@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="electron/icon-256.png" width="128" height="128" alt="GarlicTransfer">
+<img src="build/icons/256x256.png" width="128" height="128" alt="GarlicTransfer">
 
 # GarlicTransfer
 
@@ -27,7 +27,7 @@
 > **THIS ONLY WORKS ON LATEST FIRMWARE**
 > Do not use Sony blocking DNS for this tool
 
-GarlicTransfer is an Electron application for downloading PS5 save containers to a PC and uploading selected saves back to a console through Sony's Data Transfer protocol. It supports local PPR oracles on a jailbroken PS5 and volunteer workers through HTOS.
+GarlicTransfer is a desktop application (Tauri v2: Rust and TypeScript) for downloading PS5 save containers to a PC and uploading selected saves back to a console through Sony's Data Transfer protocol. It supports local PPR oracles on a jailbroken PS5 and volunteer workers through HTOS.
 
 This is research software. Back up your saves before using Upload. Upload can overwrite or remove console save data, and the workflow intentionally asks you to delete the original saves first.
 
@@ -86,12 +86,17 @@ Preserve existing app data when updating to keep saves and settings. AltStore PA
 
 ## Requirements
 
-- Node.js 18 or newer and npm.
+The downloads carry what they need. On Windows the app uses WebView2, which Windows 11 has and which the setup installs on Windows 10. On Linux the package asks for WebKitGTK 4.1 (Ubuntu 22.04, Debian 12 or newer).
+
+To run the app from its source:
+
+- Node.js 22 or newer and npm.
+- [Rust](https://rustup.rs), and the [system packages of Tauri](https://v2.tauri.app/start/prerequisites/).
 - Python 3.10 or newer.
 - The Python packages in `requirements.txt`.
 - A PS5 and PC on the same local network.
 - An HTOS worker/API key for the volunteer oracle, or a jailbroken PS5 for a local oracle.
-- On Linux, `pkexec`/PolicyKit for the Upload backend to bind TCP ports 1004/1005 and UDP port 1006. Only the backend requests elevation; Electron runs as the normal user. On Debian/Ubuntu, the package is `policykit-1`.
+- On Linux, `pkexec`/PolicyKit for the Upload backend to bind TCP ports 1004/1005 and UDP port 1006. Only the backend requests elevation; the window runs as the normal user. On Debian/Ubuntu, the package is `policykit-1`.
 
 ## Install
 
@@ -117,7 +122,7 @@ On Linux, if `pkexec` is missing:
 sudo apt install policykit-1
 ```
 
-Do not run the whole Electron application as root. Upload will display a PolicyKit authentication prompt when privileged ports are required.
+Do not run the whole application as root. Upload will display a PolicyKit authentication prompt when privileged ports are required.
 
 ## Configuration
 
@@ -128,7 +133,7 @@ Open **Settings** in the app and choose **Save settings** to create `config.ini`
 the Settings view. If a transfer or editing session is open, finish it and
 save settings again to apply the language. Automatic uses the operating
 system's preferred languages and falls back to English. See
-[the locale directory](electron/locales/README.md) to add a translation.
+[the locale directory](src/locales/README.md) to add a translation.
 
 Oracle choices:
 
@@ -187,7 +192,7 @@ expanded branches and matching focus, while stale local refreshes are ignored.
 Spicy Garlic, Chill Onion, Onion, Green Onion and Evil Onion use one shared
 layout. External add-ins contain only `skin.json` and PNG artwork. Click
 **Open** in the sidebar, copy in a skin folder, then click **Reload**.
-External skins live in `%root%/Skins` beside `GarlicTransfer.exe`.
+On Windows, external skins live in `%root%/Skins` beside `GarlicTransfer.exe`; on Linux and macOS, in the `Skins` folder of the app's user data.
 See [SKINS.md](SKINS.md) for the format and fallback behavior.
 
 ## Download saves
@@ -237,11 +242,35 @@ Open [Settings](http://127.0.0.1:4173/?language=en&page=settings) or try the [Sp
 ## Development checks
 
 ```bash
-npm run check
-python3 -m py_compile poc/dt_backend.py poc/dt_download.py poc/dt_metadata.py poc/dt_source.py poc/dt_discovery.py poc/dt_local_saves.py
-node --test tests/*.test.cjs
-python3 -m unittest discover -s tests -p 'test_*.py'
+npm run check          # ESLint, TypeScript and Clippy
+npm test               # Rust, interface, Python and local worker tests
+npm run test:node      # one of them: test:rust, test:node, test:python, test:worker
 ```
+
+A file can be tested alone, after `npm run build:ui -- --dev`: `node --test tests/i18n.test.cjs`.
+
+## Where things are
+
+| Folder | Contents |
+| --- | --- |
+| `src-tauri/core` | `garlic-core`: everything the app does, without a window (Rust) |
+| `src-tauri/src` | The window: start, closing, dialogs, portable exe (Rust) |
+| `src` | The interface (TypeScript); `bridge.ts` holds every command it can send |
+| `poc` | The Python backend that speaks to the PS5 |
+| `data` | Game names and bundled skins |
+| `scripts`, `build` | Building and packaging |
+| `tests` | Interface tests (`*.test.cjs`) and Python tests (`test_*.py`); the Rust ones are beside the code |
+
+## Building the downloads
+
+```bash
+npm run dist                                  # setup, .deb and AppImage, or .dmg
+npm run dist:portable                         # the portable exe
+node scripts/shrink-packages.mjs              # Linux and macOS: smaller packages
+node scripts/release-files.mjs                # dist/release, under the names of the releases
+```
+
+First run `python build/bundle_windows_python.py` on Windows or `python3 build/bundle_macos_python.py` on macOS: they prepare the Python that the app carries. `build.bat` does all of it on Windows. From Linux, the Windows files can be made with [cargo-xwin](https://github.com/rust-cross/cargo-xwin): `npx tauri build --runner cargo-xwin --target x86_64-pc-windows-msvc`.
 
 ## Android port
 

@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="electron/icon-256.png" width="128" height="128" alt="GarlicTransfer">
+<img src="build/icons/256x256.png" width="128" height="128" alt="GarlicTransfer">
 
 # GarlicTransfer
 
@@ -23,7 +23,7 @@
 
 </div>
 
-GarlicTransfer 是基于 Electron 的 PS5 存档传输工具，通过 Sony 的数据传输协议下载存档容器，并将所选存档上传回主机。密钥派生可使用已越狱 PS5 上的本地 PPR 服务，或通过 HTOS 使用志愿工作节点。
+GarlicTransfer 是基于 Tauri v2（Rust 与 TypeScript）的 PS5 存档传输工具，通过 Sony 的数据传输协议下载存档容器，并将所选存档上传回主机。密钥派生可使用已越狱 PS5 上的本地 PPR 服务，或通过 HTOS 使用志愿工作节点。
 
 本项目仍处于实验阶段。上传前请备份存档：上传可能覆盖或移除主机上的存档，替换已有存档的流程会要求先删除主机上的对应存档。
 
@@ -82,12 +82,17 @@ GarlicTransfer 是基于 Electron 的 PS5 存档传输工具，通过 Sony 的�
 
 ## 环境要求
 
-- Node.js 18 或更新版本，以及 npm。
+安装包已包含所需组件。Windows 使用 WebView2：Windows 11 自带，Windows 10 由安装程序安装。Linux 需要 WebKitGTK 4.1（Ubuntu 22.04、Debian 12 或更新版本）。
+
+从源码运行时需要：
+
+- Node.js 22 或更新版本，以及 npm。
+- [Rust](https://rustup.rs) 与 [Tauri 所需的系统软件包](https://v2.tauri.app/start/prerequisites/)。
 - Python 3.10 或更新版本。
 - `requirements.txt` 中的 Python 依赖。
 - PS5 与电脑连接到同一局域网。
 - 使用志愿节点时，需要 HTOS 工作节点／API 密钥或安装授权；使用本地服务时，需要一台已越狱的 PS5。
-- Linux 上传后端需要 `pkexec`／PolicyKit，以绑定 TCP 1004、1005 和 UDP 1006 端口。只有后端请求提权，Electron 界面应以普通用户运行。Debian／Ubuntu 对应的软件包为 `policykit-1`。
+- Linux 上传后端需要 `pkexec`／PolicyKit，以绑定 TCP 1004、1005 和 UDP 1006 端口。只有后端请求提权，界面应以普通用户运行。Debian／Ubuntu 对应的软件包为 `policykit-1`。
 
 ## 安装与启动
 
@@ -123,13 +128,13 @@ Linux 若缺少 `pkexec`，可安装：
 sudo apt install policykit-1
 ```
 
-不要以 root 身份运行整个 Electron 应用。上传需要特权端口时，后端会显示 PolicyKit 身份验证提示。
+不要以 root 身份运行整个应用。上传需要特权端口时，后端会显示 PolicyKit 身份验证提示。
 
 ## 配置与界面语言
 
 在应用中打开“设置”，点击“保存设置”即可创建 `config.ini`。此文件可能包含工作密钥，已被 Git 忽略。可参考 [config.example.ini](config.example.ini) 查看配置字段。
 
-“设置 → 语言”支持自动跟随系统、English 和简体中文。保存新的语言后，设置窗口会重新加载。如果正在传输或编辑存档，请先完成操作，再次保存设置以应用语言。自动模式使用系统首选语言；没有匹配语言时使用英文。其他语言的接入方式见[翻译目录说明](electron/locales/README.md)。
+“设置 → 语言”支持自动跟随系统、English 和简体中文。保存新的语言后，设置窗口会重新加载。如果正在传输或编辑存档，请先完成操作，再次保存设置以应用语言。自动模式使用系统首选语言；没有匹配语言时使用英文。其他语言的接入方式见[翻译目录说明](src/locales/README.md)。
 
 密钥服务有两种选择：
 
@@ -177,7 +182,7 @@ dt_downloads/<主机 ID>/
 
 树形列表通过用户、游戏和条目精确匹配数据。仅改变选择时会保留已有行；刷新库存时会尽量恢复滚动位置、展开状态和焦点，并忽略过期的本地刷新结果。
 
-Spicy Garlic、Chill Onion、Onion、Green Onion 和 Evil Onion 使用共享布局。外部皮肤包含 `skin.json` 和 PNG 图片：点击侧栏的“打开”，复制皮肤文件夹后，再点击“重新加载”。Windows 外部皮肤位于 `GarlicTransfer.exe` 旁的 `Skins` 文件夹。格式说明见 [SKINS.md](SKINS.md)。
+Spicy Garlic、Chill Onion、Onion、Green Onion 和 Evil Onion 使用共享布局。外部皮肤包含 `skin.json` 和 PNG 图片：点击侧栏的“打开”，复制皮肤文件夹后，再点击“重新加载”。Windows 外部皮肤位于 `GarlicTransfer.exe` 旁的 `Skins` 文件夹；Linux 和 macOS 位于应用用户数据目录的 `Skins` 文件夹。格式说明见 [SKINS.md](SKINS.md)。
 
 ## 下载存档
 
@@ -222,13 +227,9 @@ Spicy Garlic、Chill Onion、Onion、Green Onion 和 Evil Onion 使用共享布�
 ## 开发检查
 
 ```bash
-npm run check
-python3 -m py_compile poc/dt_backend.py poc/dt_download.py poc/dt_metadata.py poc/dt_source.py poc/dt_discovery.py poc/dt_local_saves.py
-node --test tests/*.test.cjs
-python3 -m unittest discover -s tests -p 'test_*.py'
+npm run check   # ESLint、TypeScript 与 Clippy
+npm test        # Rust、界面、Python 与本地工作端测试
 ```
-
-Windows 可将上述 `python3` 替换为 `python`。
 
 ## 游戏名称数据
 

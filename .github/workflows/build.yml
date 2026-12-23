@@ -11,71 +11,138 @@ on:
 jobs:
   build-linux:
     runs-on: ubuntu-latest
+    # An app built on a recent Ubuntu does not start on an older system. Ubuntu
+    # 22.04 covers Debian 12 (Linux on a Chromebook) and everything after it.
+    container: ubuntu:22.04
+    timeout-minutes: 45
+    env:
+      DEBIAN_FRONTEND: noninteractive
+      # The AppImage tools are AppImages themselves: no FUSE in a container.
+      APPIMAGE_EXTRACT_AND_RUN: '1'
     steps:
+      - name: System packages
+        run: |
+          apt-get update -q
+          apt-get install -y -q --no-install-recommends build-essential ca-certificates curl file git pkg-config xdg-utils \
+            libssl-dev libwebkit2gtk-4.1-dev librsvg2-dev squashfs-tools
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
         with:
           node-version: '24.15.0'
+      # The version of rust-toolchain.toml.
+      - uses: dtolnay/rust-toolchain@1.100.0
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+          # Only a run on main can be used by the next tags: a tag saves nothing.
+          save-if: ${{ github.ref == 'refs/heads/main' }}
       - run: npm ci
-      - run: npx electron-builder --linux --publish never
+      - run: npx tauri build
+      - run: node scripts/shrink-packages.mjs
+      - run: node scripts/release-files.mjs
       - uses: actions/upload-artifact@v6
         if: ${{ github.server_url == 'https://github.com' }}
         with:
           name: linux
-          path: |
-            dist/*.AppImage
-            dist/*.deb
+          path: dist/release/*
+          if-no-files-found: error
       - name: Publish Forgejo release assets
         if: ${{ startsWith(github.ref, 'refs/tags/') && github.server_url != 'https://github.com' }}
         shell: bash
         env:
           TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: bash .github/scripts/publish-forgejo.sh dist/*.AppImage dist/*.deb
+        run: bash .github/scripts/publish-forgejo.sh dist/release/*
+
+  smoke-linux:
+    if: ${{ github.server_url == 'https://github.com' }}
+    needs: build-linux
+    strategy:
+      fail-fast: false
+      matrix:
+        # Debian 12: Linux on a Chromebook.
+        image: ['debian:12', 'ubuntu:24.04']
+    runs-on: ubuntu-latest
+    container: ${{ matrix.image }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          name: linux
+          path: installer
+      - name: Install the package and open both apps
+        shell: bash
+        env:
+          DEBIAN_FRONTEND: noninteractive
+          APPIMAGE_EXTRACT_AND_RUN: '1'
+          # The app closes by itself, exit code 0, once its interface is shown.
+          GARLIC_SMOKE_TEST: '1'
+        run: |
+          set -euo pipefail
+          apt-get update -q
+          apt-get install -y -q ./installer/*.deb xvfb xauth file > /dev/null
+          python3 -c 'from cryptography.hazmat.primitives import cmac; import psutil'
+          timeout 90 xvfb-run -a GarlicTransfer
+          chmod +x installer/*.AppImage
+          timeout 90 xvfb-run -a "$(realpath installer/*.AppImage)"
 
   build-windows:
+    # The app is compiled twice, once for each file: at the same time.
+    strategy:
+      matrix:
+        package: [setup, portable]
     runs-on: windows-latest
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
         with:
           node-version: '24.15.0'
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      # Without what the backend never uses (build/slim_python.py).
       - name: Bundle Windows Python
         shell: pwsh
         run: |
-          Invoke-WebRequest -Uri 'https://www.python.org/ftp/python/3.12.10/python-3.12.10-embed-amd64.zip' -OutFile build/python-embed.zip
-          Expand-Archive -Path build/python-embed.zip -DestinationPath build/windows-python -Force
-          python -m pip download --only-binary=:all: --python-version 312 --platform win_amd64 'cryptography==44.0.3' 'psutil>=7.0.0,<8.0.0' --dest build/wheels
-          Get-ChildItem build/wheels/*.whl | ForEach-Object { Expand-Archive -Path $_.FullName -DestinationPath build/windows-python -Force }
-          Add-Content -Path build/windows-python/python312._pth -Value '..'
+          python build/bundle_windows_python.py
+          if ($LASTEXITCODE -ne 0) { throw 'The Python for Windows was not prepared' }
           Copy-Item -Recurse poc build/poc
-          & build/windows-python/python.exe -c "import cffi; from cryptography.hazmat.primitives import cmac; print(cryptography.__version__)"
-          & build/windows-python/python.exe -c "import poc.dt_discovery; print('discovery import ok')"
+          & build/windows-python/python.exe -c "import cryptography; from cryptography.hazmat.primitives import cmac; print(cryptography.__version__)"
+          if ($LASTEXITCODE -ne 0) { throw 'The bundled Python cannot load cryptography' }
+          & build/windows-python/python.exe -c "import poc.dt_backend, poc.dt_source, poc.dt_pair, poc.dt_discovery, poc.dt_save_editor; print('backend import ok')"
+          if ($LASTEXITCODE -ne 0) { throw 'The bundled Python cannot load the backend' }
+      - run: rustup toolchain install && rustup target add x86_64-pc-windows-msvc
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: ${{ matrix.package }}
+          workspaces: src-tauri
+          # Only a run on main can be used by the next tags: a tag saves nothing.
+          save-if: ${{ github.ref == 'refs/heads/main' }}
       - run: npm ci
-      - run: npm run check
-      - run: node --test tests/*.test.cjs
-      - run: npm audit --audit-level=moderate
-      - run: npx electron-builder --win --publish never
+      - if: ${{ matrix.package == 'setup' }}
+        run: npx tauri build --target x86_64-pc-windows-msvc
+      # One file that unpacks once for each version.
+      - if: ${{ matrix.package == 'portable' }}
+        run: node scripts/build-portable.mjs
+      - run: node scripts/release-files.mjs src-tauri/target/x86_64-pc-windows-msvc/release
       - uses: actions/upload-artifact@v6
         if: ${{ github.server_url == 'https://github.com' }}
         with:
-          name: windows
-          path: |
-            dist/*.exe
-            dist/*.blockmap
+          name: windows-${{ matrix.package }}
+          path: dist/release/*.exe
+          if-no-files-found: error
       - name: Publish Forgejo release assets
         if: ${{ startsWith(github.ref, 'refs/tags/') && github.server_url != 'https://github.com' }}
         shell: bash
         env:
           TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: bash .github/scripts/publish-forgejo.sh dist/*.exe dist/*.blockmap
+        run: bash .github/scripts/publish-forgejo.sh dist/release/*.exe
 
   build-macos:
-    # Intel runner: the universal build downloads both Python runtimes, and
-    # GitHub's arm64 macOS runners (macos-26, macos-latest) are often out of
-    # capacity: "The job was not acquired by Runner of type hosted even after
-    # multiple attempts".
+    # Intel runner: the build downloads both Python runtimes and makes a
+    # universal app, and GitHub's arm64 macOS runners are often out of capacity.
     runs-on: macos-15-intel
-    timeout-minutes: 35
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -86,64 +153,51 @@ jobs:
           python-version: '3.12'
       - name: Bundle portable macOS Python and dependencies
         run: python build/bundle_macos_python.py
+      - run: rustup toolchain install && rustup target add aarch64-apple-darwin x86_64-apple-darwin
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+          # Only a run on main can be used by the next tags: a tag saves nothing.
+          save-if: ${{ github.ref == 'refs/heads/main' }}
       - run: npm ci
-      - run: node build/stable-asar-compat.cjs
-      - run: npx electron-builder --mac dmg --universal --publish never --config electron-builder.macos.cjs -c.mac.identity=-
-        env:
-          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
-      - name: Verify universal DMG exists
-        shell: bash
-        run: |
-          set -euo pipefail
-          find dist -maxdepth 1 -type f -name '*.dmg' -size +0c | grep .
-      - uses: actions/upload-artifact@v6
-        if: ${{ github.server_url == 'https://github.com' }}
-        with:
-          name: macos
-          path: dist/*.dmg
-          if-no-files-found: error
-      - name: Publish Forgejo release assets
-        if: ${{ startsWith(github.ref, 'refs/tags/') && github.server_url != 'https://github.com' }}
-        shell: bash
-        env:
-          TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: bash .github/scripts/publish-forgejo.sh dist/*.dmg
-
-  smoke-macos:
-    if: ${{ github.server_url == 'https://github.com' }}
-    needs: build-macos
-    strategy:
-      fail-fast: false
-      matrix:
-        # The relocated app is checked on the Intel runner only, for the same
-        # reason; its arm64 slice is still in the universal DMG.
-        include:
-          - runner: macos-15-intel
-            arch: x64
-    runs-on: ${{ matrix.runner }}
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-python@v6
-        with:
-          python-version: '3.12'
-      - uses: actions/download-artifact@v7
-        with:
-          name: macos
-          path: installer
-      - name: Verify relocated DMG application on ${{ matrix.arch }}
+      # Signed ad hoc (tauri.macos.conf.json): macOS links the Local Network
+      # permission to the signature of the app.
+      - run: npx tauri build --target universal-apple-darwin
+      - run: node scripts/shrink-packages.mjs src-tauri/target/universal-apple-darwin/release
+      - run: node scripts/release-files.mjs src-tauri/target/universal-apple-darwin/release
+      # Here and not in a job of its own: GitHub can take 15 minutes to find an
+      # Intel Mac, or give up. There is no arm64 run for the same reason; the
+      # check looks at both Pythons and both architectures of the app.
+      - name: Open the app of the dmg from another folder
+        timeout-minutes: 10
         shell: bash
         run: |
           set -euo pipefail
           mount="$RUNNER_TEMP/garlic-dmg"
           relocated="$RUNNER_TEMP/Relocated GarlicTransfer"
           mkdir -p "$mount" "$relocated"
-          dmg=$(find installer -name '*.dmg' -type f -print -quit)
-          test -n "$dmg"
-          hdiutil attach "$dmg" -mountpoint "$mount" -nobrowse -readonly
+          hdiutil attach dist/release/*.dmg -mountpoint "$mount" -nobrowse -readonly < /dev/null
           trap 'hdiutil detach "$mount" || true' EXIT
           ditto "$mount/GarlicTransfer.app" "$relocated/GarlicTransfer.app"
-          python build/verify_macos_bundle.py "$relocated/GarlicTransfer.app" --arch '${{ matrix.arch }}'
+          python build/verify_macos_bundle.py "$relocated/GarlicTransfer.app" --arch x64
+          lipo -archs "$relocated/GarlicTransfer.app/Contents/MacOS/GarlicTransfer" | grep -q 'x86_64 arm64'
+          # It closes by itself, exit code 0, once its interface is shown.
+          GARLIC_SMOKE_TEST=1 "$relocated/GarlicTransfer.app/Contents/MacOS/GarlicTransfer" &
+          app=$!
+          (sleep 120; kill -9 "$app" 2>/dev/null) &
+          wait "$app"
+      - uses: actions/upload-artifact@v6
+        if: ${{ github.server_url == 'https://github.com' }}
+        with:
+          name: macos
+          path: dist/release/*.dmg
+          if-no-files-found: error
+      - name: Publish Forgejo release assets
+        if: ${{ startsWith(github.ref, 'refs/tags/') && github.server_url != 'https://github.com' }}
+        shell: bash
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: bash .github/scripts/publish-forgejo.sh dist/release/*
 
   build-android:
     runs-on: ubuntu-latest
@@ -191,30 +245,68 @@ jobs:
   smoke-windows:
     if: ${{ github.server_url == 'https://github.com' }}
     runs-on: windows-latest
+    timeout-minutes: 20
     needs: build-windows
+    env:
+      # The app closes by itself, exit code 0, once its interface is shown.
+      GARLIC_SMOKE_TEST: '1'
     steps:
       - uses: actions/download-artifact@v7
         with:
-          name: windows
+          pattern: windows-*
+          merge-multiple: true
           path: installer
-      - name: Install and test packaged app
+      - name: Update the last version made with Electron
         shell: pwsh
         run: |
-          $installer = (Get-ChildItem installer/*.exe | Where-Object { $_.Name -notmatch 'Portable' }).FullName
-          Start-Process -FilePath $installer -ArgumentList @('/S', "/D=$env:TEMP\smoke-install") -Wait
-          $python = "$env:TEMP\smoke-install\resources\python\python.exe"
-          $deadline = [DateTime]::UtcNow.AddSeconds(30)
-          while (-not (Test-Path -LiteralPath $python -PathType Leaf)) {
-              if ([DateTime]::UtcNow -gt $deadline) { throw "Bundled Python not found at $python" }
-              Start-Sleep -Milliseconds 250
+          $old = "$env:RUNNER_TEMP\old.exe"
+          Invoke-WebRequest -Uri 'https://github.com/earthonion/GarlicTransfer/releases/download/v0.4.30/GarlicTransfer.Setup.0.4.30.exe' -OutFile $old
+          # Not -Wait: it also waits for the app that a setup opens at the end.
+          function Install($file, $options) {
+              $setup = Start-Process -FilePath $file -ArgumentList $options -PassThru
+              if (-not $setup.WaitForExit(5 * 60 * 1000)) { throw "$file did not end within 5 minutes" }
+              Write-Host "$(Split-Path $file -Leaf): exit code $($setup.ExitCode)"
           }
-          $env:PYTHONPATH = "$env:TEMP\smoke-install\resources"
-          & $python -c "import cffi; from cryptography.hazmat.primitives import cmac; print('CFFI and CMAC OK')"
+          Install $old @('/S', '/currentuser')
+          $before = "$env:LOCALAPPDATA\Programs\GarlicTransfer"
+          $deadline = [DateTime]::UtcNow.AddMinutes(5)
+          while (-not (Test-Path "$before\Uninstall GarlicTransfer.exe")) {
+              if ([DateTime]::UtcNow -gt $deadline) { throw 'GarlicTransfer 0.4.30 was not installed' }
+              Start-Sleep -Seconds 1
+          }
+          New-Item -ItemType Directory -Force "$before\Skins\mine" | Out-Null
+          # As the automatic update of 0.4.30 starts it.
+          $env:GARLIC_DATA = "$env:RUNNER_TEMP\data-setup"
+          Install (Get-Item installer/GarlicTransfer-Setup-*.exe).FullName @('--updated', '/S', '--force-run')
+          if (Test-Path "$before\GarlicTransfer.exe") { throw 'The version made with Electron is still installed' }
+          if (-not (Test-Path "$env:LOCALAPPDATA\GarlicTransfer\Skins\mine")) { throw 'The skins of the person were lost' }
+          # The app that the update opened again leaves its window size there.
+          $deadline = [DateTime]::UtcNow.AddMinutes(1)
+          while (-not (Test-Path "$env:GARLIC_DATA\window-state.json")) {
+              if ([DateTime]::UtcNow -gt $deadline) { throw 'The app did not open again after its update' }
+              Start-Sleep -Milliseconds 500
+          }
+      - name: Test the installed app
+        shell: pwsh
+        run: |
+          $target = "$env:LOCALAPPDATA\GarlicTransfer"
+          $python = "$target\python\python.exe"
+          $env:PYTHONPATH = $target
+          & $python -c "import _cffi_backend; from cryptography.hazmat.primitives import cmac; print('CFFI and CMAC OK')"
+          if ($LASTEXITCODE -ne 0) { throw 'The installed Python does not work' }
           & $python -c "import poc.dt_discovery, poc.dt_pair, poc.dt_backend; print('Backend imports OK')"
-          $helper = "$env:TEMP\smoke-install\Garlic-Firewall-Helper.bat"
+          if ($LASTEXITCODE -ne 0) { throw 'The installed backend does not work' }
+          $helper = "$target\Garlic-Firewall-Helper.bat"
           if (-not (Test-Path -LiteralPath $helper -PathType Leaf)) { throw 'Firewall helper missing beside GarlicTransfer.exe' }
           & $helper /help
           if ($LASTEXITCODE -ne 0) { throw "Firewall helper /help failed with exit code $LASTEXITCODE" }
+      - name: Test the portable exe
+        shell: pwsh
+        run: |
+          $exe = (Get-Item installer/GarlicTransfer-Portable-*.exe).FullName
+          $app = Start-Process -FilePath $exe -PassThru
+          if (-not $app.WaitForExit(90 * 1000)) { $app.Kill(); throw 'The portable exe did not show its interface' }
+          if ($app.ExitCode -ne 0) { throw "The portable exe closed with exit code $($app.ExitCode)" }
 
   build-ios:
     if: ${{ github.server_url == 'https://github.com' && startsWith(github.ref, 'refs/tags/v') }}
@@ -226,7 +318,7 @@ jobs:
 
   release:
     if: ${{ always() && github.server_url == 'https://github.com' && startsWith(github.ref, 'refs/tags/v') }}
-    needs: [build-linux, build-windows, build-macos, build-android, smoke-windows, smoke-macos, build-ios]
+    needs: [build-linux, build-windows, build-macos, build-android, smoke-linux, smoke-windows, build-ios]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -239,7 +331,8 @@ jobs:
       - if: ${{ needs.build-windows.result == 'success' }}
         uses: actions/download-artifact@v7
         with:
-          name: windows
+          pattern: windows-*
+          merge-multiple: true
           path: artifacts
       - if: ${{ needs.build-macos.result == 'success' }}
         uses: actions/download-artifact@v7
@@ -279,9 +372,7 @@ jobs:
         name: Publish Windows assets
         uses: softprops/action-gh-release@v2
         with:
-          files: |
-            artifacts/*.exe
-            artifacts/*.blockmap
+          files: artifacts/*.exe
           generate_release_notes: false
       - if: ${{ needs.build-macos.result == 'success' }}
         name: Publish macOS asset
