@@ -387,16 +387,31 @@ function apiOrigin(serverUrl) {
   return origin;
 }
 
+const MIB = 1024 * 1024;
+
+// Function = Refusal
+// The size limit is explained: "File too large: sdimg_SAVE is 507MB, max is 64MB"
+function refusal(status, text) {
+  let message = text.slice(0, 300);
+  try { message = JSON.parse(text).error || message; } catch {}
+  const [, name, size, limit] = /File too large: (.+) is (\d+)MB, max is (\d+)MB/.exec(message) || [];
+  if (!name) return Object.assign(new Error(`GarlicSaves returned HTTP ${status}: ${message}`), { status });
+  return Object.assign(new Error(`GarlicSaves does not take ${name}: it is ${size} MB, and its limit is ${limit} MB per file for now. `
+    + 'Nothing was changed. Your own jailbroken PS5 has no such limit (turn off Use GarlicWorker).'), {
+    status, code: 'SAVE_TOO_LARGE', limitBytes: Number(limit) * MIB,
+  });
+}
+
+// An hour, and one more for each 256 MiB to send and to receive.
+function remoteTimeout(inputs) {
+  const bytes = inputs.reduce((total, selected) => total + fs.statSync(selected).size, 0);
+  return (60 + 60 * Math.floor(bytes / (256 * MIB))) * 60000;
+}
+
 async function apiResponse(url, options, proxyUrl) {
   const response = await fetchRemote(url, options, proxyUrl);
   if (!response.ok) {
-    const text = await response.text();
-    let message = text.slice(0, 300);
-    try {
-      message = JSON.parse(text).error || message;
-    } catch {}
-    const error = new Error(`GarlicSaves returned HTTP ${response.status}: ${message}`);
-    error.status = response.status;
+    const error = refusal(response.status, await response.text());
     error.retryAfter = response.headers?.get?.('retry-after');
     throw error;
   }
@@ -479,7 +494,7 @@ async function postMultipart({ serverUrl, workerKey, proxyUrl, operation, accoun
     await requestClosed;
     const earlyResponse = await Promise.race([responsePromise, Promise.resolve(null)]);
     if (earlyResponse) {
-      throw new Error(`GarlicSaves returned HTTP ${earlyResponse.status}: ${earlyResponse.body.slice(0, 300)}`);
+      throw refusal(earlyResponse.status, earlyResponse.body);
     }
     throw error;
   }
@@ -491,7 +506,7 @@ async function postMultipart({ serverUrl, workerKey, proxyUrl, operation, accoun
     throw new Error(`GarlicSaves returned an invalid response (HTTP ${response.status})`);
   }
   if (response.status < 200 || response.status >= 300) {
-    throw new Error(`GarlicSaves returned HTTP ${response.status}: ${result.error || response.body.slice(0, 300)}`);
+    throw refusal(response.status, response.body);
   }
   return result;
 }
@@ -500,7 +515,7 @@ const UPLOAD_CHUNK_SIZE = 10 * 1024 * 1024;
 const MULTIPART_BODY_LIMIT = 10 * 1024 * 1024;
 const UPLOAD_RETRIES = 3;
 
-async function uploadLargeFile({ serverUrl, workerKey, proxyUrl, selected, chunkSize, signal }) {
+async function uploadLargeFile({ serverUrl, workerKey, proxyUrl, selected, chunkSize, signal, onSent }) {
   const origin = apiOrigin(serverUrl);
   const size = fs.statSync(selected).size;
   const filename = path.basename(selected).replace(/["\r\n]/g, '_');
@@ -539,6 +554,7 @@ async function uploadLargeFile({ serverUrl, workerKey, proxyUrl, selected, chunk
         }
       }
       if (lastError) throw lastError;
+      onSent?.(length);
     }
   } finally {
     await handle.close();
@@ -558,9 +574,14 @@ async function createRemoteJob(options) {
     return postMultipart(options);
   }
   const uploadIds = [];
+  let sent = 0;
+  const onSent = size => {
+    sent += size;
+    options.emit?.('status', { message: `Uploading the save: ${Math.floor(sent / MIB)} of ${Math.ceil(totalBytes / MIB)} MB` });
+  };
   for (const selected of options.inputs) {
     checkCanceled(options.signal);
-    uploadIds.push(await uploadLargeFile({ ...options, selected, chunkSize }));
+    uploadIds.push(await uploadLargeFile({ ...options, selected, chunkSize, onSent }));
   }
   return postMultipart({ ...options, inputs: [], uploadIds });
 }
@@ -693,7 +714,7 @@ async function runBatchSaveJob(options, saves, temporary, temps, emit) {
   }
   if (options.useRemoteOracle !== false) {
     if (targetTitleId || options.replacementKeystone) throw new Error('ReRegion a batch with the local worker.');
-    const groups = [];
+    const measured = [];
     for (const save of saves) {
       const scan = await scanWorkspace(save.root, undefined, fsPromises, signal);
       if (scan.error) throw scan.error;
@@ -715,19 +736,29 @@ async function runBatchSaveJob(options, saves, temporary, temps, emit) {
           + `(${mib(metadata.original_image_size_bytes)}). Put back smaller files, or copy them into a save slot with a bigger image.`);
       }
       const imageBytes = metadata.original_image_size_bytes + 1024;
-      const cap = 1024 * 1024 * 1024;
-      if (bytes > cap || imageBytes > cap) throw new Error('A save exceeds the hosted batch size limit.');
-      let group = groups.at(-1);
-      if (!group || group.titleId !== save.titleId || group.owner !== owner || group.saves.length >= 20 ||
-          group.bytes + bytes > cap || group.imageBytes + imageBytes > cap) {
-        group = { titleId: save.titleId, owner, saves: [], bytes: 0, imageBytes: 0 };
-        groups.push(group);
-      }
-      group.saves.push({ ...save, imageBytes: metadata.original_image_size_bytes });
-      group.bytes += bytes;
-      group.imageBytes += imageBytes;
+      measured.push({ save: { ...save, imageBytes: metadata.original_image_size_bytes }, owner, bytes, imageBytes });
     }
-    for (const [index, group] of groups.entries()) {
+    // 20 saves of one title and one account at a time, and `most` bytes; a
+    // save above that goes alone.
+    const cap = 1024 * MIB;
+    const grouped = (list, most) => {
+      const groups = [];
+      for (const { save, owner, bytes, imageBytes } of list) {
+        let group = groups.at(-1);
+        if (!group || group.titleId !== save.titleId || group.owner !== owner || group.saves.length >= 20 ||
+            group.bytes + bytes > most || group.imageBytes + imageBytes > cap) {
+          group = { titleId: save.titleId, owner, saves: [], bytes: 0, imageBytes: 0 };
+          groups.push(group);
+        }
+        group.saves.push(save);
+        group.bytes += bytes;
+        group.imageBytes += imageBytes;
+      }
+      return groups;
+    };
+    let most = cap, done = 0, groups = grouped(measured, most);
+    while (groups.length) {
+      const index = results.length, group = groups.shift();
       checkCanceled(signal);
       const manifest = path.join(temporary.directory, `hosted-${index}.json`);
       const input = path.join(temporary.directory, `hosted-${index}.zip`);
@@ -735,16 +766,26 @@ async function runBatchSaveJob(options, saves, temporary, temps, emit) {
       const normalized = path.join(temporary.directory, `hosted-normalized-${index}.zip`);
       await fsPromises.writeFile(manifest, JSON.stringify({ saves: group.saves }));
       await runZip(options.python, options.resourceRoot, options.workDir, 'hosted-pack', manifest, input, { signal });
-      emit('status', { message: `Encrypting batch ${index + 1} of ${groups.length} (${group.saves.length} saves)…` });
-      const id = await withRemoteDeadline({ signal, timeoutMs: options.timeoutMs ?? 3600000, operation: 'encrypt' }, async remoteSignal => {
-        const created = await createRemoteJob({ ...options, operation: 'encrypt', platform: 'ps5',
-          accountId: workerAccountId(group.owner, 'ps5'), inputs: [input], signal: remoteSignal });
-        if (!created.job_id) throw new Error('GarlicSaves did not return a job ID. Check the dashboard before retrying.');
-        emit('job', { jobId: created.job_id, operation: 'encrypt' });
-        await pollHostedJob(options, created, 'encrypt', remoteSignal, emit);
-        await downloadRemoteResult({ ...options, jobId: created.job_id, jobToken: created.job_token || '', output: result, signal: remoteSignal });
-        return created.job_id;
-      });
+      emit('status', { message: `Encrypting batch ${index + 1} of ${index + 1 + groups.length} (${group.saves.length} saves)…` });
+      let id;
+      try {
+        id = await withRemoteDeadline({ signal, timeoutMs: options.timeoutMs ?? remoteTimeout([input]), operation: 'encrypt' }, async remoteSignal => {
+          const created = await createRemoteJob({ ...options, emit, operation: 'encrypt', platform: 'ps5',
+            accountId: workerAccountId(group.owner, 'ps5'), inputs: [input], signal: remoteSignal });
+          if (!created.job_id) throw new Error('GarlicSaves did not return a job ID. Check the dashboard before retrying.');
+          emit('job', { jobId: created.job_id, operation: 'encrypt' });
+          await pollHostedJob(options, created, 'encrypt', remoteSignal, emit);
+          await downloadRemoteResult({ ...options, jobId: created.job_id, jobToken: created.job_token || '', output: result, signal: remoteSignal });
+          return created.job_id;
+        });
+      } catch (error) {
+        // GarlicSaves takes less than this batch: smaller batches.
+        if (!(error.limitBytes < most) || group.saves.length < 2) throw error;
+        most = error.limitBytes;
+        groups = grouped(measured.slice(done), most);
+        continue;
+      }
+      done += group.saves.length;
       jobIds.push(id);
       await runZip(options.python, options.resourceRoot, options.workDir, 'hosted-result', manifest, result, normalized, { signal });
       results.push(normalized);
@@ -798,7 +839,7 @@ async function runSaveJob(options, trustedInspection) {
   const {
     sender, serverUrl, workerKey, operation, accountId = '', inputs: selectedInputs = [], workspace: sourceWorkspace,
     output, python, resourceRoot, workDir, platform: requestedPlatform,
-    pollIntervalMs = 1000, timeoutMs = 60 * 60 * 1000,
+    pollIntervalMs = 1000, timeoutMs,
     useRemoteOracle = true, oracleHost, ensureLocalWorker, temporaryStore, signal,
   } = options;
   let workspace = sourceWorkspace;
@@ -928,7 +969,7 @@ async function runSaveJob(options, trustedInspection) {
       if (options.batchSaveName) params.savename = options.batchSaveName;
       if (targetTitleId) params.target_title_id = targetTitleId;
       const completed = await runLocalWorkerJob({
-        host: localHost, operation, platform, params, inputArchive, resultPath, timeoutMs, signal,
+        host: localHost, operation, platform, params, inputArchive, resultPath, timeoutMs: timeoutMs ?? remoteTimeout([inputArchive]), signal,
         onLog: (message) => emit('log', { message }),
         onStatus: (message) => emit('status', { message: `${operation}: ${message}` }),
       });
@@ -941,12 +982,12 @@ async function runSaveJob(options, trustedInspection) {
         await runZip(python, resourceRoot, workDir, 'pack', workspace, archive, { signal });
         uploadInputs = [archive];
       }
-      await withRemoteDeadline({ signal, timeoutMs, operation }, async remoteSignal => {
+      await withRemoteDeadline({ signal, timeoutMs: timeoutMs ?? remoteTimeout(uploadInputs), operation }, async remoteSignal => {
         emit('status', { message: `Uploading ${operation === 'decrypt' ? 'encrypted save' : 'save files'}…` });
         const created = await createRemoteJob({
           serverUrl, workerKey, proxyUrl: options.proxyUrl, operation,
           accountId: operation === 'decrypt' ? '' : workerAccountId(accountId, platform),
-          inputs: uploadInputs, platform, signal: remoteSignal,
+          inputs: uploadInputs, platform, signal: remoteSignal, emit,
         });
         jobId = created.job_id;
         const jobToken = created.job_token || '';

@@ -65,7 +65,7 @@ async function snapshot(directory) {
 }
 
 // Function Batch Fixture
-async function fixture(t, { failAt = 0, cancelAt = 0, collect, platform = 'ps5', hosted = false, failHosted = false } = {}) {
+async function fixture(t, { failAt = 0, cancelAt = 0, collect, platform = 'ps5', hosted = false, failHosted = false, limitMb = 0 } = {}) {
   const root = await fsp.mkdtemp(path.join(os.tmpdir(), 'garlic-batch-'));
   const temporaryStore = new SaveTemps(path.join(root, 'temporary'));
   t.after(async () => { await temporaryStore.close(); await fsp.rm(root, { recursive: true, force: true }); });
@@ -104,6 +104,11 @@ async function fixture(t, { failAt = 0, cancelAt = 0, collect, platform = 'ps5',
             res.end(JSON.stringify({ error: 'test hosted rejection' }));
             return;
           }
+          if (limitMb && body.length > limitMb * 1024 * 1024) {
+            res.writeHead(400, { 'Content-Type': 'application/json' });
+            res.end(JSON.stringify({ error: `File too large: hosted-0.zip is ${Math.ceil(body.length / 1048576)}MB, max is ${limitMb}MB` }));
+            return;
+          }
           const start = body.indexOf(Buffer.from([0x50, 0x4b, 0x03, 0x04]));
           const boundary = req.headers['content-type'].split('boundary=')[1];
           const end = body.lastIndexOf(Buffer.from('\r\n--' + boundary + '--'));
@@ -116,8 +121,10 @@ async function fixture(t, { failAt = 0, cancelAt = 0, collect, platform = 'ps5',
             'with zipfile.ZipFile(sys.argv[1]) as z:',
             ' print(json.dumps(z.namelist()))',
             'with zipfile.ZipFile(sys.argv[2], "w") as z:',
-            ' for name in json.loads(sys.argv[3]): z.writestr(name, bytes(8*65536))',
-          ].join('\n'), input, output, JSON.stringify(saves.map(s => s.encryptedName))]);
+            ' with zipfile.ZipFile(sys.argv[1]) as sent:',
+            '  for name in sent.namelist():',
+            '   if name.endswith("chives.json"): z.writestr(json.loads(sent.read(name))["encrypted_name"], bytes(8*65536))',
+          ].join('\n'), input, output]);
           calls.hostedInput = JSON.parse(result.stdout);
           res.writeHead(201, { 'Content-Type': 'application/json' });
           res.end(JSON.stringify({ job_id: 'hosted-test', job_token: 'test-token' }));
@@ -387,6 +394,20 @@ test('hosted PS5 encryption uploads five compatible saves in a single job', asyn
   assert.equal(f.calls.hosted.filter(call => call.method === 'POST').length, 1);
   for (const save of f.saves) assert.ok(f.calls.hostedInput.includes(save.encryptedName + '/chives.json'));
   assert.deepEqual(await snapshot(f.workspace), before);
+  const output = await execute(python, ['-c', 'import json,sys,zipfile; print(json.dumps(zipfile.ZipFile(sys.argv[1]).namelist()))', result.output]);
+  assert.deepEqual(JSON.parse(output.stdout).sort(), f.saves.map(save => save.titleId + '/' + save.encryptedName).sort());
+  await assertClean(f);
+});
+
+test('a hosted batch above the size GarlicSaves takes is sent again in smaller ones', async t => {
+  const f = await fixture(t, { hosted: true, limitMb: 1 });
+  for (const save of f.saves) await fsp.writeFile(path.join(save.root, 'game.dat'), require('node:crypto').randomBytes(430000));
+  const result = await f.api.runSaveJob({
+    ...f.options, useRemoteOracle: true, useCurrentAccount: false, workerKey: 'test-key', targetTitleId: '',
+  });
+  assert.equal(result.saveCount, 5);
+  assert.equal(result.jobIds.length, 3, 'two saves, two saves, one save');
+  assert.equal(f.calls.hosted.filter(call => call.method === 'POST').length, 4);
   const output = await execute(python, ['-c', 'import json,sys,zipfile; print(json.dumps(zipfile.ZipFile(sys.argv[1]).namelist()))', result.output]);
   assert.deepEqual(JSON.parse(output.stdout).sort(), f.saves.map(save => save.titleId + '/' + save.encryptedName).sort());
   await assertClean(f);

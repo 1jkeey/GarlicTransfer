@@ -158,12 +158,35 @@ test('multipart upload reports an early server response', async () => {
   }
 });
 
+test('a save above the size GarlicSaves takes says so', async () => {
+  const parent = await fsPromises.mkdtemp(path.join(os.tmpdir(), 'garlic-editor-too-large-'));
+  const input = path.join(parent, 'sdimg_playline0');
+  await fsPromises.writeFile(input, Buffer.alloc(300));
+  const server = http.createServer((request, response) => {
+    request.resume();
+    response.writeHead(400, { 'Content-Type': 'application/json' });
+    response.end(JSON.stringify({ error: 'File too large: sdimg_playline0 is 507MB, max is 64MB' }));
+  });
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  try {
+    await assert.rejects(createRemoteJob({
+      serverUrl: `http://127.0.0.1:${server.address().port}`, workerKey: 'test-key', operation: 'decrypt', inputs: [input],
+      platform: 'ps5', uploadChunkSize: 128, uploadBodyLimit: 128,
+    }), error => error.code === 'SAVE_TOO_LARGE' && error.limitBytes === 64 * 1024 * 1024
+      && /^GarlicSaves does not take sdimg_playline0: it is 507 MB, and its limit is 64 MB per file for now\./.test(error.message));
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+    await fsPromises.rm(parent, { recursive: true, force: true });
+  }
+});
+
 test('large saves upload in chunks before creating the job', async () => {
   const parent = await fsPromises.mkdtemp(path.join(os.tmpdir(), 'garlic-editor-chunked-'));
   const input = path.join(parent, 'large-save');
   const payload = Buffer.from(Array.from({ length: 300 }, (_, index) => index % 251));
   await fsPromises.writeFile(input, payload);
   const requests = [];
+  const told = [];
   const chunks = [];
   let init = null;
   let jobBody = Buffer.alloc(0);
@@ -207,7 +230,9 @@ test('large saves upload in chunks before creating the job', async () => {
       platform: 'ps5',
       uploadChunkSize: 128,
       uploadBodyLimit: 128,
+      emit: (type, detail) => told.push(detail.message),
     });
+    assert.deepEqual(told, Array(3).fill('Uploading the save: 0 of 1 MB'));
     assert.equal(result.job_id, 'large-upload');
     assert.deepEqual(init, { filename: 'large-save', total_size: 300, chunk_size: 128 });
     assert.deepEqual(requests.map(request => request.path), [
