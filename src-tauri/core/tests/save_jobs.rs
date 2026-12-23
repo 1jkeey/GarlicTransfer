@@ -306,6 +306,67 @@ fn a_batch_above_the_limit_of_garlicsaves_is_split() {
     assert_eq!(found, [("SLOT1", "a"), ("SLOT2", "b"), ("SLOT3", "c")].map(|(name, letter)| (format!("{TITLE}/{name}"), text(letter))));
 }
 
+/// A GarlicSaves that keeps the start of what it receives. For a ZIP it gives
+/// a decrypted save in a folder, and a resigned one as a file.
+fn receiver() -> (String, Arc<Mutex<Files>>) {
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let address = format!("http://{}", listener.local_addr().unwrap());
+    let received = Arc::<Mutex<Files>>::default();
+    let kept = received.clone();
+    std::thread::spawn(move || for socket in listener.incoming() {
+        let mut socket = std::io::BufReader::new(socket.unwrap());
+        let (mut head, mut line) = (String::new(), String::new());
+        while std::io::BufRead::read_line(&mut socket, &mut line).unwrap() > 2 {
+            head += &std::mem::take(&mut line);
+        }
+        let length = head.lines().find_map(|line| line.to_lowercase().strip_prefix("content-length: ").map(|size| size.parse().unwrap())).unwrap_or(0);
+        let mut start = Vec::new();
+        let mut body = (&mut socket).take(length);
+        (&mut body).take(2000).read_to_end(&mut start).unwrap();
+        std::io::copy(&mut body, &mut std::io::sink()).unwrap();
+        let path = head.split(' ').nth(1).unwrap().to_string();
+        let answer = match path.as_str() {
+            "/api/upload/init" => br#"{"upload_id":"u"}"#.to_vec(),
+            "/api/v1/jobs" => br#"{"job_id":"j"}"#.to_vec(),
+            "/api/v1/jobs/j" => br#"{"status":"done"}"#.to_vec(),
+            "/api/v1/jobs/j/result" if kept.lock().unwrap().iter().any(|(path, body)| path == "/api/v1/jobs" && String::from_utf8_lossy(body).contains("\r\nresign\r\n")) =>
+                zipped(&vec![("sdimg_BIG".into(), image(&save("sdimg_BIG", "big"), TARGET))]),
+            "/api/v1/jobs/j/result" => zipped(&save("sdimg_BIG", "big").into_iter().map(|(name, data)| (format!("sdimg_BIG/{name}"), data)).collect()),
+            _ => b"{}".to_vec(),
+        };
+        kept.lock().unwrap().push((path, start));
+        let socket = socket.get_mut();
+        write!(socket, "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n", answer.len()).unwrap();
+        socket.write_all(&answer).unwrap();
+    });
+    (address, received)
+}
+
+#[test]
+fn a_save_above_64_mb_is_sent_in_a_zip() {
+    let mut f = Fixture::new();
+    let (address, received) = receiver();
+    f.address = address;
+    f.store("sdimg_BIG", "big");
+    std::fs::OpenOptions::new().write(true).open(f.stored(OWNER, "sdimg_BIG")).unwrap().set_len(64_000_001).unwrap();
+    let opened = f.call("save-editor:decrypt-selection", f.game_options(json!({}))).unwrap();
+    assert_eq!((opened["saveCount"].as_u64(), opened["info"]["titleId"].as_str()), (Some(1), Some(TITLE)));
+    assert!(Path::new(opened["workspace"].as_str().unwrap()).join("sce_sys/param.sfo").exists(), "the folder of the ZIP is the save");
+    let in_a_zip = || {
+        let received = std::mem::take(&mut *received.lock().unwrap());
+        let sent: Value = serde_json::from_slice(&received[0].1).unwrap();
+        assert_eq!(sent["filename"], "sdimg_BIG.zip");
+        assert!(sent["total_size"].as_u64().unwrap() > 64_000_001);
+        assert_eq!(received[1].1[..4], *b"PK\x03\x04");
+        assert_eq!(received[1].1[30..39], *b"sdimg_BIG");
+    };
+    in_a_zip();
+    let prepared = f.call("save-editor:prepare-resign", f.game_options(json!({ "accountId": TARGET }))).unwrap();
+    in_a_zip();
+    f.call("save-editor:finish-resign", f.options(json!({ "action": "move", "temporaryId": prepared["temporaryId"] }))).unwrap();
+    assert_eq!(content(&files::read(f.stored(TARGET, "sdimg_BIG")).unwrap()), (TARGET.into(), "big".into()));
+}
+
 #[test]
 fn a_save_above_the_limit_of_garlicsaves_says_so() {
     let f = Fixture::new();

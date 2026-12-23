@@ -276,6 +276,15 @@ impl App {
         if setup.remote {
             self.tell(setup, format!("Uploading {}…", if operation == "decrypt" { "encrypted save" } else { "save files" }));
             let account = if operation == "decrypt" { String::new() } else { worker_account(account, platform) };
+            // GarlicSaves refuses a file above 64 MB as it is, but takes the
+            // same save in a stored ZIP.
+            let mut packed = Vec::new();
+            if operation != "encrypt" && inputs.iter().any(|input| hosted::needs_zip(input)) {
+                let archive = scratch.join("upload").join(format!("{}.zip", files::name_of(&inputs[0])));
+                self.zip(cancel, "local-inputs", &std::iter::once(archive.as_path()).chain(inputs.iter().map(PathBuf::as_path)).collect::<Vec<_>>())?;
+                packed.push(archive);
+            }
+            let inputs = if packed.is_empty() { inputs } else { &packed };
             return setup.server.run(&Order { operation, platform, account, inputs }, output, cancel, &emit);
         }
         let archive = scratch.join("local-input.zip");
@@ -319,6 +328,12 @@ impl App {
         let workspace = folder.path.join("workspace");
         self.zip(cancel, "extract", &[&archive, &workspace])?;
         std::fs::remove_file(archive)?;
+        // A save sent in a ZIP comes back in a folder: that one is the save.
+        let scan = workspace::scan(&workspace, cancel)?;
+        let workspace = match &scan.exact_saves()[..] {
+            [save] if scan.files.iter().all(|(path, _)| path.starts_with(save)) => save.clone(),
+            _ => workspace,
+        };
         self.tell(setup, "Decrypted save is ready to edit.");
         Ok(Decrypted { folder, workspace, platform, job })
     }

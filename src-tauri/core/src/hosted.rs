@@ -13,6 +13,8 @@ use std::time::{Duration, Instant};
 
 const CHUNK: u64 = 10 * 1024 * 1024;
 const MIB: u64 = 1024 * 1024;
+/// The largest file that GarlicSaves takes outside a ZIP.
+const BARE: u64 = 64_000_000;
 /// Code of the error for a file above the size that GarlicSaves takes.
 pub const TOO_LARGE: &str = "SAVE_TOO_LARGE";
 pub type Emit<'a> = &'a dyn Fn(&str, Value);
@@ -268,6 +270,13 @@ fn too_large(message: &str) -> Option<(&str, u64, u64)> {
     let (file, most) = message.split_once("File too large: ")?.1.rsplit_once("MB, max is ")?;
     let (name, size) = file.rsplit_once(" is ")?;
     Some((name, size.trim().parse().ok()?, most.trim().trim_end_matches(['.', 'B', 'M']).trim().parse().ok()?))
+}
+
+/// A large save, but not a ZIP.
+pub fn needs_zip(file: &Path) -> bool {
+    let mut start = [0; 4];
+    files::stat(file).is_some_and(|stat| stat.len() > BARE)
+        && std::fs::File::open(file).and_then(|mut file| file.read_exact(&mut start)).is_ok() && start != *b"PK\x03\x04"
 }
 
 /// The limit, in bytes, that an error of GarlicSaves gives.
