@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
+<link rel="stylesheet" href="./new-year.css">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' garlic-skin:; img-src 'self' data: garlic-skin:; font-src 'self' data: garlic-skin:">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>GarlicTransfer</title>
@@ -25,6 +26,7 @@
       <div class="nav-divider"></div>
       <button class="nav-item" data-page="settings" type="button">Settings</button>
       <button class="nav-item" data-page="help" type="button">Help</button>
+      <button id="toggleAdvancedBtn" type="button">⚙️ Расширенный режим</button>
     </nav>
     <div id="cmpUserPanel" class="cmp-only cmp-user-panel">
       <label for="cmpUserSelect">USER · source saves</label>
@@ -1117,6 +1119,7 @@
   </dialog>
   <script src="i18n.js"></script>
   <script src="locales/zh-CN.js"></script>
+  <script src="locales/ru-RU.js"></script>
   <script src="folder_paths.js"></script>
   <script src="cmp_skin.js"></script>
   <script src="tree_bridge.js"></script>
@@ -1151,5 +1154,7 @@
   <script src="help.js"></script>
   <script src="history.js"></script>
   <script src="gtmod_status.js"></script>
+  <script src="./new-year.js"></script>
+  <script src="./simple_mode.js"></script>
 </body>
 </html>
