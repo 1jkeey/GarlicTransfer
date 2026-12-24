@@ -500,7 +500,7 @@ const UPLOAD_CHUNK_SIZE = 10 * 1024 * 1024;
 const MULTIPART_BODY_LIMIT = 10 * 1024 * 1024;
 const UPLOAD_RETRIES = 3;
 
-async function uploadLargeFile({ serverUrl, workerKey, proxyUrl, selected, chunkSize, signal }) {
+async function uploadLargeFile({ serverUrl, workerKey, proxyUrl, selected, chunkSize, signal, onProgress }) {
   const origin = apiOrigin(serverUrl);
   const size = fs.statSync(selected).size;
   const filename = path.basename(selected).replace(/["\r\n]/g, '_');
@@ -539,6 +539,7 @@ async function uploadLargeFile({ serverUrl, workerKey, proxyUrl, selected, chunk
         }
       }
       if (lastError) throw lastError;
+      onProgress?.(start + length, size);
     }
   } finally {
     await handle.close();
@@ -547,6 +548,18 @@ async function uploadLargeFile({ serverUrl, workerKey, proxyUrl, selected, chunk
     method: 'POST', headers: apiHeaders(workerKey), signal,
   }, proxyUrl);
   return uploadId;
+}
+
+// gtmod: throttled progress events for the status box.
+function gtmodProgress(emit, phase) {
+  let last = 0;
+  return (done, total) => {
+    const now = Date.now();
+    const finished = total > 0 && done >= total;
+    if (!finished && now - last < 250) return;
+    last = now;
+    emit('progress', { phase, done, total });
+  };
 }
 
 async function createRemoteJob(options) {
@@ -558,14 +571,18 @@ async function createRemoteJob(options) {
     return postMultipart(options);
   }
   const uploadIds = [];
-  for (const selected of options.inputs) {
+  let gtmodSent = 0;
+  for (const [gtmodIndex, selected] of options.inputs.entries()) {
     checkCanceled(options.signal);
-    uploadIds.push(await uploadLargeFile({ ...options, selected, chunkSize }));
+    const gtmodBefore = gtmodSent;
+    uploadIds.push(await uploadLargeFile({ ...options, selected, chunkSize,
+      onProgress: (sent) => options.onUploadProgress?.(gtmodBefore + sent, totalBytes) }));
+    gtmodSent += sizes[gtmodIndex];
   }
   return postMultipart({ ...options, inputs: [], uploadIds });
 }
 
-async function downloadRemoteResult({ serverUrl, workerKey, proxyUrl, jobId, jobToken = '', output, signal }) {
+async function downloadRemoteResult({ serverUrl, workerKey, proxyUrl, jobId, jobToken = '', output, signal, onProgress }) {
   checkCanceled(signal);
   let response;
   try {
@@ -576,7 +593,13 @@ async function downloadRemoteResult({ serverUrl, workerKey, proxyUrl, jobId, job
     await fsPromises.mkdir(path.dirname(output), { recursive: true });
     const temporary = `${output}.download-${randomUUID()}`;
     try {
-      await pipeline(Readable.fromWeb(response.body), fs.createWriteStream(temporary, { flags: 'wx' }), { signal });
+      const gtmodTotal = Number(response.headers?.get?.('content-length')) || 0;
+      let gtmodReceived = 0;
+      const gtmodCounter = new (require('node:stream').Transform)({
+        transform(chunk, _encoding, callback) { gtmodReceived += chunk.length; onProgress?.(gtmodReceived, gtmodTotal); callback(null, chunk); },
+      });
+      await pipeline(Readable.fromWeb(response.body), gtmodCounter, fs.createWriteStream(temporary, { flags: 'wx' }), { signal });
+      onProgress?.(gtmodReceived, gtmodReceived);
       checkCanceled(signal);
       await fsPromises.rename(temporary, output);
     } finally {
@@ -725,11 +748,11 @@ async function runBatchSaveJob(options, saves, temporary, temps, emit) {
       emit('status', { message: `Encrypting batch ${index + 1} of ${groups.length} (${group.saves.length} saves)…` });
       const id = await withRemoteDeadline({ signal, timeoutMs: options.timeoutMs ?? 3600000, operation: 'encrypt' }, async remoteSignal => {
         const created = await createRemoteJob({ ...options, operation: 'encrypt', platform: 'ps5',
-          accountId: workerAccountId(group.owner, 'ps5'), inputs: [input], signal: remoteSignal });
+          accountId: workerAccountId(group.owner, 'ps5'), inputs: [input], signal: remoteSignal, onUploadProgress: gtmodProgress(emit, 'upload') });
         if (!created.job_id) throw new Error('GarlicSaves did not return a job ID. Check the dashboard before retrying.');
         emit('job', { jobId: created.job_id, operation: 'encrypt' });
         await pollHostedJob(options, created, 'encrypt', remoteSignal, emit);
-        await downloadRemoteResult({ ...options, jobId: created.job_id, jobToken: created.job_token || '', output: result, signal: remoteSignal });
+        await downloadRemoteResult({ ...options, jobId: created.job_id, jobToken: created.job_token || '', output: result, signal: remoteSignal, onProgress: gtmodProgress(emit, 'download') });
         return created.job_id;
       });
       jobIds.push(id);
@@ -933,7 +956,7 @@ async function runSaveJob(options, trustedInspection) {
         const created = await createRemoteJob({
           serverUrl, workerKey, proxyUrl: options.proxyUrl, operation,
           accountId: operation === 'decrypt' ? '' : workerAccountId(accountId, platform),
-          inputs: uploadInputs, platform, signal: remoteSignal,
+          inputs: uploadInputs, platform, signal: remoteSignal, onUploadProgress: gtmodProgress(emit, 'upload'),
         });
         jobId = created.job_id;
         const jobToken = created.job_token || '';
@@ -941,7 +964,7 @@ async function runSaveJob(options, trustedInspection) {
         emit('job', { jobId, operation });
         await pollHostedJob({ ...options, pollIntervalMs }, created, operation, remoteSignal, emit);
         emit('status', { message: 'Downloading the result…' });
-        await downloadRemoteResult({ serverUrl, workerKey, proxyUrl: options.proxyUrl, jobId, jobToken, output: resultPath, signal: remoteSignal });
+        await downloadRemoteResult({ serverUrl, workerKey, proxyUrl: options.proxyUrl, jobId, jobToken, output: resultPath, signal: remoteSignal, onProgress: gtmodProgress(emit, 'download') });
       });
     }
     if (operation === 'decrypt') {

@@ -132,9 +132,22 @@ function checkChives(metadata) {
 }
 
 // Function = Read Chives
+// gtmod: GarlicSaves can write an ownership path with a trailing slash
+// ("sce_sys/"), which the check below rejects. Strip it in the file itself,
+// so the app accepts it and the server gets the path it expects.
+async function gtmodFixChivesSlash(filename) {
+  try {
+    const details = await fs.lstat(filename);
+    if (!details.isFile() || details.isSymbolicLink() || details.nlink !== 1 || details.size > 262144) return;
+    const text = await fs.readFile(filename, 'utf8');
+    const fixed = text.replace(/("path"\s*:\s*")((?:[^"\\]|\\.)*?[^"\\/])\/+(")/g, '$1$2$3');
+    if (fixed !== text) await fs.writeFile(filename, fixed);
+  } catch {}
+}
+
 async function readChivesFile(scan, filename) {
   if (!scan.chivesInfo.has(filename)) {
-    scan.chivesInfo.set(filename, readBounded(filename, 262144).then(readChives));
+    scan.chivesInfo.set(filename, gtmodFixChivesSlash(filename).then(() => readBounded(filename, 262144)).then(readChives));
   }
   return scan.chivesInfo.get(filename);
 }

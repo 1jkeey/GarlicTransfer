@@ -1,0 +1,145 @@
+/* GarlicTransfer Status Mod — status box (gtmod). Uses the app's own colour
+   variables so it follows the selected skin. */
+.gtm-status {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 8px 24px 9px;
+  min-height: 46px;
+  flex-shrink: 0;
+  background: var(--bg-status, #131a24);
+  border-bottom: 1px solid var(--border, #1e2a38);
+  font-size: 13px;
+  line-height: 1.35;
+}
+.gtm-op {
+  flex-shrink: 0;
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 172px;
+  height: 30px;
+  padding: 0 12px;
+  overflow: hidden;
+  border-radius: 999px;
+  border: 1px solid var(--border, #1e2a38);
+  background: var(--bg-input, #0e1319);
+  color: var(--text-3, #6b7d90);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: .05em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+/* One strip: the box sits in the app's top bar in place of its status line,
+   next to Cancel. These rules apply only once the box is in place. */
+.gtm-status.gtm-inbar {
+  padding: 0;
+  min-height: 0;
+  background: none;
+  border-bottom: 0;
+}
+.status-bar.gtm-merged #status { display: none !important; }
+.gtm-on .card.status-panel:has(#mySavesStatus) { display: none !important; }
+.gtm-on #localDownloadSessionStatus { display: none !important; }
+.gtm-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.gtm-line { display: flex; align-items: baseline; gap: 14px; min-width: 0; }
+.gtm-stage {
+  flex: 1;
+  min-width: 0;
+  color: var(--text-2, #93a4b9);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.gtm-meta {
+  flex-shrink: 0;
+  color: var(--text-2, #93a4b9);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.gtm-bar {
+  position: relative;
+  height: 4px;
+  border-radius: 2px;
+  overflow: hidden;
+  background: var(--bg-input, #0e1319);
+}
+.gtm-fill {
+  height: 100%;
+  width: 0;
+  border-radius: 2px;
+  background: var(--primary, #2d7dd2);
+  transition: width .3s linear;
+}
+.gtm-log {
+  flex-shrink: 0;
+  padding: 4px 10px;
+  border-radius: 6px;
+  border: 1px solid var(--danger-border, #b33a3a);
+  background: transparent;
+  color: var(--text, #e6edf5);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+.gtm-log:hover { background: color-mix(in srgb, var(--danger, #9b2c2c) 30%, transparent); }
+
+/* Idle: quiet, bar kept for a steady height */
+.gtm-status[data-state="idle"] .gtm-bar { display: none; }
+.gtm-status[data-state="idle"] .gtm-stage { color: var(--text-2, #93a4b9); }
+
+/* Running */
+.gtm-status[data-state="active"] .gtm-op {
+  color: var(--text, #e6edf5);
+  border-color: var(--primary-border, #3a82cc);
+  background: color-mix(in srgb, var(--primary, #2d7dd2) 24%, transparent);
+}
+.gtm-status[data-state="active"] .gtm-stage { color: var(--text, #e6edf5); }
+.gtm-status[data-state="active"][data-mode="indeterminate"] .gtm-fill {
+  width: 28%;
+  transition: none;
+  animation: gtm-slide 1.5s ease-in-out infinite;
+}
+@keyframes gtm-slide {
+  from { transform: translateX(-110%); }
+  to { transform: translateX(370%); }
+}
+.gtm-status[data-attention="true"] .gtm-op {
+  color: var(--gold, #cf963e);
+  border-color: color-mix(in srgb, var(--gold, #cf963e) 60%, transparent);
+  background: color-mix(in srgb, var(--gold, #cf963e) 16%, transparent);
+}
+
+/* Finished */
+.gtm-status[data-state="done"] .gtm-op {
+  color: var(--success, #55d98d);
+  border-color: color-mix(in srgb, var(--success, #55d98d) 55%, transparent);
+  background: color-mix(in srgb, var(--success, #55d98d) 12%, transparent);
+}
+.gtm-status[data-state="done"] .gtm-stage { color: var(--text, #e6edf5); }
+.gtm-status[data-state="done"] .gtm-fill { width: 100%; background: var(--success, #55d98d); }
+
+/* Waiting for you (an open Data Transfer session) */
+.gtm-status[data-state="waiting"] .gtm-op { color: var(--text, #e6edf5); }
+.gtm-status[data-state="waiting"] .gtm-stage { color: var(--text, #e6edf5); }
+.gtm-status[data-state="waiting"] .gtm-bar { display: none; }
+
+/* Canceled: neutral */
+.gtm-status[data-state="canceled"] .gtm-bar { display: none; }
+
+/* Failed */
+.gtm-status[data-state="error"] .gtm-op {
+  color: #fff;
+  background: var(--danger, #9b2c2c);
+  border-color: var(--danger-border, #b33a3a);
+}
+.gtm-status[data-state="error"] .gtm-stage { color: var(--text, #e6edf5); white-space: normal; }
+.gtm-status[data-state="error"] .gtm-fill { width: 100%; background: var(--danger-border, #b33a3a); }
+
+@media (prefers-reduced-motion: reduce) {
+  .gtm-status[data-state="active"][data-mode="indeterminate"] .gtm-fill { animation: none; width: 100%; opacity: .45; }
+  .gtm-fill { transition: none; }
+}
