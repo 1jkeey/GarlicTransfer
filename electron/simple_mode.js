@@ -1,22 +1,6 @@
 (function () {
   var isAdv = localStorage.getItem('gt_advanced_mode') === '1';
 
-  // При самом первом запуске сохраняем русский язык в настройки
-  if (!localStorage.getItem('gt_lang_initialized')) {
-    var langCheck = setInterval(function () {
-      var sel = document.getElementById('uiLanguage');
-      if (sel && sel.querySelector('option[value="ru-RU"]')) {
-        clearInterval(langCheck);
-        localStorage.setItem('gt_lang_initialized', '1');
-        if (sel.value !== 'ru-RU') {
-          sel.value = 'ru-RU';
-          sel.dispatchEvent(new Event('change', { bubbles: true }));
-        }
-      }
-    }, 100);
-  }
-
-  // В простом режиме прячем только второстепенные разделы
   var hideNames = [
     'history', 'история',
     'crypto', 'encrypt / decrypt', 'шифрование / дешифровка',
@@ -24,25 +8,24 @@
     'help', 'справка'
   ];
 
-  // Карта переименования и порядка шагов в простом режиме
   var stepMap = [
     {
-      keys: ['console', 'locate ps5', 'консоль', 'найти ps5', '1. подключить ps5'],
+      keys: ['console', 'locate ps5', 'консоль', 'найти ps5'],
       simpleName: '1. Подключить PS5',
       order: '1'
     },
     {
-      keys: ['download', 'ps5 to pc', 'загрузка', 'ps5 → пк', '2. скачать сейвы', '2. скачать сохранения'],
+      keys: ['download', 'ps5 to pc', 'загрузка', 'ps5 → пк'],
       simpleName: '2. Скачать сохранения',
       order: '2'
     },
     {
-      keys: ['library', 'local files', 'библиотека', 'локальные файлы', '3. изменить / расшифровать', '3. расшифровать / изменить'],
+      keys: ['library', 'local files', 'библиотека', 'локальные файлы'],
       simpleName: '3. Расшифровать / Изменить',
       order: '3'
     },
     {
-      keys: ['upload', 'pc to ps5', 'отправка', 'пк → ps5', '4. отправить на ps5'],
+      keys: ['upload', 'pc to ps5', 'отправка', 'пк → ps5'],
       simpleName: '4. Отправить на PS5',
       order: '4'
     }
@@ -63,14 +46,14 @@
 
       var matchedStep = null;
       for (var s = 0; s < stepMap.length; s++) {
-        if (stepMap[s].keys.indexOf(lowerText) !== -1) {
+        if (stepMap[s].keys.indexOf(lowerText) !== -1 || stepMap[s].simpleName.toLowerCase() === lowerText) {
           matchedStep = stepMap[s];
           break;
         }
       }
 
       if (matchedStep) {
-        if (!b.dataset.gtOrigText && matchedStep.keys.indexOf(lowerText) < 3) {
+        if (!b.dataset.gtOrigText && matchedStep.keys.indexOf(lowerText) !== -1) {
           b.dataset.gtOrigText = currentText;
         }
 
@@ -116,12 +99,11 @@
     }
     if (visibleNavBtn) {
       btn.className = visibleNavBtn.className.replace(/\bactive\b/g, '').trim();
-      btn.style.setProperty('width', visibleNavBtn.offsetWidth + 'px', 'important');
-      btn.style.setProperty('margin-left', 'auto', 'important');
-      btn.style.setProperty('margin-right', 'auto', 'important');
     }
+    btn.style.setProperty('order', '99', 'important');
     btn.style.setProperty('margin-top', '12px', 'important');
     btn.style.setProperty('display', 'block', 'important');
+    btn.style.setProperty('text-align', 'left', 'important');
     btn.textContent = isAdv ? '⚙️ Простой режим' : '⚙️ Расширенный режим';
   }
 

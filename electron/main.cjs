@@ -27,6 +27,9 @@ const { createAccountReader, createPriorityWindow } = require('./priority_queue.
 const { createStatusReader, createStatusWatch } = require('./garlic_status.cjs');
 const { buildBugReport, summaryText } = require('./bug_report.cjs');
 const i18n = require('./i18n.js');
+for (const file of fs.readdirSync(path.join(__dirname, 'locales'))) {
+  if (file.endsWith('.js')) require(path.join(__dirname, 'locales', file));
+}
 const { titleName } = require('./titles.cjs');
 const { pairingPrefixPath, existingPairingPrefix, setAsideRefusedPairing, pairingInfo, pairingInfos, forgetPairings, clearPairings } = require('./pairing_store.cjs');
 const { registerSaveEditor, stopSaveJobs, hasActiveSaveJob } = require('./save_editor.cjs');

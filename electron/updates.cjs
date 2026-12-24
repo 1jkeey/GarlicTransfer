@@ -1,4 +1,4 @@
-﻿const { fetchRemote } = require('./proxy.cjs');
+const { fetchRemote } = require('./proxy.cjs');
 const RELEASE_API = 'https://api.github.com/repos/1jkeey/GarlicTransfer/releases/latest';
 const os = require('node:os');
 

@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <link rel="stylesheet" href="./new-year.css">
+<link rel="stylesheet" href="./new-year.css">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' garlic-skin:; img-src 'self' data: garlic-skin:; font-src 'self' data: garlic-skin:">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>GarlicTransfer</title>
@@ -10,6 +10,7 @@
   <link rel="stylesheet" href="cmp_skin.css">
   <link rel="stylesheet" href="youtube_mode.css">
   <script src="youtube_mode.js"></script>
+  <link rel="stylesheet" href="gtmod_status.css">
 </head>
 <body data-ui-page="console">
   <aside class="sidebar">
@@ -23,10 +24,10 @@
       <button id="themeCryptoNav" class="nav-item" data-page="crypto" data-layout-theme-only type="button" hidden>Encrypt / Decrypt</button>
       <button id="cmpCryptoNav" class="cmp-nav-btn cmp-only" type="button">Encrypt / Decrypt</button>
       <div class="nav-divider"></div>
-            <button class="nav-item" data-page="settings" type="button">Settings</button>
+      <button class="nav-item" data-page="settings" type="button">Settings</button>
       <button class="nav-item" data-page="help" type="button">Help</button>
+      <button id="toggleAdvancedBtn" type="button">⚙️ Расширенный режим</button>
     </nav>
-    <button id="toggleAdvancedBtn" type="button">⚙️ Расширенный режим</button>
     <div id="cmpUserPanel" class="cmp-only cmp-user-panel">
       <label for="cmpUserSelect">USER · source saves</label>
       <select id="cmpUserSelect" aria-label="Filter source saves by user"><option value="">All users</option></select>
@@ -279,7 +280,7 @@
           </label>
           <div id="externalUploadControls" class="upload-external" hidden>
             <div class="upload-external-btns">
-              <button id="addExternalSaveBtn" type="button">Add external save…</button>
+              <button id="addExternalSaveBtn" type="button" title="Choose the save file, or the save and its .bin key together. The .bin next to a save is added by itself.">Add external save…</button>
               <button id="addExternalFolderBtn" type="button">Add save folder…</button>
               <button id="addExternalZipBtn" type="button">Add save ZIP…</button>
               <button id="exportZipBtn" type="button">Export selected as ZIP…</button>
@@ -289,8 +290,10 @@
             </label>
             <p id="externalTitleHint" class="card-hint external-title-hint" role="status" aria-live="polite"></p>
             <p class="card-hint external-resign-hint">The save must be resigned for the destination user's Account ID (Library → Resign). Otherwise the PS5 keeps it but the game does not show it, and the next uploads of it are skipped.</p>
+            <p class="card-hint external-bin-hint">A PS4 save (CUSA) is two files: the save and its .bin key. Choose either one: the other one in the same folder is added with it.</p>
             <p class="upload-drop-note">You can also drop a save file, save folder or save ZIP on this page.</p>
           </div>
+          <label id="uploadQueueLabel" class="checkbox upload-queue-toggle" hidden><input id="uploadOneByOne" type="checkbox"> Send one by one: each save is its own transfer, and one that fails does not stop the next ones</label>
           <button id="confirmUploadBtn" class="btn-primary upload-confirm" hidden type="button">Upload</button>
         </section>
       </section>
@@ -344,8 +347,28 @@
               <p id="saveStoragePath" class="hint"></p>
               <label class="save-search"><span>Search saves</span>
                 <span id="mySavesSearchCount" class="hint" aria-live="polite" hidden></span>
-                <input id="mySavesSearch" type="search" placeholder="Title, title ID, filename, user, or entry ID" spellcheck="false">
+                <input id="mySavesSearch" type="search" placeholder="Game, PPSA/CUSA ID, Account ID, file or user" spellcheck="false">
               </label>
+              <div class="library-filters">
+                <label>Platform<select id="libraryPlatformFilter">
+                  <option value="all">All</option>
+                  <option value="ps5">PS5</option>
+                  <option value="ps4">PS4</option>
+                </select></label>
+                <label>Size<select id="librarySizeFilter">
+                  <option value="all">Any size</option>
+                  <option value="small">Under 1 MB</option>
+                  <option value="medium">1 to 100 MB</option>
+                  <option value="large">Over 100 MB</option>
+                </select></label>
+                <label>Sort<select id="librarySort">
+                  <option value="default">By user and game</option>
+                  <option value="newest">Newest first</option>
+                  <option value="oldest">Oldest first</option>
+                  <option value="name">Game name</option>
+                  <option value="largest">Largest first</option>
+                </select></label>
+              </div>
               <div id="cmpLibraryTree" class="cmp-only"></div>
               <div id="classicLibraryTree" class="cmp-tree classic-library-tree"></div>
             </section>
@@ -493,7 +516,16 @@
             <label>Server URL<input id="serverUrl" value="https://garlicsaves.com" spellcheck="false"></label>
             <label>Server key<input id="workerKey" type="password" placeholder="Authorize this installation or enter your own key" spellcheck="false"></label>
             <label>Local oracle IP (when remote is off)<input id="oracleHost" value="192.168.0.125" spellcheck="false"></label>
+            <label>Pairing waits up to<select id="pairWaitMinutes">
+              <option value="5" selected>5 minutes</option>
+              <option value="10">10 minutes</option>
+              <option value="15">15 minutes</option>
+              <option value="20">20 minutes</option>
+              <option value="25">25 minutes</option>
+              <option value="30">30 minutes</option>
+            </select></label>
           </div>
+          <p class="card-hint">Pairing waits for your approval on the PS5 and for the GarlicSaves keys, which also wait in the queue. Raise it when the queue is long.</p>
           <div class="settings-actions">
             <button id="localOracleSetupBtn" type="button">Set up a jailbroken PS5…</button>
             <span class="card-hint">Makes the transfer keys without GarlicSaves.</span>
@@ -633,7 +665,10 @@
             <label>PS5 IP address (optional)<input id="networkCheckPs5" inputmode="decimal" placeholder="192.168.1.20" spellcheck="false" autocomplete="off"></label>
             <button id="networkCheckBtn" class="btn-primary" type="button">Check my network</button>
           </div>
+          <ol id="networkCheckSteps" class="network-check-steps" aria-label="Network check in five steps" hidden></ol>
+          <details id="networkCheckDetails" class="network-check-details" hidden><summary>Details of each check</summary>
           <ul id="networkCheckResults" class="network-check-results" aria-live="polite"></ul>
+          </details>
           <div class="settings-actions">
             <button id="networkRepairBtn" type="button" hidden>Repair the network (administrator)</button>
             <button id="networkCopyBtn" type="button" hidden>Copy the result</button>
@@ -1097,6 +1132,7 @@
   <script src="release_notes.js"></script>
   <script src="update_prompt.js"></script>
   <script src="ps5_errors.js"></script>
+  <script src="upload_queue.js"></script>
   <script src="renderer.js"></script>
   <script src="priority_queue_view.js"></script>
   <script src="settings_extras.js"></script>
@@ -1109,6 +1145,7 @@
   <script src="editor_text_scroll.js"></script>
   <script src="editor_scroll.js"></script>
   <script src="save_inspector.js"></script>
+  <script src="library_filters.js"></script>
   <script src="my_saves.js"></script>
   <script src="garlic_stats_view.js"></script>
   <script src="free_queue_view.js"></script>
@@ -1116,9 +1153,8 @@
   <script src="private_text.js"></script>
   <script src="help.js"></script>
   <script src="history.js"></script>
-  <script src="help.js"></script>
-  <script src="history.js"></script>
-  <script src="simple_mode.js"></script>
+  <script src="gtmod_status.js"></script>
   <script src="./new-year.js"></script>
+  <script src="./simple_mode.js"></script>
 </body>
 </html>
