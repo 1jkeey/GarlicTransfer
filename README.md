@@ -1,4 +1,7 @@
 # GarlicTransfer (Русская сборка + Простой режим)
+![Release](https://img.shields.io/github/v/release/1jkeey/GarlicTransfer?style=for-the-badge&color=0070D1&label=Релиз)
+![Downloads](https://img.shields.io/github/downloads/1jkeey/GarlicTransfer/total?style=for-the-badge&color=2ea44f&label=Скачиваний)
+![Windows](https://img.shields.io/badge/Windows-x64-0078D6?style=for-the-badge&logo=windows&logoColor=white)
 
 *Read in English: [README-EN.md](README-EN.md)*
 
