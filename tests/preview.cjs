@@ -1,8 +1,9 @@
-// Browser-only renderer preview. The test fixture supplies the Electron APIs.
+// Browser-only renderer preview. The test fixture answers in place of the app.
 const fs = require('node:fs');
 const http = require('node:http');
 const path = require('node:path');
-const root = path.join(__dirname, '..', 'electron');
+const root = path.join(__dirname, '..', 'dist', 'ui');
+const skinsRoot = path.join(__dirname, '..', 'data/skins');
 const read = file => fs.readFileSync(path.join(root, file), 'utf8');
 const port = Number(process.argv[2] ?? 4173);
 if (!Number.isInteger(port) || port < 1 || port > 65535) {
@@ -21,12 +22,12 @@ function renderPage() {
 }
 
 const skins = [];
-for (const dir of fs.readdirSync(path.join(root, 'skins'), { withFileTypes: true })) {
+for (const dir of fs.readdirSync(skinsRoot, { withFileTypes: true })) {
   if (!dir.isDirectory()) continue;
   const id = dir.name;
   const mascot = `skins/${id}/mascot.png`;
-  assets.set('/' + mascot, path.join(root, mascot));
-  skins.push({ ...JSON.parse(read(`skins/${id}/skin.json`)), id });
+  assets.set('/' + mascot, path.join(skinsRoot, id, 'mascot.png'));
+  skins.push({ ...JSON.parse(fs.readFileSync(path.join(skinsRoot, id, 'skin.json'), 'utf8')), id });
 }
 const { version } = require('../package.json');
 const preview = fs.readFileSync(path.join(__dirname, 'fixtures/cmp_bridge.js'), 'utf8') + `

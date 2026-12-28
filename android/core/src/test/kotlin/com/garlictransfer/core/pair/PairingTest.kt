@@ -52,12 +52,12 @@ class PairingTest {
 
     private class PairRun(val thread: Thread, val error: AtomicReference<Throwable?>, val result: AtomicReference<File?>)
 
-    private fun runPair(options: PairingOptions, deriver: KeyDeriver = LocalPskDeriver(), listener: TransferListener? = null): PairRun {
+    private fun runPair(options: PairingOptions, deriver: KeyDeriver = LocalPskDeriver(), listener: TransferListener? = null, stop: Pairing.Stop = Pairing.Stop()): PairRun {
         val error = AtomicReference<Throwable?>()
         val result = AtomicReference<File?>()
         val thread = Thread({
             try {
-                result.set(Pairing.pair(options, deriver, listener))
+                result.set(Pairing.pair(options, deriver, listener, stop))
             } catch (t: Throwable) {
                 error.set(t)
             }
@@ -108,6 +108,35 @@ class PairingTest {
         assertTrue(events.snapshot().any { it is TransferEvent.Error })
     }
 
+    // Cancel left the listener, and the ports opened with root, until the end of the wait.
+    @Test
+    fun `cancel closes the listener at once and frees the ports`() {
+        val options = options(duration = 1800)
+        val stop = Pairing.Stop()
+        val events = Events()
+        val run = runPair(options, listener = events, stop = stop)
+        Thread.sleep(300)
+        val started = System.nanoTime()
+        stop.stop()
+        run.thread.join(5_000)
+        assertFalse(run.thread.isAlive)
+        assertTrue((System.nanoTime() - started) / 1_000_000 < 3_000)
+        assertTrue(run.error.get() is Pairing.Stopped)
+        java.net.ServerSocket(options.commandPort).close()
+        DatagramSocket(options.discoveryPort).close()
+    }
+
+    @Test
+    fun `cancel also ends the wait for the keys`() {
+        val stop = Pairing.Stop()
+        val thread = Thread { runCatching { stop.sleep(600_000) } }.apply { start() }
+        Thread.sleep(200)
+        stop.stop()
+        thread.join(2_000)
+        assertFalse(thread.isAlive)
+        assertThrows(Pairing.Stopped::class.java) { stop.sleep(1) }
+    }
+
     @Test
     fun `one encrypted request pairs without an answer`() {
         val opts = options()
@@ -137,6 +166,30 @@ class PairingTest {
         assertEquals(File(opts.prefixPath), saved)
         assertArrayEquals(prefix, saved!!.readBytes())
         assertTrue(events.snapshot().any { it is TransferEvent.Done && it.message == "paired" })
+    }
+
+    @Test
+    fun `a PS5 that hangs up is paired when the keys arrive`() {
+        val opts = options(duration = 2)
+        val events = Events()
+        val slow = KeyDeriver { client, server ->
+            Thread.sleep(1500)
+            LocalPskDeriver().derive(client, server)
+        }
+        val run = runPair(opts, slow, events)
+        assertTrue(events.waitFor(5000) { it is TransferEvent.Status && it.message.contains("Pairing listener ready") })
+        val prefix = ByteArray(32) { it.toByte() }
+        // A first try that leaves before its request does not end the pairing.
+        FakeConsole("127.0.0.1", opts.commandPort).use { it.handshake() }
+        assertTrue(events.waitFor(5000) { it is TransferEvent.Status && it.message.contains("Still listening") })
+        Thread.sleep(800)
+        FakeConsole("127.0.0.1", opts.commandPort).use { client ->
+            client.handshake()
+            client.request(0x91, prefix + ByteArray(56) { (32 + it).toByte() })
+        }
+        awaitFinished(run)
+        assertNull(run.error.get())
+        assertArrayEquals(prefix, run.result.get()!!.readBytes())
     }
 
     @Test
@@ -173,6 +226,7 @@ class PairingTest {
 
         FakeConsole("127.0.0.1", opts.commandPort).use { client ->
             client.handshake(completion = byteArrayOf(1))
+            client.request(0x91, ByteArray(88))
             assertEquals(-1, client.socket.getInputStream().read())
         }
         awaitFinished(run)

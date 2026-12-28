@@ -1,0 +1,8 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "main",
+  "description": "The app's own page, and nothing else: the GarlicSaves window has no access to the backend.",
+  "windows": ["main"],
+  "local": true,
+  "permissions": ["allow-call", "allow-connect", "allow-appearance-ready", "allow-flushed"]
+}

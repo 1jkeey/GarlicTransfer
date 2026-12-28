@@ -19,6 +19,7 @@ from poc.dt_layout import metadata_file, profile_root, manifest_paths, root_mani
 from poc.dt_download import ACCOUNT_REGISTRY, DtChannel, discovery_versions, download_entry, download_metadata, launch_console, read_user_registry
 from poc.dt_metadata import optional_save_identity
 from poc.dt_ppr_power import CAPTURED_BODY
+from poc.dt_stdio import utf8_stdio
 
 # The legacy captured identity carries its own console's account hash and host ID,
 # so only that console can ever accept it.  Derived from the template rather than
@@ -698,6 +699,7 @@ def approval_rejection(result, prefix, options):
 
 
 def main():
+    utf8_stdio()
     if len(sys.argv) == 3 and sys.argv[1] == "users":
         list_users(sys.argv[2])
         return

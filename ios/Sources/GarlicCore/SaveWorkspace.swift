@@ -39,7 +39,7 @@ public enum SaveWorkspace {
         return String(p.dropFirst(prefix.count))
     }
     public static func roots(_ root:URL)throws->[URL] {
-        let entries=try files(root,limit:512*1024*1024)
+        let entries=try files(root,limit:WorkerClient.maxRemoteInput)
         let names=Set(entries.map{$0.standardizedFileURL.path})
         let roots=entries.filter{$0.lastPathComponent=="param.sfo" && $0.deletingLastPathComponent().lastPathComponent=="sce_sys"}.map{$0.deletingLastPathComponent().deletingLastPathComponent()}.filter {
             names.contains($0.appendingPathComponent("chives.json").standardizedFileURL.path) &&
@@ -67,7 +67,7 @@ public enum SaveWorkspace {
         // Refuse unexpected files outside the selected save root instead of
         // silently discarding data from an unusual worker response.
         let prefix=root.standardizedFileURL.path+"/"
-        guard try files(staging,limit:512*1024*1024).allSatisfy({$0.standardizedFileURL.path.hasPrefix(prefix)}) else {
+        guard try files(staging,limit:WorkerClient.maxRemoteInput).allSatisfy({$0.standardizedFileURL.path.hasPrefix(prefix)}) else {
             throw WorkerError.invalid("Unexpected files outside the decrypted save")
         }
         try fm.moveItem(at:root,to:destination)

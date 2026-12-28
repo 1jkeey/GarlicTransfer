@@ -178,15 +178,30 @@ enum NativePairing {
         guard rc==errSecSuccess else { throw WorkerError.invalid("Could not generate session challenge.") }
         try await sendAsync(fd,data:challenge+Data(repeating:0,count:48),deadline:deadline)
         let client=Data(try await readAsync(fd,count:64,deadline:deadline).prefix(16))
-        await report("PS5 connected. Deriving session keys…")
-        let keys=try await deriveWhileConnected(fd,api:api,client:client,server:challenge,key:key,deadline:deadline,report:report)
+        // The PS5 sends its whole request right after the handshake, then hangs up
+        // after about a minute without an answer. With the encrypted request in
+        // memory, the keys can take the whole pairing window.
+        let requestDeadline=min(deadline,Date().addingTimeInterval(60))
+        var saved:[(header:Data,encrypted:Data)]=[]
+        for sequence in 0..<3 {
+            let header=try await readAsync(fd,count:24,deadline:requestDeadline)
+            let size=try PairingWire.recordSize(header,sequence:UInt64(sequence))
+            saved.append((header:header,encrypted:try await readAsync(fd,count:size+16,deadline:requestDeadline)))
+        }
+        // The chosen time starts again here: the keys get all of it.
+        let keysDeadline=Date().addingTimeInterval(TimeInterval(PairingWindow.minutes*60))
+        await report("PS5 connected and its request is saved. Deriving session keys… The PS5 can stop waiting after a minute, that is normal.")
+        let keys=try await api.derivePairingKeys(client:client,server:challenge,key:key,deadline:keysDeadline,report:report)
         try BlockingIO.checkCancellation()
-        guard try await receiveRecord(fd,keys:keys,sequence:0,deadline:deadline).isEmpty else { throw WorkerError.invalid("Unexpected handshake completion.") }
-        let header=try await receiveRecord(fd,keys:keys,sequence:1,deadline:deadline)
-        try PairingWire.validatePower(header:header)
-        var body=Data(),sequence:UInt64=2
+        let records=try saved.enumerated().map { index,record in
+            try PairingWire.openRecord(header:record.header,encrypted:record.encrypted,key:keys.receiveKey,noncePrefix:keys.receiveNonce,sequence:UInt64(index))
+        }
+        guard records[0].isEmpty else { throw WorkerError.invalid("Unexpected handshake completion.") }
+        try PairingWire.validatePower(header:records[1])
+        guard !records[2].isEmpty,records[2].count<=88 else { throw WorkerError.invalid("Invalid pairing request length.") }
+        var body=records[2],sequence:UInt64=3
         while body.count<88 {
-            let chunk=try await receiveRecord(fd,keys:keys,sequence:sequence,deadline:deadline)
+            let chunk=try await receiveRecord(fd,keys:keys,sequence:sequence,deadline:keysDeadline)
             guard !chunk.isEmpty,chunk.count<=88-body.count else { throw WorkerError.invalid("Invalid pairing request length.") }
             body.append(chunk);sequence+=1
         }

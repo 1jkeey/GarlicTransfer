@@ -11,7 +11,7 @@
     { file: 'sdimg_sce_sdmemory', path: `/user/home/${entry.owner}/savedata_prospero/${entry.title}/sdimg_sce_sdmemory`, size: 2048, sha256: 'demo' },
   ] }));
   const calls = { downloads: [], uploads: [], exports: [], imports: [], settings: [], workerModes: [] };
-  // Like the real bridge, several parts of the page can listen at once.
+  // Like the app, several parts of the page can listen at once.
   const listeners = [];
   const listener = (event) => { for (const callback of [...listeners]) callback(event); };
   let settings = { uiLayout: 'cmp', output: '/profiles', assets: '/profiles', metadata: '', useRemoteOracle: true, serverUrl: 'https://example.invalid', workerKey: 'TEST-ONLY' };

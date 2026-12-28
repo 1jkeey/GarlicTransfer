@@ -1,7 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { JSDOM } = require('jsdom');
-const { create } = require('../electron/theme_layout.js');
+const { create } = require('../dist/ui/theme_layout.js');
 const tick = () => new Promise(resolve => setImmediate(resolve));
 
 function fixture(t) {
@@ -9,14 +9,14 @@ function fixture(t) {
     <aside class="sidebar"><div class="brand">brand</div><nav class="nav"><button id="cmpCryptoNav">Old shortcut</button><button id="themeCryptoNav" data-layout-theme-only hidden>Encrypt</button></nav>
     <div id="cmpUserPanel"></div><div id="sidebarSkinPanel"><input id="retainedInput" value="draft"></div><footer class="sidebar-footer"></footer></aside>
     <div class="main"><div class="status-bar"></div><div id="cmpConnection"></div><div class="page-scroll"><section id="cryptoPage" class="page" data-layout-theme-only hidden><button data-ui-action="decrypt-save" data-ui-drop>Decrypt</button></section></div><div id="logDock"></div></div>
-    <dialog id="fileEditorDialog"><textarea id="draft">edited bytes</textarea></dialog></body>`, { url: 'file:///app/electron/index.html' });
+    <dialog id="fileEditorDialog"><textarea id="draft">edited bytes</textarea></dialog></body>`, { url: 'file:///app/dist/ui/index.html' });
   t.after(() => dom.window.close());
   const { document } = dom.window;
   const calls = [], warnings = [], states = [];
   document.addEventListener('theme-layout-changed', event => states.push(event.detail.active));
   const api = create(document, { onAction: (...args) => calls.push(args), onWarning: value => warnings.push(value) });
   const html = `<main class="alternate"><header><div data-ui-slot="brand"></div><div data-ui-slot="navigation"></div></header><aside><div data-ui-slot="users"></div><div data-ui-slot="skins"></div><div data-ui-slot="footer"></div></aside><section><div data-ui-slot="status"></div><div data-ui-slot="connection"></div><div data-ui-slot="pages"></div><div data-ui-slot="log"></div></section><button data-ui-action="open-library">Library</button><button data-ui-action="encrypt-save" data-ui-drop>Encrypt</button><button disabled data-ui-action="encrypt-save">Unavailable</button></main>`;
-  const theme = { id: 'ext-test', layout: html, stylesheet: 'garlic-skin://ext-test/theme.css?v=1' };
+  const theme = { id: 'ext-test', layout: html, stylesheet: 'garlic-skin://localhost/ext-test/theme.css?v=1' };
   return { dom, document, api, theme, calls, warnings, states };
 }
 
@@ -154,7 +154,7 @@ test('startup style readiness follows replacement styles and ignores stale compl
   const stale = f.document.getElementById('skinThemeStylesheet').onload;
   let ready = false;
   const waiting = f.api.whenReady().then(() => { ready = true; });
-  f.api.apply({ ...f.theme, stylesheet: 'garlic-skin://ext-test/theme.css?v=2' });
+  f.api.apply({ ...f.theme, stylesheet: 'garlic-skin://localhost/ext-test/theme.css?v=2' });
   stale();
   await tick();
   assert.equal(ready, false);

@@ -13,8 +13,8 @@ assert pathlib.Path(sys.prefix).resolve().is_relative_to(root), sys.prefix
 expected = 'arm64' if sys.argv[2] == 'arm64' else 'x86_64'
 assert platform.machine() == expected, platform.machine()
 sys.path.insert(0, str(resources))
-import cffi, cryptography, psutil
-for package in (cffi, cryptography, psutil):
+import _cffi_backend, cryptography, psutil
+for package in (_cffi_backend, cryptography, psutil):
     assert pathlib.Path(package.__file__).resolve().is_relative_to(root), package.__file__
 from cryptography.hazmat.primitives import cmac
 from cryptography.hazmat.primitives.ciphers import algorithms

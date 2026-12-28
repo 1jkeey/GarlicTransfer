@@ -27,15 +27,15 @@ IDENTITY = (TITLE_ID, SOURCE_USER, "")
 
 
 class ResignTests(unittest.TestCase):
-    def test_worker_account_order_is_converted_only_at_the_ps5_submission(self):
+    def test_hosted_worker_account_order_is_converted_for_both_platforms(self):
         account = "0123456789ABCDEF"
         response = SimpleNamespace(stdout=b'{"job_id":"test-job"}')
-        for platform, expected in (("ps5", "efcdab8967452301"), ("ps4", "0123456789abcdef")):
+        for platform in ("ps4", "ps5"):
             with self.subTest(platform=platform), patch("poc.dt_resign._run_curl", return_value=response) as curl:
                 result = _multipart_resign_request("https://example.test", "key", account, platform, "save")
                 self.assertEqual(result, {"job_id": "test-job"})
                 fields = curl.call_args.args[0]
-                self.assertIn(f"account_id={expected}", fields)
+                self.assertIn("account_id=efcdab8967452301", fields)
                 self.assertIn(f"platform={platform}", fields)
         self.assertEqual(account, "0123456789ABCDEF")
 
@@ -243,6 +243,21 @@ class ResignTests(unittest.TestCase):
                         root / "upload.db", metadata, DEST_USER, "tester", [162], root, root / "upload.json",
                         server_url="https://example.test", worker_key="key",
                     )
+            resign.assert_not_called()
+
+    def test_a_local_worker_never_sends_a_save_of_another_user_to_garlicsaves(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            metadata = self.make_library(root)
+            self.set_console_row(metadata, 162)
+            with patch("poc.dt_resign.resign_file") as resign:
+                with self.assertRaisesRegex(ValueError, "^The selected save belongs to another PSN account"):
+                    create_filtered_metadata(
+                        root / "upload.db", metadata, DEST_USER, "tester", [162], root, root / "upload.json", local_worker=True,
+                    )
+                create_filtered_metadata(
+                    root / "own.db", metadata, SOURCE_USER, "tester", [162], root, root / "own.json", local_worker=True,
+                )
             resign.assert_not_called()
 
     def test_require_wellformed_rejects_malformed_file_lists(self):

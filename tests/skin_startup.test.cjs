@@ -13,8 +13,8 @@ async function fixture(t, overrides = {}, setupWindow = () => {}) {
   let finishStylesheet;
   const virtualConsole = new VirtualConsole();
   virtualConsole.on('jsdomError', error => errors.push(error.message));
-  const dom = new JSDOM(fs.readFileSync(path.join(root, 'electron/index.html'), 'utf8'), {
-    url: `file://${path.join(root, 'electron/index.html')}`, runScripts: 'dangerously', resources: { interceptors: [requestInterceptor(request => {
+  const dom = new JSDOM(fs.readFileSync(path.join(root, 'dist/ui/index.html'), 'utf8'), {
+    url: `file://${path.join(root, 'dist/ui/index.html')}`, runScripts: 'dangerously', resources: { interceptors: [requestInterceptor(request => {
       // Keep the theme request pending until the test explicitly signals stylesheet readiness.
       if (request.url.startsWith('garlic-skin:')) return new Promise(resolve => { finishStylesheet = () => resolve(new Response('/* test theme */', { headers: { 'Content-Type': 'text/css' } })); });
     })] }, virtualConsole,
@@ -74,7 +74,7 @@ test('a saved MOD waits for its stylesheet before startup readiness', async t =>
   const f = await fixture(t, {
     getSettings: () => new Promise(resolve => { finishSettings = resolve; }),
     getSkins: async () => ({ skins: [{ id: 'ext-test', name: 'Test MOD', version: 2, mode: 'dark', colors: {}, baseLayout: 'classic' }], warnings: [] }),
-    getSkinTheme: async () => ({ stylesheet: 'garlic-skin://ext-test/theme.css', baseLayout: 'classic', warnings: [] }),
+    getSkinTheme: async () => ({ stylesheet: 'garlic-skin://localhost/ext-test/theme.css', baseLayout: 'classic', warnings: [] }),
   });
   // Let the initial document load finish before starting the dynamic theme request.
   finishSettings({ uiLayout: 'ext-test', output: '/profiles', assets: '/profiles' });
@@ -88,19 +88,11 @@ test('a saved MOD waits for its stylesheet before startup readiness', async t =>
   assert.deepEqual(f.errors, []);
 });
 
-test('startup readiness waits for two actual paint callbacks after applying the saved skin', async t => {
-  const frames = [];
-  const f = await fixture(t, {}, window => {
-    window.requestAnimationFrame = callback => { frames.push(callback); return frames.length; };
-  });
-  await until(() => frames.length === 1);
-  assert.deepEqual(f.calls, []);
-  frames.shift()(0);
-  await tick();
-  assert.equal(frames.length, 1);
-  assert.deepEqual(f.calls, []);
-  frames.shift()(16);
+test('startup readiness does not depend on animation frames, which a hidden window may never get', async t => {
+  let frames = 0;
+  const f = await fixture(t, {}, window => { window.requestAnimationFrame = () => ++frames; });
   await until(() => f.calls.length === 2);
+  assert.equal(frames, 1);
   assert.equal(f.calls[0].skin, 'saved');
   assert.deepEqual(f.calls.map(call => call.type), ['ready', 'update']);
 });
