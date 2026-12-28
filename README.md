@@ -22,7 +22,7 @@
 
 ---
 
-## Какой файл выбрать ([скачать в Releases](https://github.com))
+## Какой файл выбрать ([скачать в Releases](https://github.com/1jkeey/GarlicTransfer/releases/latest))
 
 * **`GarlicTransfer-Portable-<версия>-x64.exe`** — портативная версия в одном файле (не требует установки, запускается сразу).
 * **`GarlicTransfer_<версия>_x64-setup.exe`** — классический установщик для Windows.
