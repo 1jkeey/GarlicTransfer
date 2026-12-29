@@ -10,7 +10,7 @@ pub const STATISTICS: &str = "https://garlicsaves.com/stats";
 const SUPPORT: [(&str, &str, &str, &str); 3] = [
     ("earthonion", "earthonion on Ko-fi", "GarlicTransfer and GarlicSaves hosting", "https://ko-fi.com/earthonion"),
     ("rival960", "Rival960 on Ko-fi", "GarlicTransfer contributor", "https://ko-fi.com/rival960"),
-    ("repository", "Source code and releases", REPOSITORY, "https://github.com/1jkeey/GarlicTransfer"),
+    ("repository", "Source code and releases", REPOSITORY, "https://github.com/earthonion/GarlicTransfer"),
 ];
 
 pub fn support_link(id: &str) -> Option<&'static str> {

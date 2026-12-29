@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>GarlicTransfer — Пульт PS5</title>
+<style>
+  :root { --bg: #0f1115; --card: #181c23; --border: #2a313d; --text: #eef2f7; --muted: #9aa4b2; --accent: #4f8cff; --ok: #22c55e; --warn: #f59e0b; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--text); padding: 16px; display: flex; flex-direction: column; min-height: 100vh; }
+  .header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
+  .brand { font-size: 18px; font-weight: 700; display: flex; align-items: center; gap: 8px; }
+  .timer { background: #1f2633; border: 1px solid var(--border); padding: 4px 10px; border-radius: 999px; font-size: 13px; color: var(--warn); font-variant-numeric: tabular-nums; }
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 14px; margin-bottom: 12px; }
+  .row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+  .label { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+  .mini-btn { background: #232a36; color: var(--text); border: 1px solid var(--border); border-radius: 8px; padding: 4px 10px; font-size: 12px; cursor: pointer; }
+  select { width: 100%; background: #101318; color: var(--text); border: 1px solid var(--border); border-radius: 10px; padding: 12px; font-size: 15px; outline: none; }
+  .btn { width: 100%; border: none; border-radius: 12px; padding: 15px; font-size: 16px; font-weight: 600; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px; margin-bottom: 10px; }
+  .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+  .btn-backup { background: #232a36; color: var(--text); border: 1px solid var(--border); }
+  .btn-push { background: var(--accent); color: #fff; }
+  .progress-wrap { background: #101318; border-radius: 999px; height: 8px; overflow: hidden; margin-top: 10px; display: none; }
+  .progress-bar { height: 100%; width: 35%; background: var(--accent); border-radius: 999px; animation: pulse 1.2s infinite ease-in-out; }
+  @keyframes pulse { 0%, 100% { transform: translateX(-20%); } 50% { transform: translateX(180%); } }
+  .status { font-size: 14px; color: var(--muted); line-height: 1.45; margin-top: 6px; word-break: break-word; }
+  .done-box { text-align: center; padding: 28px 16px; display: none; }
+  .done-box h2 { color: var(--ok); margin: 0 0 8px; font-size: 22px; }
+</style>
+</head>
+<body>
+  <div class="header">
+    <div class="brand">🧄 GarlicTransfer</div>
+    <div class="timer" id="timer">05:00</div>
+  </div>
+  <div id="main-ui">
+    <div class="card">
+      <div class="row">
+        <div class="label">Консоль PS5</div>
+        <button class="mini-btn" id="scanBtn" type="button">🔄 Найти PS5</button>
+      </div>
+      <select id="consoleSelect"></select>
+    </div>
+    <div class="card">
+      <div class="label" style="margin-bottom:6px;">Пользователь PSN</div>
+      <select id="userSelect"></select>
+    </div>
+    <div class="card">
+      <div class="label" style="margin-bottom:6px;">Сохранение на ПК</div>
+      <select id="saveSelect"></select>
+    </div>
+    <button class="btn btn-backup" id="backupBtn" type="button">💾 Сделать резервную копию</button>
+    <button class="btn btn-push" id="pushBtn" type="button">🚀 Залить на PS5 (с автобэкапом)</button>
+    <div class="card">
+      <div class="label">Статус</div>
+      <div class="status" id="statusText">Откройте на PS5 «Настройки → Система → Системное ПО → Перенос данных».</div>
+      <div class="progress-wrap" id="progressWrap"><div class="progress-bar"></div></div>
+    </div>
+  </div>
+  <div class="card done-box" id="doneBox">
+    <h2>✅ Готово! Сессия закрыта</h2>
+    <p class="status" id="doneMsg">Передача завершена, временный сервер на ПК остановлен.</p>
+  </div>
+<script>
+  const token = new URLSearchParams(location.search).get('token') || '';
+  let secondsLeft = 300;
+  let running = false;
+  let consolesList = [];
+
+  setInterval(() => {
+    if (secondsLeft > 0) secondsLeft--;
+    const m = String(Math.floor(secondsLeft / 60)).padStart(2, '0');
+    const s = String(secondsLeft % 60).padStart(2, '0');
+    document.getElementById('timer').textContent = m + ':' + s;
+    if (secondsLeft === 0 && !running) closeScreen('Время сессии истекло. Сервер закрыт.');
+  }, 1000);
+
+  function closeScreen(msg) {
+    document.getElementById('main-ui').style.display = 'none';
+    document.getElementById('doneBox').style.display = 'block';
+    document.getElementById('doneMsg').textContent = msg;
+  }
+
+  function renderConsoles(list) {
+    consolesList = Array.isArray(list) ? list : [];
+    const sel = document.getElementById('consoleSelect');
+    sel.innerHTML = '';
+    if (consolesList.length === 0) {
+      const opt = document.createElement('option');
+      opt.value = '';
+      opt.textContent = 'PS5 не найдена (нажмите «Найти PS5»)';
+      sel.appendChild(opt);
+      return;
+    }
+    consolesList.forEach((c, idx) => {
+      const opt = document.createElement('option');
+      opt.value = String(idx);
+      opt.textContent = `${c.name || 'PS5'} (${c.clientHost || c.host || ''})`;
+      sel.appendChild(opt);
+    });
+  }
+
+  async function loadState() {
+    try {
+      const res = await fetch('/api/state?token=' + encodeURIComponent(token));
+      if (!res.ok) return closeScreen('Сессия недействительна или уже закрыта.');
+      const data = await res.json();
+      secondsLeft = data.expiresInSec || 300;
+      renderConsoles(data.consoles);
+
+      const uSel = document.getElementById('userSelect');
+      uSel.innerHTML = '';
+      const users = [...(data.users || []), ...(data.accounts || [])].filter(u => u && u.id && u.id !== 'localfolder');
+      const seen = new Set();
+      users.forEach(u => {
+        if (seen.has(u.id)) return;
+        seen.add(u.id);
+        const opt = document.createElement('option');
+        opt.value = u.id;
+        opt.textContent = u.name ? `${u.name} (${u.id})` : u.id;
+        uSel.appendChild(opt);
+      });
+      if (uSel.options.length === 0) {
+        const opt = document.createElement('option');
+        opt.value = '';
+        opt.textContent = 'Аккаунт из сохранения';
+        uSel.appendChild(opt);
+      }
+
+      const sSel = document.getElementById('saveSelect');
+      sSel.innerHTML = '';
+      const entries = (data.entries || []).filter(e => e && e.id && e.localSource !== 'localfolder');
+      if (entries.length === 0) {
+        const opt = document.createElement('option');
+        opt.value = '';
+        opt.textContent = 'Нет сохранений в библиотеке ПК';
+        sSel.appendChild(opt);
+      } else {
+        entries.forEach(e => {
+          const opt = document.createElement('option');
+          opt.value = e.id;
+          opt.textContent = `${e.name || e.title || e.id} (${e.id})`;
+          sSel.appendChild(opt);
+        });
+      }
+    } catch (e) {
+      closeScreen('Нет связи с ПК.');
+    }
+  }
+
+  document.getElementById('scanBtn').onclick = async () => {
+    document.getElementById('statusText').textContent = 'Ищем PS5 в локальной сети...';
+    const res = await fetch('/api/discover?token=' + encodeURIComponent(token), { method: 'POST' });
+    const data = await res.json().catch(() => ({}));
+    if (res.ok) {
+      renderConsoles(data.consoles);
+      document.getElementById('statusText').textContent = (data.consoles && data.consoles.length)
+        ? '✅ Консоль найдена!'
+        : '⚠️ PS5 не откликнулась. Проверьте, что она включена.';
+    }
+  };
+
+  document.getElementById('backupBtn').onclick = async () => {
+    const entryId = document.getElementById('saveSelect').value;
+    document.getElementById('statusText').textContent = 'Создаём резервную копию на ПК...';
+    const res = await fetch('/api/backup?token=' + encodeURIComponent(token), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ entryId })
+    });
+    const data = await res.json().catch(() => ({}));
+    document.getElementById('statusText').textContent = res.ok
+      ? ('✅ Бэкап сохранён: ' + (data.path || 'Backups'))
+      : ('⚠️ ' + (data.error || 'Не удалось создать бэкап'));
+  };
+
+  document.getElementById('pushBtn').onclick = async () => {
+    const entryId = document.getElementById('saveSelect').value;
+    const cIdx = document.getElementById('consoleSelect').value;
+    const con = cIdx !== '' ? consolesList[Number(cIdx)] : null;
+    const uSel = document.getElementById('userSelect');
+    const userId = uSel.value;
+    const userName = uSel.options[uSel.selectedIndex]?.textContent?.split(' (')[0] || 'user';
+
+    running = true;
+    document.getElementById('backupBtn').disabled = true;
+    document.getElementById('pushBtn').disabled = true;
+    document.getElementById('progressWrap').style.display = 'block';
+    document.getElementById('statusText').textContent = 'Автобэкап и запуск передачи на PS5...';
+
+    const res = await fetch('/api/push?token=' + encodeURIComponent(token), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        entryId,
+        hostId: con ? (con.hostId || '') : '',
+        clientHost: con ? (con.clientHost || con.host || '') : '',
+        systemVersion: con ? (con.systemVersion || '') : '',
+        userId,
+        userName
+      })
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      running = false;
+      document.getElementById('backupBtn').disabled = false;
+      document.getElementById('pushBtn').disabled = false;
+      document.getElementById('progressWrap').style.display = 'none';
+      document.getElementById('statusText').textContent = '❌ Ошибка: ' + (data.error || 'Сбой запуска');
+      return;
+    }
+
+    const poll = setInterval(async () => {
+      try {
+        const st = await fetch('/api/progress?token=' + encodeURIComponent(token));
+        if (!st.ok) {
+          clearInterval(poll);
+          return closeScreen('Заливка завершена! Временный сервер на ПК закрыт.');
+        }
+        const info = await st.json();
+        if (info.message) document.getElementById('statusText').textContent = info.message;
+        if (!info.active) {
+          clearInterval(poll);
+          await fetch('/api/close?token=' + encodeURIComponent(token), { method: 'POST' }).catch(() => {});
+          closeScreen('Заливка завершена! Временный сервер на ПК закрыт.');
+        }
+      } catch (_) {
+        clearInterval(poll);
+        closeScreen('Заливка завершена! Сессия закрыта.');
+      }
+    }, 1500);
+  };
+
+  loadState();
+</script>
+</body>
+</html>

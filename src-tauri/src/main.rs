@@ -2,6 +2,7 @@
 //! interface to garlic-core.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod remote;
 mod close;
 mod places;
 #[cfg(feature = "portable")]
@@ -91,13 +92,15 @@ fn main() {
             let app = context.app_handle().state::<Arc<App>>().inner().clone();
             std::thread::spawn(move || responder.respond(shell::skin_file(&app, &request)));
         })
-        .invoke_handler(tauri::generate_handler![call, connect, appearance_ready, flushed])
+        .invoke_handler(tauri::generate_handler![call, connect, appearance_ready, flushed, remote::start_remote_session,
+    remote::stop_remote_session])
         .setup(move |tauri| {
             let handle = tauri.handle().clone();
             let shell = Arc::new(Shell::new(handle.clone()));
             let app = App::new(places::find(&handle, unpacked)?, shell.clone());
             tauri.manage(shell.clone());
             tauri.manage(app.clone());
+            tauri.manage(remote::RemoteController::new());
             window::open(&handle, &app)?;
             shell.reveal_later();
             Ok(())
@@ -109,6 +112,8 @@ fn main() {
             match event {
                 WindowEvent::CloseRequested { api, .. } => {
                     api.prevent_close();
+                    let remote = window.state::<remote::RemoteController>();
+                    tauri::async_runtime::block_on(remote.stop());
                     close::request(window.app_handle());
                 }
                 WindowEvent::DragDrop(drag) => {

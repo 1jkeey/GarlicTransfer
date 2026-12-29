@@ -2059,3 +2059,33 @@ body[data-ui-page="guided"] #cmpUserPanel { display: none !important; }
 }
 /* One more page in the sidebar: the skin menu stays apart from the last button. */
 body[data-layout="cmp"] .sidebar .nav { padding-bottom: 10px; }
+/* QR Remote Modal */
+#gtRemoteModal {
+  position: fixed;
+  inset: 0;
+  background: rgba(10, 12, 16, 0.84);
+  display: none;
+  align-items: center;
+  justify-content: center;
+  z-index: 999999;
+}
+#gtRemoteModal.open {
+  display: flex;
+}
+.gt-qr-card {
+  background: #181c23;
+  border: 1px solid #2a313d;
+  border-radius: 16px;
+  padding: 22px;
+  max-width: 340px;
+  width: 92%;
+  text-align: center;
+  color: #eef2f7;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.65);
+}
+.gt-qr-card h3 { margin: 0 0 8px; font-size: 18px; }
+.gt-qr-desc { margin: 0 0 12px; font-size: 13px; color: #9aa4b2; line-height: 1.4; }
+.gt-qr-box { background: #fff; padding: 10px; border-radius: 12px; display: inline-block; margin-bottom: 10px; }
+.gt-qr-url { font-size: 11px; color: #4f8cff; word-break: break-all; margin-bottom: 10px; user-select: all; }
+.gt-qr-timer { font-size: 13px; font-weight: 600; color: #f59e0b; margin-bottom: 12px; }
+.gt-qr-close { width: 100%; padding: 10px; border-radius: 10px; border: 1px solid #2a313d; background: #232a36; color: #eef2f7; font-weight: 600; cursor: pointer; }

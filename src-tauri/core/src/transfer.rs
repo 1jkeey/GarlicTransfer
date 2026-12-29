@@ -594,6 +594,10 @@ impl App {
             line = rest;
         }
         self.say(line);
+        if let Some(message) = line.strip_prefix("[upload] Global registry requested. ") {
+            self.finish(session, Some(Error::new(message.to_string())));
+            return;
+        }
         let lower = line.to_lowercase();
         let has = |text: &str| line.contains(text);
         let (mut status, mut done, mut failure) = (None, None, None);

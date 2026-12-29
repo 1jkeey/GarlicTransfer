@@ -12,6 +12,7 @@
     "frontendDist": "../dist/ui"
   },
   "app": {
+    "withGlobalTauri": true,
     "windows": [],
     "security": {
       "csp": null,

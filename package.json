@@ -1,6 +1,6 @@
 {
   "name": "garlic-transfer",
-  "version": "0.4.33",
+  "version": "0.4.34",
   "private": true,
   "description": "Guided PS5 save download and upload using local or volunteer PPR oracles",
   "license": "GPL-3.0",
@@ -14,7 +14,7 @@
   },
   "homepage": "https://github.com/1jkeey/GarlicTransfer",
   "scripts": {
-    "start": "npm run build:ui -- --dev && npm run build:resources && tauri dev",
+    "start": "npm run build:ui -- --dev && tauri dev --no-dev-server",
     "build:ui": "node scripts/build-ui.mjs",
     "build:resources": "node scripts/build-resources.mjs",
     "types": "tsc --noEmit",
