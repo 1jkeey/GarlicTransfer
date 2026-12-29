@@ -288,10 +288,9 @@ impl App {
             log: Arc::new(move |message| if let (Some(app), Some(session)) = (app.upgrade(), current.upgrade()) {
                 if app.is_active(&session) { app.say(message) }
             }),
-            // Pairing asks again after a passing error, never after a refusal
-            // that will not change today.
+            // Stop pairing on a quota refusal instead of retrying the same request.
             failed: Box::new(move |error| if let (Some(app), Some(session)) = (failing.upgrade(), failed.upgrade()) {
-                if session.kind == Kind::Pair && ["FREE_QUEUE_SUSPENDED", "FREE_DAILY_LIMIT"].contains(&error.code.as_str()) {
+                if session.kind == Kind::Pair && ["FREE_QUEUE_SUSPENDED", "FREE_DAILY_LIMIT", "FREE_PPR_LIMIT"].contains(&error.code.as_str()) {
                     app.finish(&session, Some(error.clone()));
                 }
             }),

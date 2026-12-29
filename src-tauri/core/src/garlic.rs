@@ -15,8 +15,7 @@ const DAY: f64 = 86_400_000.0;
 
 pub const SUSPENDED: &str = "GarlicSaves has closed its free queue until further notice. \
     Transfers need a Priority Queue subscription or a jailbroken PS5 as local oracle.";
-pub const DAILY_LIMIT: &str = "You have used your free GarlicSaves jobs for today (50 a day per user). \
-    Try again tomorrow, or use a Priority Queue subscription or a jailbroken PS5 as local oracle.";
+pub const DAILY_LIMIT: &str = "You have reached a GarlicSaves usage limit. Check your account for details.";
 
 /// Statistics and accounts are only read over https.
 fn origin(server: &str) -> String {
@@ -144,6 +143,11 @@ fn matches(pattern: &'static str, cell: &'static OnceLock<regex::Regex>, text: &
     cell.get_or_init(|| regex::Regex::new(pattern).unwrap()).is_match(text)
 }
 
+pub fn free_ppr_limit(text: &str) -> bool {
+    text.starts_with("Free PPR limit of ") || text.starts_with("Free PPR derivations are temporarily disabled")
+        || text.starts_with("The free pairing allowance on this network has been used")
+}
+
 pub fn daily_limit(text: &str) -> bool {
     static WORDS: OnceLock<regex::Regex> = OnceLock::new();
     matches(r"(?i)\b(?:daily|per[- ]day|today|24 ?h(?:ours)?)\b[^\n]{0,60}\b(?:limit|quota|jobs?)\b|\b(?:limit|quota)\b[^\n]{0,60}\b(?:daily|per[- ]day|today|24 ?h(?:ours)?)\b", &WORDS, text)
@@ -238,7 +242,8 @@ pub fn membership(account: &Value, now: f64) -> Value {
         return json!({ "state": "none", "plan": plan });
     }
     let left = expires.map(|expires| (expires - now).max(0.0));
-    let span = match plan { "monthly" | "oneTime" => 30.0, "dayPass" => 1.0, "supporter" => 65.0, _ => 0.0 } * DAY;
+    // The API groups all Supporter durations under a single plan name.
+    let span = match plan { "monthly" | "oneTime" => 30.0, "dayPass" => 1.0, _ => 0.0 } * DAY;
     let one_payment = ["oneTime", "singleUse", "dayPass", "supporter"].contains(&plan);
     json!({
         "state": if active { "active" } else { "expired" },
@@ -285,7 +290,7 @@ pub fn read_account(settings: &Value) -> Value {
 
 /// The GarlicSaves page to get or to manage the Priority Queue.
 pub fn priority_page(kind: &str, server: &str) -> Result<String> {
-    let page = match kind { "get" => "/donate/priority", "manage" => "/account", _ => bail!("Unknown GarlicSaves page.") };
+    let page = match kind { "get" => "/plans/priority", "manage" => "/account", _ => bail!("Unknown GarlicSaves page.") };
     Ok(origin(server) + page)
 }
 
@@ -381,10 +386,14 @@ mod tests {
         let state = membership(&monthly, now);
         assert_eq!((&state["state"], &state["daysLeft"], &state["timeFraction"]), (&json!("active"), &json!(15), &json!(0.5)));
         assert_eq!(membership(&monthly, now + 20.0 * DAY)["state"], "expired");
+        let supporter = account(json!({ "subscription_type": "supporter", "supporter_until": files::iso(now + 120.0 * DAY) }));
+        assert!(membership(&supporter, now)["timeFraction"].is_null());
+        assert!(free_ppr_limit("Free PPR limit of 15 derivations per 12 hours reached."));
+        assert!(!free_ppr_limit("Priority accounts are limited to 15 jobs per minute."));
         let pack = account(json!({ "subscription_type": "20 jobs", "limits": { "single_use_job_limit": 20, "single_use_jobs_used": 20, "single_use_jobs_remaining": 0 } }));
         assert_eq!((&membership(&pack, now)["state"], &membership(&pack, now)["usedUp"]), (&json!("expired"), &json!(true)));
         assert_eq!(membership(&parse_account(&json!({ "username": "a", "supporter": false })).unwrap(), now)["state"], "none");
         assert!(priority_allows("https://checkout.stripe.com/x", DEFAULT) && !priority_allows("https://stripe.com.evil.org", DEFAULT));
-        assert_eq!(priority_page("get", "http://other").unwrap(), "https://garlicsaves.com/donate/priority");
+        assert_eq!(priority_page("get", "http://other").unwrap(), "https://garlicsaves.com/plans/priority");
     }
 }

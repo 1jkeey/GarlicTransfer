@@ -1287,7 +1287,25 @@
   "The save worker returned a different save slot.": "Обработчик вернул другой слот сохранения.",
   "The save worker returned an invalid save filename.": "Обработчик вернул некорректное имя файла сохранения.",
   "The receiving PS5 changed. Start again.": "Принимающая PS5 изменилась. Начните заново.",
-  "No saves here yet. Use Save storage to choose your previous GarlicTransfer folder.": "Здесь пока нет сохранений. Нажмите «Папка сохранений», чтобы указать прежнюю папку GarlicTransfer."
+   "No saves here yet. Use Save storage to choose your previous GarlicTransfer folder.": "Здесь пока нет сохранений. Нажмите «Папка сохранений», чтобы указать прежнюю папку GarlicTransfer.",
+  "Unlimited successful API jobs": "Неограниченное количество успешных API-запросов",
+  "Up to 15 jobs per minute, including PPR, and 2 active save jobs": "До 15 задач в минуту, включая PPR, и 2 активные задачи с сохранениями",
+  "Save 33%": "Скидка 33%",
+  "Personal Priority": "Персональный приоритет",
+  "View Priority plans": "Посмотреть тарифы Priority",
+  "Manage your account": "Управление аккаунтом",
+  "15 PPR requests per rolling 12 hours": "15 PPR-запросов за скользящие 12 часов",
+  "Monthly Supporter": "Supporter на месяц",
+  "per month": "в месяц",
+  "Renews monthly until canceled.": "Продлевается ежемесячно до отмены.",
+  "Four-month Supporter": "Supporter на 4 месяца",
+  "for 120 days": "на 120 дней",
+  "One-time payment. No automatic renewal.": "Разовый платёж. Без автопродления.",
+  "Annual Supporter": "Supporter на год",
+  "for 365 days": "на 365 дней",
+  "All three plans include 25 GB of private cloud backups.": "Все три тарифа включают 25 ГБ приватного облачного хранилища для бэкапов.",
+  "A one-time 30-day pass costs $5 and excludes cloud backups.": "Разовый пропуск на 30 дней стоит $5 и не включает облачные бэкапы.",
+  "Supporter": "Supporter",
+  "Free saves use the shared queue. Free transfers currently allow 15 PPR requests per rolling 12 hours. Check your balance in Account on GarlicSaves.": "Бесплатные сохранения используют общую очередь. Сейчас доступно 15 бесплатных PPR-запросов за скользящие 12 часов. Проверить баланс можно в разделе Аккаунт на GarlicSaves."
 });
 })(typeof module === 'object' && module.exports ? require('../i18n.js') : globalThis.GarlicI18n);
-

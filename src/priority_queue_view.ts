@@ -43,33 +43,36 @@
     const list = el(document, 'ul', `priority-benefits${muted ? ' muted' : ''}`);
     const items = [t('Your jobs go through the priority queue, even when the free queue is full or closed'),
       info?.allowance ? t`Up to ${info.allowance.limit} successful API jobs, PPR included; failed jobs do not count`
-        : t('Only successful API jobs count; the keys of a transfer or a pairing (PPR) are one job'),
-      t('At most 15 jobs a minute')];
+        : t('Unlimited successful API jobs'),
+      t('Up to 15 jobs per minute, including PPR, and 2 active save jobs')];
     for (const text of items) list.append(el(document, 'li', '', text));
     return list;
   }
 
   // Function = Offer
-  // The three GarlicSaves plans, as the priority page shows them since
-  // 16/12/2026: Good, Better (the most popular), Best.
+  // The main plans on the GarlicSaves Priority page.
   function offer(document, t) {
     const plans = el(document, 'div', 'priority-plans');
-    const plan = (tier, name, price, period, detail, featured?) => {
+    const plan = (name, price, period, detail, featured?) => {
       const box = el(document, 'div', `priority-plan${featured ? ' featured' : ''}`);
       const head = el(document, 'div', 'priority-plan-head');
-      head.append(el(document, 'span', 'priority-plan-tier', tier));
-      if (featured) head.append(el(document, 'span', 'priority-plan-tag', t('Most popular')));
+      head.append(el(document, 'span', 'priority-plan-name', name));
+      if (featured) head.append(el(document, 'span', 'priority-plan-tag', t('Save 33%')));
       const cost = el(document, 'div', 'priority-plan-cost');
       cost.append(el(document, 'strong', 'priority-plan-price', price), el(document, 'span', 'priority-plan-period', period));
-      box.append(head, el(document, 'span', 'priority-plan-name', name), cost, el(document, 'small', 'priority-plan-detail', detail));
+      box.append(head, cost, el(document, 'small', 'priority-plan-detail', detail));
       return box;
     };
     plans.append(
-      plan(t('Good'), t('24-hour pass'), '$3', t('one time'), t('Up to 100 successful API jobs during 24 hours, PPR included. No renewal, not refundable.')),
-      plan(t('Better'), t('Unlimited for 30 days'), '$5', t('for 30 days'), t('Unlimited successful API jobs, about $0.17 a day. As a subscription or once.'), true),
-      plan(t('Best'), t('Supporter for 65 days'), '$10', t('for 65 days'), t('60 days plus 5 bonus days: everything in Better, a Supporter Discord role and closer support.')),
+      plan(t('Monthly Supporter'), '$5', t('per month'), t('Renews monthly until canceled.')),
+      plan(t('Four-month Supporter'), '$15', t('for 120 days'), t('One-time payment. No automatic renewal.')),
+      plan(t('Annual Supporter'), '$39.99', t('for 365 days'), t('One-time payment. No automatic renewal.'), true),
     );
-    return plans;
+    const wrapper = el(document, 'div', 'priority-offer');
+    wrapper.append(plans,
+      el(document, 'p', 'card-hint', t('All three plans include 25 GB of private cloud backups.')),
+      el(document, 'p', 'card-hint', t('A one-time 30-day pass costs $5 and excludes cloud backups.')));
+    return wrapper;
   }
 
   // Function = Meter
@@ -120,7 +123,7 @@
   // Function = Plan Name
   function planName(t, plan) {
     return plan === 'monthly' ? t('Monthly plan') : plan === 'oneTime' ? t('One-time plan')
-      : plan === 'dayPass' ? t('24-hour pass') : plan === 'supporter' ? t('Supporter for 65 days')
+      : plan === 'dayPass' ? t('24-hour pass') : plan === 'supporter' ? t('Supporter')
         : plan === 'singleUse' ? t('Single-use pack') : t('Priority plan');
   }
 
@@ -174,7 +177,7 @@
       parts.push(badge(t('Status unavailable'), 'warn'), el(document, 'p', 'card-hint', errorText(t, status.error)));
     } else if (state === 'none') {
       parts.push(badge(t('Not taken'), 'muted'),
-        el(document, 'p', 'card-hint', t('This account has no priority: its GarlicSaves jobs use the free queue (50 a day per user), and wait while it is full or closed.')),
+        el(document, 'p', 'card-hint', t('Free saves use the shared queue. Free transfers currently allow 15 PPR requests per rolling 12 hours. Check your balance in Account on GarlicSaves.')),
         offer(document, t), benefits(document, t, true));
     } else {
       const active = state === 'active';

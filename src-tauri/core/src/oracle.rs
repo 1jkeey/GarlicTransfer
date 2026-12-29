@@ -3,7 +3,7 @@
 //! PS5 (32 bytes in, 40 bytes out).
 use crate::cancel::Cancel;
 use crate::error::{Error, Result};
-use crate::garlic::{daily_limit, suspended_message, DAILY_LIMIT, SUSPENDED};
+use crate::garlic::{daily_limit, free_ppr_limit, suspended_message, DAILY_LIMIT, SUSPENDED};
 use crate::http::{form, never_sent, Request};
 use crate::js::{list, Js};
 use crate::{bail, files, queue};
@@ -175,7 +175,7 @@ impl Job<'_> {
                 Err(_) => attempts.statuses.contains(&status),
                 Ok(answer) => {
                     let error = answer.data.key("error").text();
-                    attempts.statuses.contains(&status) && !suspended_message(error) && !daily_limit(error)
+                    attempts.statuses.contains(&status) && !suspended_message(error) && !daily_limit(error) && !free_ppr_limit(error)
                 }
             };
             if !again || attempt >= attempts.most {
@@ -214,6 +214,10 @@ impl Job<'_> {
                 Ok(answer) => (answer.error(&format!("GarlicSaves rejected the derivation ({})", answer.status)), answer.status, answer.retry_after),
                 Err(error) => (error, 0, 0),
             };
+            if free_ppr_limit(&error.message) {
+                self.said(&error);
+                return Err(Error::coded("FREE_PPR_LIMIT", error.message));
+            }
             if daily_limit(&error.message) {
                 self.said(&error);
                 return Err(Error::coded("FREE_DAILY_LIMIT", DAILY_LIMIT));
