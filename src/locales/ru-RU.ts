@@ -1306,6 +1306,26 @@
   "All three plans include 25 GB of private cloud backups.": "Все три тарифа включают 25 ГБ приватного облачного хранилища для бэкапов.",
   "A one-time 30-day pass costs $5 and excludes cloud backups.": "Разовый пропуск на 30 дней стоит $5 и не включает облачные бэкапы.",
   "Supporter": "Supporter",
-  "Free saves use the shared queue. Free transfers currently allow 15 PPR requests per rolling 12 hours. Check your balance in Account on GarlicSaves.": "Бесплатные сохранения используют общую очередь. Сейчас доступно 15 бесплатных PPR-запросов за скользящие 12 часов. Проверить баланс можно в разделе Аккаунт на GarlicSaves."
+  "Free saves use the shared queue. Free transfers currently allow 15 PPR requests per rolling 12 hours. Check your balance in Account on GarlicSaves.": "Бесплатные сохранения используют общую очередь. Сейчас доступно 15 бесплатных PPR-запросов за скользящие 12 часов. Проверить баланс можно в разделе Аккаунт на GarlicSaves.",
+  "Up to {0} successful API jobs; PPR requests and failed jobs do not count": "До {0} успешных задач API; запросы PPR и неудачные задачи не учитываются",
+  "Cloud backups": "Облачные бэкапы",
+  "Up to 15 jobs a minute, PPR included, and 2 save jobs at the same time": "До 15 задач в минуту, включая PPR, и 2 задачи с сохранениями одновременно",
+  "25 GB to keep your saves online, in the Library": "25 ГБ для хранения ваших сохранений онлайн в Библиотеке",
+  "Renews every month until you cancel it.": "Продлевается каждый месяц, пока вы не отмените подписку.",
+  "Four months": "Четыре месяца",
+  "Paid once, no renewal. Supporter role on Discord and closer support.": "Разовая оплата без продления. Роль Supporter в Discord и приоритетная поддержка.",
+  "One year": "Один год",
+  "Passes paid once": "Разовые пропуски",
+  "30-day pass": "Пропуск на 30 дней",
+  "Supporter for 65 days": "Supporter на 65 дней",
+  "See the plans": "Посмотреть тарифы",
+  "Power button": "Кнопка питания",
+  "Save list": "Список сохранений",
+  "PS5 menu": "Меню PS5",
+  "Sending": "Отправка",
+  "PS5 check": "Проверка PS5",
+  "Queue": "Очередь",
+  "Volunteer PS5": "PS5 волонтёра",
+  "Result": "Результат"
 });
 })(typeof module === 'object' && module.exports ? require('../i18n.js') : globalThis.GarlicI18n);

@@ -87,7 +87,10 @@ impl App {
             "garlic:status" => Ok(self.garlic_status(first.key("force") == &Value::Bool(true))),
             "garlic:status-watch" => Ok(self.watch_garlic(*first.key("on") == Value::Bool(true)).into()),
             "garlic:open-stats" => self.link(project::STATISTICS),
-            "priority:status" => Ok(garlic::read_account(&self.load())),
+            "priority:status" => {
+                let settings = self.load();
+                Ok(garlic::with_cloud(garlic::read_account(&settings), || crate::cloud::Client::new(&settings).map(|client| client.list())))
+            }
             "priority:open" => {
                 let settings = self.load();
                 let server = settings.key("serverUrl").text();

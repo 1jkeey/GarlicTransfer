@@ -4,44 +4,85 @@
 .status-strip-on #status,
 .status-strip-on .card.status-panel:has(#mySavesStatus),
 .status-strip-on #localDownloadSessionStatus { display: none !important; }
-.status-strip-operation {
-  flex-shrink: 0; box-sizing: border-box; min-width: 118px; max-width: 220px; padding: 5px 14px; overflow: hidden; text-align: center;
-  text-overflow: ellipsis; white-space: nowrap; border: 1px solid var(--border); border-radius: 999px;
-  background: var(--bg-input); color: var(--text-3); font-size: 12px; font-weight: 600;
-}
-.status-strip-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+/* A round picture of the operation; the ring around it is its progress. */
+.status-strip-badge { flex-shrink: 0; width: 44px; height: 44px; color: var(--text-3); }
+.status-strip-badge svg { display: block; width: 100%; height: 100%; }
+.status-strip-badge :is(circle, path) { fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; }
+.status-strip-round { stroke-width: 3; opacity: .22; }
+.status-strip-badge .status-strip-round { fill: currentColor; fill-opacity: .5; }
+.status-strip-ring { stroke-width: 3; stroke-dasharray: 0 100; opacity: 0; transform: rotate(-90deg); transform-origin: center; transition: stroke-dasharray .3s linear; }
+.status-strip:is([data-state="active"], [data-state="done"], [data-state="error"]) .status-strip-ring { opacity: 1; }
+.status-strip-symbol { stroke-width: 2; }
+.status-strip-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 5px; }
+.status-strip-head { display: flex; align-items: center; justify-content: space-between; gap: 6px 18px; min-width: 0; }
+.status-strip-operation { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); font-size: 14px; font-weight: 650; }
+/* The road of the operation: what is over, what runs, what remains. */
+.status-strip-road { display: flex; flex: 0 1 auto; gap: 6px; min-width: 0; margin: 0; padding: 0; list-style: none; font-size: 11.5px; line-height: 1.3; }
+.status-strip-road[hidden] { display: none; }
+.status-strip-road li { display: flex; align-items: center; gap: 6px; min-width: 14px; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-3); }
+.status-strip-road li:not(:first-child)::before { flex-shrink: 0; width: 14px; height: 2px; border-radius: 1px; background: var(--border); content: ""; }
+.status-strip-road li::after { order: -1; flex-shrink: 0; width: 8px; height: 8px; box-sizing: border-box; border: 2px solid currentColor; border-radius: 50%; content: ""; }
+.status-strip-road li:not(:first-child)::before { order: -2; }
+.status-strip-road li[data-step="over"] { color: var(--success); }
+.status-strip-road li[data-step="over"]::after { background: currentColor; }
+.status-strip-road li[data-step="over"]::before { background: var(--success); }
+.status-strip-road li[data-step="now"] { color: var(--text); font-weight: 650; }
+.status-strip-road li[data-step="now"]::before { background: var(--success); }
+.status-strip-road li[data-step="now"]::after { border-color: var(--primary); background: var(--primary); box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 30%, transparent); margin: 3px; }
 .status-strip-line { display: flex; align-items: baseline; gap: 14px; min-width: 0; }
-.status-strip-stage { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); }
+.status-strip-stage { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-2); }
+/* A sentence that explains what to do is read whole: it has nowhere else to be. */
+.status-strip:not([data-state="active"]) .status-strip-stage { white-space: normal; }
 .status-strip-meta { flex-shrink: 0; white-space: nowrap; color: var(--text-2); font-variant-numeric: tabular-nums; }
-.status-strip-bar { height: 4px; overflow: hidden; border-radius: 2px; background: var(--bg-input); }
-.status-strip-fill { width: 0; height: 100%; border-radius: 2px; background: var(--primary); transition: width .3s linear; }
+.status-strip-meta strong { color: var(--text); font-size: 15px; font-weight: 700; }
+.status-strip-bar { height: 8px; overflow: hidden; border-radius: 4px; background: var(--bg-input); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--border) 60%, transparent); }
+.status-strip-fill {
+  position: relative; width: 0; height: 100%; overflow: hidden; border-radius: 4px; transition: width .3s linear;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--primary) 78%, #000), var(--primary) 70%, color-mix(in srgb, var(--primary) 72%, #fff));
+}
+/* A light that runs on the bar: it moves even when the figures do not. */
+.status-strip[data-state="active"] .status-strip-fill::after {
+  position: absolute; inset: 0; background: linear-gradient(90deg, transparent, rgb(255 255 255 / 38%), transparent); content: "";
+  animation: status-strip-light 1.8s ease-in-out infinite;
+}
+@keyframes status-strip-light {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(100%); }
+}
 .status-strip-log {
   flex-shrink: 0; padding: 4px 10px; border: 1px solid var(--danger-border, var(--danger)); border-radius: 6px;
   background: transparent; color: var(--text); font: inherit; font-size: 12px; cursor: pointer;
 }
-.status-strip[data-state="idle"] .status-strip-stage { color: var(--text-2); }
-.status-strip:is([data-state="idle"], [data-state="waiting"], [data-state="canceled"]) .status-strip-bar { display: none; }
-.status-strip[data-state="active"] .status-strip-operation {
-  color: var(--text); border-color: var(--primary); background: color-mix(in srgb, var(--primary) 24%, transparent);
-}
+.status-strip:is([data-state="idle"], [data-state="waiting"], [data-state="canceled"], [data-state="done"], [data-state="error"]) .status-strip-bar { display: none; }
+.status-strip[data-state="active"] .status-strip-badge { color: var(--primary); }
+.status-strip[data-state="active"] .status-strip-symbol { color: var(--text); }
+.status-strip[data-state="active"][data-mode="indeterminate"] .status-strip-ring { stroke-dasharray: 26 100; animation: status-strip-turn 1.2s linear infinite; }
 .status-strip[data-state="active"][data-mode="indeterminate"] .status-strip-fill { width: 28%; transition: none; animation: status-strip-slide 1.5s ease-in-out infinite; }
+@keyframes status-strip-turn {
+  to { transform: rotate(270deg); }
+}
 @keyframes status-strip-slide {
   from { transform: translateX(-110%); }
   to { transform: translateX(370%); }
 }
-.status-strip[data-attention="true"] .status-strip-operation {
-  color: var(--gold, #cf963e); border-color: currentColor; background: color-mix(in srgb, var(--gold, #cf963e) 16%, transparent);
+.status-strip[data-attention="true"] :is(.status-strip-badge, .status-strip-symbol, .status-strip-stage) { color: var(--gold, #cf963e); }
+.status-strip[data-attention="true"] .status-strip-fill { background: var(--gold, #cf963e); }
+.status-strip[data-state="waiting"] .status-strip-badge { color: var(--primary); }
+.status-strip[data-state="done"] .status-strip-badge { color: var(--success); }
+.status-strip:is([data-state="done"], [data-state="error"]) .status-strip-ring { stroke-dasharray: 100 100; }
+.status-strip[data-state="error"] .status-strip-badge { color: var(--danger-text, #e5686b); }
+.status-strip[data-state="error"] .status-strip-stage { color: var(--text); }
+@media (max-width: 1100px) {
+  /* Only the name of the step that runs. */
+  .status-strip-road li:not([data-step="now"]) { font-size: 0; gap: 0; }
 }
-.status-strip[data-state="done"] .status-strip-operation { color: var(--success); border-color: currentColor; background: color-mix(in srgb, var(--success) 12%, transparent); }
-.status-strip[data-state="done"] .status-strip-fill { width: 100%; background: var(--success); }
-.status-strip[data-state="error"] .status-strip-operation { color: #fff; border-color: transparent; background: var(--danger, #9b2c2c); }
-.status-strip[data-state="error"] .status-strip-stage { white-space: normal; }
-.status-strip[data-state="error"] .status-strip-fill { width: 100%; background: var(--danger, #9b2c2c); }
 @media (max-width: 900px) {
-  .status-strip-operation { min-width: 0; max-width: 150px; }
+  .status-strip-badge { width: 36px; height: 36px; }
   .status-strip[data-state="active"] .status-strip-line { flex-wrap: wrap; gap: 0 14px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .status-strip-fill { transition: none; }
+  .status-strip-fill, .status-strip-ring { transition: none; }
+  .status-strip[data-state="active"] .status-strip-fill::after { display: none; }
+  .status-strip[data-state="active"][data-mode="indeterminate"] .status-strip-ring { animation: none; }
   .status-strip[data-state="active"][data-mode="indeterminate"] .status-strip-fill { width: 100%; opacity: .45; animation: none; }
 }

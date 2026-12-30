@@ -1384,7 +1384,7 @@ dependencies = [
 
 [[package]]
 name = "garlic-core"
-version = "0.4.35"
+version = "0.4.37"
 dependencies = [
  "base64 0.22.1",
  "chrono",

@@ -1,0 +1,119 @@
+/* Neon Indigo Theme — Deep Obsidian + Soft Indigo Glow */
+:root {
+  --bg: #0b0c10;
+  --bg-elevated: #12141c;
+  --panel: rgba(19, 21, 30, 0.88);
+  --panel-alt: rgba(24, 27, 38, 0.92);
+  --surface: #13151e;
+  --card: #13151e;
+  --border: rgba(114, 118, 255, 0.24);
+  --border-strong: rgba(124, 128, 255, 0.55);
+  --text: #f3f5fa;
+  --text-muted: #8b92a5;
+  --muted: #8b92a5;
+  --accent: #6366f1;
+  --accent-hover: #7578ff;
+  --accent-glow: rgba(99, 102, 241, 0.36);
+  --accent-inset: rgba(99, 102, 241, 0.16);
+}
+
+html, body {
+  background: radial-gradient(circle at 20% 0%, #151828 0%, #0b0c10 55%) !important;
+  color: var(--text) !important;
+}
+
+/* Боковое меню, шапка и полоса прогресса v0.4.37 */
+.sidebar, aside, header, .topbar, .status-strip {
+  background: rgba(13, 15, 22, 0.92) !important;
+  border-color: rgba(114, 118, 255, 0.22) !important;
+  backdrop-filter: blur(12px);
+}
+
+/* Карточки и модальные окна */
+.card, section.card, .panel, .modal-card, .gt-qr-card {
+  background: linear-gradient(180deg, rgba(22, 25, 36, 0.92) 0%, rgba(15, 17, 25, 0.96) 100%) !important;
+  border: 1px solid rgba(118, 122, 255, 0.28) !important;
+  border-radius: 14px !important;
+  box-shadow:
+    0 8px 28px rgba(0, 0, 0, 0.48),
+    inset 0 1px 0 rgba(255, 255, 255, 0.05) !important;
+}
+
+/* Поля ввода и выпадающие списки — точный эффект референса */
+input[type="text"],
+input[type="password"],
+input[type="number"],
+input[type="search"],
+textarea,
+select {
+  background: rgba(16, 18, 26, 0.95) !important;
+  color: #f4f6fb !important;
+  border: 1px solid rgba(118, 122, 255, 0.35) !important;
+  border-radius: 11px !important;
+  box-shadow:
+    0 0 14px rgba(99, 102, 241, 0.14),
+    inset 0 0 10px rgba(99, 102, 241, 0.12) !important;
+  transition: border-color 0.18s ease, box-shadow 0.18s ease !important;
+}
+
+input:focus,
+textarea:focus,
+select:focus {
+  outline: none !important;
+  border-color: #7c7fff !important;
+  box-shadow:
+    0 0 22px rgba(108, 112, 255, 0.42),
+    inset 0 0 14px rgba(108, 112, 255, 0.22) !important;
+}
+
+/* Кнопки меню и действия */
+button, .btn {
+  border-radius: 10px !important;
+  transition: all 0.18s ease !important;
+}
+
+.sidebar .nav button, nav.nav button {
+  background: rgba(20, 23, 33, 0.65) !important;
+  border: 1px solid rgba(118, 122, 255, 0.14) !important;
+  color: #d6dbea !important;
+}
+
+.sidebar .nav button:hover, nav.nav button:hover {
+  border-color: rgba(124, 128, 255, 0.45) !important;
+  box-shadow: 0 0 14px rgba(99, 102, 241, 0.22), inset 0 0 8px rgba(99, 102, 241, 0.12) !important;
+  color: #ffffff !important;
+}
+
+/* Активный пункт меню и главные кнопки */
+.sidebar .nav button.active,
+nav.nav button.active,
+button.primary,
+.btn-primary {
+  background: linear-gradient(135deg, rgba(99, 102, 241, 0.28) 0%, rgba(79, 70, 229, 0.22) 100%) !important;
+  border: 1px solid #787bff !important;
+  color: #ffffff !important;
+  box-shadow:
+    0 0 20px rgba(99, 102, 241, 0.38),
+    inset 0 0 12px rgba(124, 128, 255, 0.24) !important;
+}
+
+/* Обычные вторичные кнопки */
+button:not(.active):not(.primary):not(.btn-primary) {
+  background: rgba(22, 25, 36, 0.88) !important;
+  border: 1px solid rgba(118, 122, 255, 0.26) !important;
+  color: #eef1f8 !important;
+}
+
+button:not(.active):not(.primary):not(.btn-primary):hover {
+  border-color: rgba(132, 136, 255, 0.58) !important;
+  box-shadow: 0 0 16px rgba(99, 102, 241, 0.28), inset 0 0 10px rgba(99, 102, 241, 0.15) !important;
+}
+
+/* Таблицы и строки списков */
+table, tr, td, th {
+  border-color: rgba(118, 122, 255, 0.16) !important;
+}
+
+tbody tr:hover {
+  background: rgba(99, 102, 241, 0.1) !important;
+}

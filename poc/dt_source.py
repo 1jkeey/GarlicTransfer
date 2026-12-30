@@ -173,7 +173,11 @@ def discovery_server(port, ipv6=False):
     sock.bind(("::" if ipv6 else "0.0.0.0", port))
     print(f"[ddp] listening on UDP {port}", flush=True)
     while True:
-        data, address = sock.recvfrom(4096)
+        try:
+            data, address = sock.recvfrom(4096)
+        except ConnectionResetError:
+            # Windows can report a previous UDP reply's ICMP error here.
+            continue
         command = data.split(b" ", 1)[0]
         print(f"[ddp] {address[0]}: {command.decode(errors='replace')}", flush=True)
         if command not in (b"SRCH", b"LAUNCH4"):
@@ -208,7 +212,14 @@ def discovery_server(port, ipv6=False):
                 b"host-network:0\n"
                 b"host-address:" + DATA_ADDRESS.hex().encode() + b"\n"
             )
-        sock.sendto(response, address)
+        # A delayed reset can also surface on send. Retry once, then
+        # leave the listener available for the next discovery request.
+        for _ in range(2):
+            try:
+                sock.sendto(response, address)
+                break
+            except ConnectionResetError:
+                continue
 
 
 def console_info(hardware, product_code, np_env, version_a, version_b, data_address=None, extended=False):
