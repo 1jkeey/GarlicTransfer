@@ -431,8 +431,12 @@ impl App {
             while !groups.is_empty() {
                 cancel.check()?;
                 let (index, group) = (archives.len(), groups.remove(0));
-                let path = |name: &str| scratch.join(format!("{name}-{index}"));
-                let (list, input, result, normal) = (path("hosted.json"), path("hosted.zip"), path("hosted-result.zip"), path("hosted-normalized.zip"));
+                let (list, input, result, normal) = (
+                    scratch.join(format!("hosted-{index}.json")),
+                    hosted_archive(scratch, index, "hosted"),
+                    hosted_archive(scratch, index, "hosted-result"),
+                    hosted_archive(scratch, index, "hosted-normalized"),
+                );
                 let described: Vec<Value> = group.saves.iter().map(|(save, size)| json!({ "root": files::text(&save.root), "label": save.label, "titleId": save.title,
                     "accountId": save.account, "encryptedName": save.name, "imageBytes": size })).collect();
                 std::fs::write(&list, json!({ "saves": described }).to_string())?;
@@ -1207,6 +1211,10 @@ impl App {
     }
 }
 
+fn hosted_archive(scratch: &Path, index: usize, kind: &str) -> PathBuf {
+    scratch.join(format!("{kind}-{index}.zip"))
+}
+
 struct Group { title: String, account: String, saves: Vec<(Save, u64)>, bytes: u64, images: u64 }
 
 /// The name chives.json gives to the encrypted file.
@@ -1215,5 +1223,17 @@ fn encrypted_name(root: &Path) -> Result<Option<String>> {
         Ok(metadata) => Ok(metadata.key("encrypted_name").as_str().filter(|name| !name.is_empty()).map(String::from)),
         Err(error) if error.code == "ENOENT" => Ok(None),
         Err(error) => Err(error),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn hosted_archives_keep_the_zip_extension_for_server_extraction() {
+        let path = hosted_archive(Path::new("scratch"), 0, "hosted");
+        assert_eq!(path, Path::new("scratch/hosted-0.zip"));
+        assert_eq!(path.extension().and_then(|extension| extension.to_str()), Some("zip"));
     }
 }
